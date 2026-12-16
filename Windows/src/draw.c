@@ -10,17 +10,48 @@ static void block(Page *p,double x,double y,double w,double h,COLORREF color){
     if(SetDCBrushColor(p->dc,color)==CLR_INVALID ||
        !FillRect(p->dc,&r,(HBRUSH)GetStockObject(DC_BRUSH)))p->failed=true;
 }
-static void text(Page *p,double x,double y,double w,double h,const wchar_t *str,COLORREF color){
-    RECT r={px(p,x-w/2),px(p,y-h),px(p,x+w/2),px(p,y+h)};
-    HFONT f=CreateFontW(-px(p,h),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,
+static HFONT file_draw_caller_create_transfer_fnVal_HFONT_font_x(int arg_draw_caller_size_x_val_int_height_px){
+    return CreateFontW(-arg_draw_caller_size_x_val_int_height_px,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,
         DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,
         DEFAULT_PITCH,L"Microsoft YaHei UI");
+}
+
+static void text(Page *p,double x,double y,double w,double h,const wchar_t *str,COLORREF color){
+    RECT r={px(p,x-w/2),px(p,y-h),px(p,x+w/2),px(p,y+h)};
+    HFONT f=file_draw_caller_create_transfer_fnVal_HFONT_font_x(px(p,h));
     HGDIOBJ old=SelectObject(p->dc,f);
     SetTextColor(p->dc,color);
     if(!DrawTextW(p->dc,str,-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS))
         p->failed=true;
     SelectObject(p->dc,old);
     DeleteObject(f);
+}
+
+static void file_draw_caller_paint_x_fnVal_void_position_x(
+        Page *arg_draw_caller_page_borrow_ptr_Page_page_x,const wchar_t *arg_draw_caller_input_borrow_ptrConst_wchar_position_x,double arg_draw_caller_coord_x_val_double_x_mm,double arg_draw_caller_coord_x_val_double_y_mm){
+    /* Intersect the slot caption with the gap between the corner labels.
+       Retain the slot centre whenever the measured text fits on both sides. */
+    double local_draw_caller_size_x_val_double_pad_mm=arg_draw_caller_coord_x_val_double_y_mm+5>arg_draw_caller_page_borrow_ptr_Page_page_x->cy+170-34?35:0;
+    double local_draw_caller_size_x_val_double_left_mm=fmax(arg_draw_caller_coord_x_val_double_x_mm-32.5,arg_draw_caller_page_borrow_ptr_Page_page_x->cx-130+local_draw_caller_size_x_val_double_pad_mm);
+    double local_draw_caller_size_x_val_double_right_mm=fmin(arg_draw_caller_coord_x_val_double_x_mm+32.5,arg_draw_caller_page_borrow_ptr_Page_page_x->cx+130-local_draw_caller_size_x_val_double_pad_mm);
+    double local_draw_caller_size_x_val_double_width_mm=local_draw_caller_size_x_val_double_right_mm-local_draw_caller_size_x_val_double_left_mm;
+    double local_draw_caller_size_x_val_double_half_mm;
+    int local_draw_caller_size_x_val_int_font_px=px(arg_draw_caller_page_borrow_ptr_Page_page_x,5);
+    for(;;){
+        HFONT local_draw_caller_font_own_val_HFONT_face_x=file_draw_caller_create_transfer_fnVal_HFONT_font_x(local_draw_caller_size_x_val_int_font_px);
+        HGDIOBJ local_draw_caller_font_borrow_val_HGDIOBJ_old_x=SelectObject(arg_draw_caller_page_borrow_ptr_Page_page_x->dc,local_draw_caller_font_own_val_HFONT_face_x);
+        SIZE local_draw_caller_size_x_val_SIZE_extent_px={0};
+        GetTextExtentPoint32W(arg_draw_caller_page_borrow_ptr_Page_page_x->dc,arg_draw_caller_input_borrow_ptrConst_wchar_position_x,(int)wcslen(arg_draw_caller_input_borrow_ptrConst_wchar_position_x),&local_draw_caller_size_x_val_SIZE_extent_px);
+        SelectObject(arg_draw_caller_page_borrow_ptr_Page_page_x->dc,local_draw_caller_font_borrow_val_HGDIOBJ_old_x);
+        DeleteObject(local_draw_caller_font_own_val_HFONT_face_x);
+        local_draw_caller_size_x_val_double_half_mm=local_draw_caller_size_x_val_SIZE_extent_px.cx/(2*arg_draw_caller_page_borrow_ptr_Page_page_x->scale)+.5;
+        if(2*local_draw_caller_size_x_val_double_half_mm<=local_draw_caller_size_x_val_double_width_mm)break;
+        if(local_draw_caller_size_x_val_int_font_px==1){local_draw_caller_size_x_val_double_half_mm=local_draw_caller_size_x_val_double_width_mm/2;break;}
+        local_draw_caller_size_x_val_int_font_px=(int)fmax(1.,floor(local_draw_caller_size_x_val_int_font_px*(local_draw_caller_size_x_val_double_width_mm-1)*arg_draw_caller_page_borrow_ptr_Page_page_x->scale/local_draw_caller_size_x_val_SIZE_extent_px.cx));
+    }
+    double local_draw_caller_size_x_val_double_height_mm=local_draw_caller_size_x_val_int_font_px/arg_draw_caller_page_borrow_ptr_Page_page_x->scale;
+    double local_draw_caller_size_x_val_double_center_mm=fmin(local_draw_caller_size_x_val_double_right_mm-local_draw_caller_size_x_val_double_half_mm,fmax(local_draw_caller_size_x_val_double_left_mm+local_draw_caller_size_x_val_double_half_mm,arg_draw_caller_coord_x_val_double_x_mm));
+    text(arg_draw_caller_page_borrow_ptr_Page_page_x,local_draw_caller_size_x_val_double_center_mm,arg_draw_caller_coord_x_val_double_y_mm,2*local_draw_caller_size_x_val_double_half_mm,local_draw_caller_size_x_val_double_height_mm,arg_draw_caller_input_borrow_ptrConst_wchar_position_x,WHITE);
 }
 
 static void code(Page *p, const Code *c, double x,double y, bool anchor,bool face,bool arg_draw_caller_flag_x_val_bool_bound_x) {
@@ -102,7 +133,10 @@ static void tray(Page *p,const Job *job,bool arg_draw_caller_flag_x_val_bool_pre
         wchar_t slot[]={L'A'+col,L'1'+row,0};
         text(p,cx-21,cy,20,6,slot,phase[col]);
         bool enabled=i<slots[pattern];
-        text(p,cx,cy+29,65,5,enabled?names[pattern][row]:L"—",WHITE);
+        const wchar_t *local_draw_caller_input_borrow_ptrConst_wchar_position_x=job->member_job_caller_caption_own_arrPtr_wchar_positions_x[i];
+        if(local_draw_caller_input_borrow_ptrConst_wchar_position_x)
+            file_draw_caller_paint_x_fnVal_void_position_x(p,local_draw_caller_input_borrow_ptrConst_wchar_position_x,cx,cy+29);
+        else text(p,cx,cy+29,65,5,enabled?names[pattern][row]:L"—",WHITE);
         if(!enabled)block(p,cx-4,cy,8,0.6,RGB(98,101,101));
         code(p,job->codes+SENSOR+i,cx,cy,false,true,false);
     }

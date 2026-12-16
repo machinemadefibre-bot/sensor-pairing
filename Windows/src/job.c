@@ -1,4 +1,6 @@
 #include "job.h"
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +12,7 @@ const int slots[LAYOUTS]={3,3,6,9,12,12,3,6,12};
 void release_job(Job *job){
     for (size_t i=0;i<job->count;i++) free(job->codes[i].text);
     free(job->codes);
+    for(int local_job_caller_index_x_val_int_sensor_x=0;local_job_caller_index_x_val_int_sensor_x<ROWS*PHASES;local_job_caller_index_x_val_int_sensor_x++)free(job->member_job_caller_caption_own_arrPtr_wchar_positions_x[local_job_caller_index_x_val_int_sensor_x]);
     free(job->member_job_caller_caption_own_ptr_char_cabinet_x);
     *job=(Job){0};
 }
@@ -57,6 +60,49 @@ static const wchar_t *file_job_caller_build_borrow_fnPtrConst_wchar_markers_x(Jo
     return NULL;
 }
 
+/* Only the structured list escapes literal percent and tab, once. */
+static void file_job_caller_decode_x_fnVal_void_unescape_x(char *arg_job_caller_input_borrow_ptr_char_field_x){
+    char *local_job_caller_output_borrow_ptr_char_cursor_x=arg_job_caller_input_borrow_ptr_char_field_x;
+    while(*arg_job_caller_input_borrow_ptr_char_field_x){
+        if(!strncmp(arg_job_caller_input_borrow_ptr_char_field_x,"%09",3)){
+            *local_job_caller_output_borrow_ptr_char_cursor_x++='\t';
+            arg_job_caller_input_borrow_ptr_char_field_x+=3;
+        }else if(!strncmp(arg_job_caller_input_borrow_ptr_char_field_x,"%25",3)){
+            *local_job_caller_output_borrow_ptr_char_cursor_x++='%';
+            arg_job_caller_input_borrow_ptr_char_field_x+=3;
+        }else *local_job_caller_output_borrow_ptr_char_cursor_x++=*arg_job_caller_input_borrow_ptr_char_field_x++;
+    }
+    *local_job_caller_output_borrow_ptr_char_cursor_x=0;
+}
+
+/* Negative slot denotes the separate gateway row. */
+static const wchar_t *file_job_caller_parse_borrow_fnPtrConst_wchar_row_x(
+        char **arg_job_caller_input_borrow_ptrPtr_char_id_x,int arg_job_caller_index_x_val_int_slot_x,bool arg_job_caller_flag_x_val_bool_gateway_x,wchar_t **arg_job_caller_output_borrow_ptrPtr_wchar_caption_x){
+    char local_job_caller_caption_own_arr_char_name_x[]={'A'+arg_job_caller_index_x_val_int_slot_x%PHASES,'1'+arg_job_caller_index_x_val_int_slot_x/PHASES,0};
+    const char *local_job_caller_input_borrow_ptrConst_char_key_x=
+        arg_job_caller_index_x_val_int_slot_x<0?(arg_job_caller_flag_x_val_bool_gateway_x?"GW":"-"):local_job_caller_caption_own_arr_char_name_x;
+    char *local_job_caller_input_borrow_ptr_char_position_x=strchr(*arg_job_caller_input_borrow_ptrPtr_char_id_x,'\t');
+    if(!local_job_caller_input_borrow_ptr_char_position_x)return L"请核对自定义清单列";
+    *local_job_caller_input_borrow_ptr_char_position_x++=0;
+    if(strcmp(*arg_job_caller_input_borrow_ptrPtr_char_id_x,local_job_caller_input_borrow_ptrConst_char_key_x))return L"请核对槽位顺序和采集器选项";
+    *arg_job_caller_input_borrow_ptrPtr_char_id_x=local_job_caller_input_borrow_ptr_char_position_x;
+    local_job_caller_input_borrow_ptr_char_position_x=strchr(*arg_job_caller_input_borrow_ptrPtr_char_id_x,'\t');
+    if(!local_job_caller_input_borrow_ptr_char_position_x)return L"请核对自定义清单列";
+    *local_job_caller_input_borrow_ptr_char_position_x++=0;
+    local_job_caller_input_borrow_ptr_char_position_x[strcspn(local_job_caller_input_borrow_ptr_char_position_x,"\r")]=0;
+    if(strchr(local_job_caller_input_borrow_ptr_char_position_x,'\t'))return L"请核对自定义清单列";
+    file_job_caller_decode_x_fnVal_void_unescape_x(*arg_job_caller_input_borrow_ptrPtr_char_id_x);
+    if(arg_job_caller_index_x_val_int_slot_x<0)return (*local_job_caller_input_borrow_ptr_char_position_x || (!arg_job_caller_flag_x_val_bool_gateway_x && **arg_job_caller_input_borrow_ptrPtr_char_id_x))?L"请核对采集器行":NULL;
+    if(!*local_job_caller_input_borrow_ptr_char_position_x)return NULL;
+    file_job_caller_decode_x_fnVal_void_unescape_x(local_job_caller_input_borrow_ptr_char_position_x);
+    int local_job_caller_length_x_val_int_count_units=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,local_job_caller_input_borrow_ptr_char_position_x,-1,NULL,0);
+    if(!local_job_caller_length_x_val_int_count_units)return L"请使用 UTF-8 清单";
+    *arg_job_caller_output_borrow_ptrPtr_wchar_caption_x=malloc((size_t)local_job_caller_length_x_val_int_count_units*sizeof(wchar_t));
+    if(!*arg_job_caller_output_borrow_ptrPtr_wchar_caption_x)return L"内存不足";
+    MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,local_job_caller_input_borrow_ptr_char_position_x,-1,*arg_job_caller_output_borrow_ptrPtr_wchar_caption_x,local_job_caller_length_x_val_int_count_units);
+    return NULL;
+}
+
 /* Consume mutable UTF-8. Empty lines in a tray retain physical positions. */
 const wchar_t *make_job(Job *job, Config cfg, char *input){
     *job=(Job){.cfg=cfg};
@@ -64,11 +110,20 @@ const wchar_t *make_job(Job *job, Config cfg, char *input){
     job->cfg.member_job_caller_input_borrow_ptrConst_char_payload_x=NULL;
     if (!strncmp(input,"\xef\xbb\xbf",3)) input+=3;
     size_t len=strlen(input);
-    while (len && strchr(" \t\r\n",input[len-1])) input[--len]=0;
+    static const char local_job_caller_caption_x_arrConst_char_header_x[]="槽位\t设备ID\t安装位置";
+    bool local_job_caller_flag_x_val_bool_tsv_x=cfg.mode==PLATE && cfg.pattern==TCUSTOM &&
+        !strncmp(input,local_job_caller_caption_x_arrConst_char_header_x,sizeof local_job_caller_caption_x_arrConst_char_header_x-1) &&
+        (input[sizeof local_job_caller_caption_x_arrConst_char_header_x-1]=='\n' || !strncmp(input+sizeof local_job_caller_caption_x_arrConst_char_header_x-1,"\r\n",2));
+    while(len && strchr(local_job_caller_flag_x_val_bool_tsv_x?"\r\n":" \t\r\n",input[len-1]))input[--len]=0;
     size_t lines=(len>0);
     for(const char *p=input;*p;p++) lines+=*p=='\n';
+    if(local_job_caller_flag_x_val_bool_tsv_x){
+        if(lines!=2+ROWS*PHASES)return L"请核对自定义清单行数";
+        input=strchr(input,'\n')+1;
+        lines--;
+    }
     if (cfg.mode==MARKS) lines=4;
-    if (cfg.mode==PLATE && lines>(size_t)(slots[cfg.pattern]+cfg.gw))
+    if (cfg.mode==PLATE && !local_job_caller_flag_x_val_bool_tsv_x && lines>(size_t)(slots[cfg.pattern]+cfg.gw))
         return L"数据行数超过所选槽位，请核对模板和主机";
     if (!lines && cfg.mode!=PLATE) return L"请输入设备 ID";
     size_t n=cfg.mode==PLATE?TRAY_CODES:lines;
@@ -85,13 +140,19 @@ const wchar_t *make_job(Job *job, Config cfg, char *input){
         char *line=input;
         input=strchr(line,'\n');
         if(input)*input++=0;
+        if(local_job_caller_flag_x_val_bool_tsv_x){
+            error=file_job_caller_parse_borrow_fnPtrConst_wchar_row_x(&line,(int)i-1,
+                cfg.gw,i?&job->member_job_caller_caption_own_arrPtr_wchar_positions_x[i-1]:NULL);
+            if(error)return error;
+            if(!i && !cfg.gw)continue;
+        }
         line+=strspn(line," \t\r");
         len=strlen(line);
         while(len && strchr(" \t\r",line[len-1])) line[--len]=0;
         const char *type;
         size_t k;
         if(cfg.mode==PLATE){
-            k=SENSOR+i-cfg.gw;
+            k=local_job_caller_flag_x_val_bool_tsv_x?GATEWAY+i:SENSOR+i-cfg.gw;
             type=k==GATEWAY?"GW":type_at(cfg.pattern,(int)k-SENSOR);
         }else{
             if (!*line || !strcmp(line,"-")) continue;

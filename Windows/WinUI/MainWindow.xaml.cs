@@ -61,6 +61,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        InitializeCustomRows();
+        SaveList.Click += async (_, _) => await SaveCustomList();
         PointCounts.ItemsSource = Array.ConvertAll(plans, plan => plan.Points);
         PointCounts.SelectedIndex = 3;
         Modes.SelectionChanged += (_, _) => SwitchMode();
@@ -81,7 +83,8 @@ public sealed partial class MainWindow : Window
         Clear.Click += (_, _) =>
         {
             if (CurrentMode == Mode.Plate) Cabinet.Text = Payload.Text = "";
-            ReplaceText("");
+            if (IsCustom) ResetCustom();
+            else ReplaceText("");
         };
         Root.DragOver += DragOver;
         Root.Drop += Drop;
@@ -96,6 +99,7 @@ public sealed partial class MainWindow : Window
     private void SelectPoints()
     {
         var plan = SelectedPlan;
+        SwitchCustomState();
         Templates.SelectionChanged -= SelectConfiguration;
         Templates.ItemsSource = Array.ConvertAll(plan.Choices, choice => choice.Name);
         Templates.SelectedIndex = plan.Selected;
@@ -141,7 +145,7 @@ public sealed partial class MainWindow : Window
     {
         var mode = CurrentMode;
         page = 0;
-        Views.Visibility = TemplateFields.Visibility = TrayInput.Visibility = Show(mode == Mode.Plate);
+        Views.Visibility = TemplateFields.Visibility = Show(mode == Mode.Plate);
         Png.Content = mode == Mode.Plate ? "摆盘 PNG" : "PNG";
         DeviceTypes.Visibility = DeviceIds.Visibility = Show(mode == Mode.Device);
         Marks.Visibility = Show(mode == Mode.Marks);
@@ -157,6 +161,10 @@ public sealed partial class MainWindow : Window
 
     private void ChangeTemplate()
     {
+        CustomEditor.Visibility = SaveList.Visibility = Show(IsCustom);
+        DeviceHeading.Visibility = Show(!IsCustom);
+        TrayInput.Visibility = Show(CurrentMode == Mode.Plate && !IsCustom);
+        CustomRows.Children[0].Visibility = Show(IncludeGateway);
         int count = Core.label_slots(Pattern);
         Gateway.Visibility = Show(CurrentMode == Mode.Plate && count > 0);
         var slots = new List<string>();
@@ -192,7 +200,7 @@ public sealed partial class MainWindow : Window
     private void Rebuild()
     {
         edits.Stop();
-        string input = CurrentMode == Mode.Marks ? "" : Editor.Text;
+        string input = CurrentMode == Mode.Marks ? "" : IsCustom ? CustomText() : Editor.Text;
         string cabinet = CurrentMode == Mode.Device ? "" : Cabinet.Text.Trim();
         int kind = CurrentMode == Mode.Marks ? (cabinet.Length > 0 ? 2 : 1) : 0;
         int ink = Core.label_dimensions(kind, out int edge, out int cut);
@@ -252,6 +260,16 @@ public sealed partial class MainWindow : Window
             await Warning("无法打开 UTF-8 文本");
             return;
         }
+        bool saved = text.StartsWith(CustomHeader + "\n", StringComparison.Ordinal) ||
+            text.StartsWith(CustomHeader + "\r", StringComparison.Ordinal);
+        if (saved || IsCustom)
+        {
+            if (!LoadCustom(text, saved))
+            {
+                await Warning("请核对槽位顺序和清单列数");
+                return;
+            }
+        }
         if (CurrentMode == Mode.Marks) Modes.SelectedItem = Modes.Items[(int)Mode.Device];
         if (CurrentMode == Mode.Plate)
         {
@@ -261,7 +279,8 @@ public sealed partial class MainWindow : Window
             Payload.Text = "";
             Cabinet.Text = numbers != null && Array.IndexOf(numbers, name) >= 0 ? name : "";
         }
-        ReplaceText(text);
+        if (IsCustom) Rebuild();
+        else ReplaceText(text);
     }
 
     private static void DragOver(object sender, DragEventArgs args)

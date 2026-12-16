@@ -1,6 +1,6 @@
 # 传感器配对 · Android 工程
 
-**1.5.0（19）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码** 识别托盘。带柜号的定位码可同时选柜。点 **补扫** 处理单个位置。测点完整且核验通过后自动保存，点表内可更正。
+**1.5.1（20）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码** 识别托盘。带柜号的定位码可同时选柜。点 **补扫** 处理单个位置。测点完整且核验通过后自动保存，点表内可更正。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
@@ -23,7 +23,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 | 职责 | 修改入口 |
 |---|---|
 | 页面和状态 | [index.uvue](uni-x/src/pages/pair/index.uvue)、[station.uts](uni-x/src/pages/pair/station.uts)。首页按项目、配电室和柜号联动选柜，下方选择点数。HBuilderX 5.39 使用 uni-app x Web 目标编译，Android WebView 在本地加载。 |
-| 识别 | [scan.js](uni-x/src/domain/scan.js) 将取景灰度平面直接传给 WASM，相册路径每批送入至多 128 行 RGBA。[pixels.h](engine/pixels.h) 处理灰度、滤波和双线性采样，[grid.h](engine/grid.h) 补读模糊二维码的码元，[vision.c](engine/vision.c) 编排角标、多尺度分槽和单码复核。[model.c](engine/model.c) 解析原码、查重和核验，[binding.c](engine/binding.c) 决定分盘映射、冲突及接受条件。 |
+| 识别 | [scan.js](uni-x/src/domain/scan.js) 将取景灰度平面直接传给 WASM，相册路径每批送入至多 128 行 RGBA。[pixels.h](engine/pixels.h) 处理灰度、滤波和双线性采样，[grid.h](engine/grid.h) 补读模糊二维码的码元，[vision.c](engine/vision.c) 编排角标、多尺度分槽和单码复核。[model.c](engine/model.c) 解析原码并核验设备类型，[binding.c](engine/binding.c) 决定分盘映射、冲突及接受条件。 |
 | 配置 | [默认值](uni-x/src/domain/defaults.json) 提供标准 12 槽几何和首次建库配置。[catalog.js](uni-x/src/domain/catalog.js) 将点位与码制规则编译为当前可用的模板。活动草稿首次接收整盘结果后固定修订号。 |
 | 台账 | [数据存储](数据存储.md) 记录方案六表和日志、迁移、差量页校验与恢复。SQLite 是业务持久化来源。JS 状态用于本次编辑。照片仍保留私有文件引用。 |
 | 导入导出 | [contracts/catalog.js](uni-x/src/contracts/catalog.js) 验证结构，[contracts/ports.js](uni-x/src/contracts/ports.js) 投影已锁定记录并预留适配器，[sheets.js](uni-x/src/contracts/sheets.js) 生成工作表，[export.js](uni-x/src/platform/export.js) 调用宿主保存。 |
@@ -46,6 +46,12 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 切换、退出、重扫和失败原图的处理由 [recovery.js](uni-x/src/domain/recovery.js) 配合宿主令牌与点位快照完成。已配对柜在台账中独立保留。扫码结果和装柜进度各自存储，新配对不自动增加安装进度。
 
 实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption)` 返回原生相机。第五个参数在取景时显示已判定的柜号或当前异常。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
+
+## 同号设备与换盘
+
+1.5.1 允许同一设备编号出现在同柜的多个点位、不同柜及不同项目。网关编号也可复用。业务规则按当前逻辑点核验设备码，点表按柜和点位保存，不按设备编号合并。单槽出现多个标签、设备类型不符、柜号或角标不一致等情况仍需处理。
+
+15 点和 18 点的实时第二盘将每个有效物理槽与第一盘同位置的原码比较。任一可比位置的完整原码变化，就沿用自动流程。例如相同编号从 S1 换到 S2 时原码已变。漏读和同槽多码不作为换盘证据。若连续两帧相符但没有可确认的变化，`liveJudge` 返回 `swap`，原生相机显示「已换盘」。实际换好盘后点一次，画面仍须通过位置复核。相册主动选择第二盘及单槽补扫不需要此步骤。
 
 ## 柜号与角标协议
 

@@ -90,7 +90,9 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
  const first=page.locator('[data-go="check:1"]');
  assert.ok((await first.innerText()).includes(b1.slice(-4)));
  await click("check:1");await field("raw",a1);await click("apply");
- assert.equal(await page.locator(".grid .bad").count(),2);
+ await click("correct");
+ assert.equal(await page.locator(".grid .ok").count(),12);
+ for(const i of [1,2])assert.ok((await page.locator('[data-go="check:'+i+'"]').innerText()).includes(a1.slice(-4)));
  await click("check:1");await field("raw",b1);await click("apply");
  await click("correct");await click("swap");await click("exchange");await click("back");
  await click("export");await click("write:0");

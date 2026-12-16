@@ -11,6 +11,8 @@
 
 [Android 与制码工具使用说明](交付/传感器配对使用说明.md)
 
+Android 1.5.1 按点位保存记录，同一设备编号可在多个点位复用。Windows 自定义整盘支持[设备 ID 与安装位置两列输入](交付/制码工具/样张/分盘与自定义/CUSTOM.tsv)。安装位置显示在摆盘图中，不写入二维码。
+
 ## 从源码构建
 
 下面的命令都从仓库根目录用 Windows x64 和 PowerShell 7 执行。两端均用 Zig 0.13.0，先将 zig 加入 PATH。仓库不带本机工具缓存、签名文件或项目编译产物。
@@ -26,6 +28,7 @@ $bin = './Windows/build/制码工具.exe'
 & $bin plate --cabinet AH01 --payload 'factory=East;room=01;serial=20261216-00000001' 12B+GW './交付/项目制码数据/东厂区/AH01.txt' './Windows/build/AH01-long.png' | Out-Null
 & $bin plate --cabinet '柜A' --payload '批次01' 12B+GW './交付/项目制码数据/东厂区/AH01.txt' './Windows/build/中文Q.png' Q | Out-Null
 Copy-Item './Windows/build/AH01.png' './交付/项目制码数据/东厂区/'
+& $bin plate CUSTOM './交付/制码工具/样张/分盘与自定义/CUSTOM.tsv' './Windows/build/CUSTOM.png' M | Out-Null
 Copy-Item $bin './交付/制码工具/'
 ~~~
 
@@ -37,8 +40,10 @@ foreach ($row in (Import-Csv "$project/项目索引.csv")) {
     $inputFile = Join-Path $project $row.整盘输入
     $stem = [IO.Path]::ChangeExtension($inputFile,$null)
     & $bin plate --cabinet $row.柜号 12B+GW $inputFile "$stem.png" | Out-Null
-    & $bin plate --cabinet $row.柜号 12B+GW $inputFile "$stem-整盘贴纸.pdf" | Out-Null
-    & $bin marks --cabinet $row.柜号 "$stem-定位码.pdf" | Out-Null
+    $folder = New-Item -ItemType Directory -Force -Path (Join-Path './交付/出货贴纸' $row.项目)
+    $sheet = Join-Path $folder.FullName $row.柜号
+    & $bin plate --cabinet $row.柜号 12B+GW $inputFile "$sheet-整盘贴纸.pdf" | Out-Null
+    & $bin marks --cabinet $row.柜号 "$sheet-定位码.pdf" | Out-Null
 }
 ~~~
 
@@ -65,6 +70,13 @@ python './交付/托盘/设计源/build.py'
 ~~~
 
 [layout.json](交付/托盘/layout.json) 为编辑入口。脚本生成打印件、EVA 分层图与实体模型。改变槽位几何后，应同步复核 Android 默认模板和 Windows 排版。详见[打印与装配](交付/托盘/打印与装配.md)。
+
+[整块 EVA 加工](交付/托盘/05 EVA整块加工/加工说明.md) 单独使用 Python 3.12、微软雅黑和 ReportLab。保留原有槽口，13 个槽深 8 mm，底厚 10 mm，整圈内壁以高 8 mm、每侧内收 2 mm 的四分之一椭圆过渡到平底。提手两面孔沿为 R2。以下命令生成单实体 STEP、DXF 和两页 PDF，不改 03 目录的实体模型。
+
+~~~powershell
+python -m pip install -r './交付/托盘/设计源/requirements.txt' reportlab==4.4.9
+python './交付/托盘/设计源/eva_cnc.py'
+~~~
 
 ## 角标协议
 

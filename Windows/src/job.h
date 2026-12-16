@@ -65,6 +65,7 @@ typedef struct {
     char *member_job_caller_caption_own_ptr_char_cabinet_x;
     size_t count;
     size_t errorLine;
+    wchar_t *member_job_caller_caption_own_arrPtr_wchar_positions_x[ROWS*PHASES];
 } Job;
 static inline size_t qr_count(const Job *job){
     if(job->cfg.mode!=PLATE)return job->count;

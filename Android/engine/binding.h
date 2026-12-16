@@ -1,9 +1,9 @@
 #ifndef PAIR_BINDING_H
 #define PAIR_BINDING_H
-enum status { OFF=-1, ACCEPT=0, OPTIONAL=1, MISSING=2, FORMAT=3, DUPLICATE=4, UNVERIFIED=5, MISMATCH=6, MULTIPLE=7 };
+enum status { OFF=-1, ACCEPT=0, OPTIONAL=1, MISSING=2, FORMAT=3, UNVERIFIED=5, MISMATCH=6, MULTIPLE=7 };
 unsigned corner_flag(int index);
 int logical_slot(int pass, int physical);
-int decision(int index, int expected, int present, int valid, int actual, int clash);
+int decision(int index, int expected, int present, int valid, int actual);
 int target_type(int index, int configured);
 int distinct_observation(int prior, int same_pass, int same_code, int same_position);
 enum { LINE_BATCH=128, MAX_SAMPLING_SIDE=4096 };

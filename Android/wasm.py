@@ -12,7 +12,7 @@ def compile_core():
         single single_step single_result multiple
         slot_source slot_matrix slot_width slot_band slot_begin
         input input_size begin_pair set_target expected set_marker assign swap_slots identity original actual
-        clear_conflicts prior conflict mark_multiple status complete warn_value alarm_value logical_slot""".split()
+        mark_multiple status complete warn_value alarm_value logical_slot""".split()
     flags = [zig, "cc", "-target","wasm32-wasi","-mexec-model=reactor","-O3","-std=c11",
         "-fno-fast-math","-ffp-contract=off",
         "-DNDEBUG","-DQUIRC_MAX_REGIONS=2048","-Ivendor","-Ivendor/quirc","-mno-bulk-memory",

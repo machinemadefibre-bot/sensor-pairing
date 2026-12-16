@@ -46,7 +46,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         final byte[] data;
         CodeTrack[] codes;
         boolean[] lit;
-        boolean ready,confirm,matched;
+        boolean ready,confirm,matched,swap;
         Frame(byte[] data){this.data=data;}
         void positions(String json)throws JSONException{
             JSONArray list=new JSONArray(json);
@@ -251,10 +251,12 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             decoded.confirm=false;
             decoded.ready&=decoded.matched;
             int id=decoded.ready?decoded.id:0;
+            String label=decoded.swap?"已换盘":"核验";
             tracking=points.length>0 || decoded.ready;
             ui(()->{
                 overlay.setPoints(points);
                 reviewId=id;
+                if(id!=0 && !TextUtils.equals(review.getText(),label))review.setText(label);
                 review.setVisibility(id!=0?VISIBLE:INVISIBLE);
             });
         }
@@ -283,7 +285,8 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             decoded=input;input=null;
             decoded.positions(points);
             ui(()->caption(label));
-            decoded.ready="ready".equals(action);
+            decoded.swap="swap".equals(action);
+            decoded.ready=decoded.swap || "ready".equals(action);
             decoded.confirm="done".equals(action);
             if(decoded.ready || decoded.confirm)freshFrame();
             else requestFrame();

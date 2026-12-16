@@ -25,3 +25,5 @@ __declspec(dllexport) const char *label_text(int index);
 __declspec(dllexport) const unsigned char *label_preview(int page,int *width,int *height);
 __declspec(dllexport) const unsigned char *label_stickers(int page,int *width,int *height);
 __declspec(dllexport) int label_save(const wchar_t *path,int format,int index);
+
+__declspec(dllexport) int label_save_list(const wchar_t *arg_output_caller_input_borrow_ptrConst_wchar_path_x,const char *arg_output_caller_input_borrow_ptrConst_char_list_x);

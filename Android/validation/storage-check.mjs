@@ -66,6 +66,10 @@ for (const bad of [file("{"),file("{}"),file(null),file("",Buffer.from("bad sqli
 }
 const old = fixture(2)
 const r = old.records[0]
+for (const {points} of old.records) for (const p of points) {
+  p.id = r.points[p.slot==="GW" ? 0 : 1].id
+  p.raw = "YT|" + p.type.slice(0,2) + "|" + p.id
+}
 r.points[1].note = "人工复核"
 r.finish = "finish.jpg"
 r.config[1] = {phase:"A",label:"触臂",type:1,offset:0}
@@ -80,6 +84,8 @@ assert.equal(store.state.draft.catalog_revision,1)
 const ids = store.state.records.map(r=>r.cabinet_id)
 const signed = store.snapshot(ids)
 assert.equal(signed.t_pairing_point.length,24)
+assert(signed.t_pairing_point.every(p=>p.device_id===r.points[1].id))
+assert(signed.t_cabinet.every(c=>c.collector_id===r.points[0].id))
 assert.equal(signed.t_cabinet.length,2)
 assert.equal(signed.t_point_template.length,2)
 assert.equal(signed.t_pairing_point.find(p=>p.cabinet_id===ids[0]).note,"人工复核")

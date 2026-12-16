@@ -156,7 +156,7 @@ function liveCamera(host,module,reader,received){
         const {points,action,caption=""}=judge(result)
         // A tap can race with the next preview callback. Keep results by
         // frame ID until the host returns the exact archived frame.
-        if(action==="done"||action==="ready"){
+        if(action==="done"||action==="ready"||action==="swap"){
           recent.set(id,result)
           if(recent.size>2)recent.delete(recent.keys().next().value)
         }

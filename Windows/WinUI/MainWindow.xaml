@@ -120,7 +120,9 @@
                 </Grid>
                 <Grid x:Name="Inputs" Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
-                        <TextBlock Text="设备 ID" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                        <Button x:Name="SaveList" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
+                                MinHeight="36" Padding="8,5" Content="保存" AutomationProperties.Name="保存自定义清单"/>
+                        <TextBlock x:Name="DeviceHeading" Text="设备 ID" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}"/>
                         <CheckBox Grid.Column="1" x:Name="Gateway" Margin="10,0,0,0" MinWidth="0"
                                   MinHeight="44" FontSize="16" Content="采集器" IsChecked="True"/>
                         <Button x:Name="Open" Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" MinHeight="36"
@@ -142,6 +144,16 @@
                                        FontFamily="Consolas" FontSize="17" Canvas.Left="2"/>
                         </Canvas>
                         <TextBox x:Name="TrayIds" Grid.Column="1" AutomationProperties.Name="整盘设备 ID"/>
+                    </Grid>
+                    <Grid x:Name="CustomEditor" Grid.Row="1" Visibility="Collapsed" RowDefinitions="Auto,*" RowSpacing="5">
+                        <Grid ColumnDefinitions="30,3*,2*" ColumnSpacing="5" Margin="0,0,12,0">
+                            <TextBlock Text="槽位" FontSize="13"/>
+                            <TextBlock Grid.Column="1" Text="设备 ID" Margin="6,0,0,0" FontSize="13"/>
+                            <TextBlock Grid.Column="2" Text="安装位置" Margin="6,0,0,0" FontSize="13"/>
+                        </Grid>
+                        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="CustomRows" Spacing="3" Margin="0,0,12,0"/>
+                        </ScrollViewer>
                     </Grid>
                     <TextBox x:Name="DeviceIds" Grid.Row="1" Visibility="Collapsed" AutomationProperties.Name="设备码 ID"/>
                 </Grid>

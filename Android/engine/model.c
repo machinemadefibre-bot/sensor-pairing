@@ -9,7 +9,7 @@
 #define CAP (QUIRC_MAX_PAYLOAD+1)
 typedef struct {
     char raw[CAP], id[CAP];
-    int type, confirmed, valid, ext, many;
+    int type, confirmed, valid, many;
 } Device;
 static Device devices[19];
 static int target[19];
@@ -172,23 +172,12 @@ int actual(int i) {
     Device *p=devices+i;
     return p->type?p->type:p->confirmed;
 }
-void clear_conflicts(void) {for(int j=0;j<19;j++) devices[j].ext=0;}
-void prior(int reference) {
-    if (!*incoming) return;
-    for (int j=0;j<19;j++) if (same(incoming,devices[j].id)) devices[j].ext=reference;
-}
-int conflict(int i) {
-    if (!inside(i) || !*devices[i].id) return 0;
-    for (int j=0;j<19;j++)
-        if (i!=j && target[j]>=0 && same(devices[i].id,devices[j].id)) return j+1;
-    return -devices[i].ext;
-}
 void mark_multiple(int i) {if(inside(i)) devices[i].many=1;}
 int status(int i) {
     if (!inside(i)) return OFF;
     Device *p=devices+i;
     if (p->many) return MULTIPLE;
-    return decision(i,target[i],*p->raw,p->valid,actual(i),conflict(i));
+    return decision(i,target[i],*p->raw,p->valid,actual(i));
 }
 int complete(void) {
     int n=0;

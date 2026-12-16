@@ -6,11 +6,10 @@ int logical_slot(int pass, int physical) {
     return physical>=1 && physical<=6 ? physical+12 : -1;
 }
 
-int decision(int index, int expected, int present, int valid, int actual, int clash) {
+int decision(int index, int expected, int present, int valid, int actual) {
     if (expected<0) return OFF;
     if (!present) return index ? MISSING : OPTIONAL;
     if (!valid) return FORMAT;
-    if (clash) return DUPLICATE;
     if (!actual) return UNVERIFIED;
     return actual==expected ? ACCEPT : MISMATCH;
 }

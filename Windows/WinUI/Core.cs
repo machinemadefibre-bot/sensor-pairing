@@ -30,6 +30,8 @@ internal static class Core
     internal static extern int label_save(string path, Format format, int index);
     [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
     private static extern nint label_read(string path);
+    [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
+    internal static extern int label_save_list(string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string utf8);
     [DllImport(Dll)] private static extern void label_free(nint text);
 
     internal static string? Read(string path)
