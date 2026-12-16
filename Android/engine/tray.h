@@ -49,6 +49,44 @@ static int file_tray_worker_status_x_fnVal_int_solve_x(double arg_tray_worker_eq
     }
     return 1;
 }
+/* For an orientation-preserving 2x2 matrix A the polar rotation is
+   proportional to (A00+A11, A10-A01). The measured finder
+   basis is J times the sticker rotation, up to local perspective and sampling error. Divide
+   out the tray Jacobian's rotation, keeping unit scale. */
+static Point file_tray_worker_rotation_own_arr4_Point_turns_x[4];
+static int file_tray_worker_status_x_fnVal_int_alignMarker_x(int arg_tray_worker_index_own_val_int_which_x) {
+    const Point *local_tray_worker_input_borrow_ptrConst_Point_measured_px =
+        file_tray_worker_geometry_own_arr4x7_Point_observedLandmarks_px[arg_tray_worker_index_own_val_int_which_x];
+    Point local_tray_worker_axis_own_val_Point_u_px = minus(local_tray_worker_input_borrow_ptrConst_Point_measured_px[5],
+                                                            local_tray_worker_input_borrow_ptrConst_Point_measured_px[4]),
+          local_tray_worker_axis_own_val_Point_v_px = minus(local_tray_worker_input_borrow_ptrConst_Point_measured_px[6],
+                                                            local_tray_worker_input_borrow_ptrConst_Point_measured_px[4]);
+    if (!(cross(local_tray_worker_axis_own_val_Point_u_px, local_tray_worker_axis_own_val_Point_v_px) > 0))
+        return 0;
+    Point local_tray_worker_axis_own_val_Point_basis_px = {
+        local_tray_worker_axis_own_val_Point_u_px.x + local_tray_worker_axis_own_val_Point_v_px.y,
+        local_tray_worker_axis_own_val_Point_u_px.y - local_tray_worker_axis_own_val_Point_v_px.x};
+    Point local_tray_worker_position_own_val_Point_mid_px =
+        map(metric[arg_tray_worker_index_own_val_int_which_x].x, metric[arg_tray_worker_index_own_val_int_which_x].y);
+    Point local_tray_worker_axis_own_val_Point_jac_px = {
+        project[0][0] - local_tray_worker_position_own_val_Point_mid_px.x * project[2][0] + project[1][1] -
+            local_tray_worker_position_own_val_Point_mid_px.y * project[2][1],
+        project[1][0] - local_tray_worker_position_own_val_Point_mid_px.y * project[2][0] - project[0][1] +
+            local_tray_worker_position_own_val_Point_mid_px.x * project[2][1]};
+    Point local_tray_worker_axis_own_val_Point_orientation_x = {
+        local_tray_worker_axis_own_val_Point_basis_px.x * local_tray_worker_axis_own_val_Point_jac_px.x +
+            local_tray_worker_axis_own_val_Point_basis_px.y * local_tray_worker_axis_own_val_Point_jac_px.y,
+        cross(local_tray_worker_axis_own_val_Point_jac_px, local_tray_worker_axis_own_val_Point_basis_px)};
+    double local_tray_worker_scale_own_val_double_norm_x =
+        hypot(local_tray_worker_axis_own_val_Point_orientation_x.x, local_tray_worker_axis_own_val_Point_orientation_x.y);
+    if (!(local_tray_worker_scale_own_val_double_norm_x > 0 && isfinite(local_tray_worker_scale_own_val_double_norm_x)))
+        return 0;
+    file_tray_worker_rotation_own_arr4_Point_turns_x[arg_tray_worker_index_own_val_int_which_x] =
+        (Point){local_tray_worker_axis_own_val_Point_orientation_x.x / local_tray_worker_scale_own_val_double_norm_x,
+                local_tray_worker_axis_own_val_Point_orientation_x.y / local_tray_worker_scale_own_val_double_norm_x};
+    return 1;
+}
+
 static Point file_tray_worker_position_own_fnVal_Point_reference_mm(int arg_tray_worker_index_own_val_int_refMark_x,
                                                                     int arg_tray_worker_index_own_val_int_refIx_x) {
     static const int local_tray_worker_geometry_own_arr7_int_octant_x[] = {0, 1, 2, 3, 0, 1, 3};
@@ -59,13 +97,18 @@ static Point file_tray_worker_position_own_fnVal_Point_reference_mm(int arg_tray
             ? 10.0
             : 10.0 * (file_tray_worker_size_own_arr4_int_modules_x[arg_tray_worker_index_own_val_int_refMark_x] - 7) /
                   file_tray_worker_size_own_arr4_int_modules_x[arg_tray_worker_index_own_val_int_refMark_x];
-    return (Point){metric[arg_tray_worker_index_own_val_int_refMark_x].x +
-                       ((local_tray_worker_index_own_val_int_side_x == 1 || local_tray_worker_index_own_val_int_side_x == 2)
-                            ? local_tray_worker_position_own_val_double_half_mm
-                            : -local_tray_worker_position_own_val_double_half_mm),
-                   metric[arg_tray_worker_index_own_val_int_refMark_x].y +
-                       (local_tray_worker_index_own_val_int_side_x < 2 ? -local_tray_worker_position_own_val_double_half_mm
-                                                                       : local_tray_worker_position_own_val_double_half_mm)};
+    Point local_tray_worker_vector_own_val_Point_axis_x =
+        file_tray_worker_rotation_own_arr4_Point_turns_x[arg_tray_worker_index_own_val_int_refMark_x];
+    double local_tray_worker_length_own_val_double_dx_mm =
+        (local_tray_worker_index_own_val_int_side_x == 1 || local_tray_worker_index_own_val_int_side_x == 2)
+            ? local_tray_worker_position_own_val_double_half_mm
+            : -local_tray_worker_position_own_val_double_half_mm;
+    double local_tray_worker_length_own_val_double_dy_mm = local_tray_worker_index_own_val_int_side_x < 2
+                                                               ? -local_tray_worker_position_own_val_double_half_mm
+                                                               : local_tray_worker_position_own_val_double_half_mm;
+    return shifted(metric[arg_tray_worker_index_own_val_int_refMark_x], local_tray_worker_vector_own_val_Point_axis_x,
+                   (Point){-local_tray_worker_vector_own_val_Point_axis_x.y, local_tray_worker_vector_own_val_Point_axis_x.x},
+                   local_tray_worker_length_own_val_double_dx_mm, local_tray_worker_length_own_val_double_dy_mm);
 }
 static double file_tray_worker_residual_own_fnVal_double_errorRatio_x(int arg_tray_worker_index_own_val_int_refMark_x,
                                                                       int arg_tray_worker_index_own_val_int_refIx_x,
@@ -90,10 +133,17 @@ static int file_tray_worker_status_x_fnVal_int_fitTray_x(void) {
         hypot(local_tray_worker_position_own_val_Point_origin_mm.x - metric[0].x,
               local_tray_worker_position_own_val_Point_origin_mm.y - metric[0].y);
     double local_tray_worker_position_own_val_double_span_px = fmax(width, height);
-    if (!(local_tray_worker_position_own_val_double_extent_mm > 0))
+    if (!(local_tray_worker_position_own_val_double_extent_mm > 0) || !calibrate())
         return 0;
     for (int local_tray_worker_index_own_val_int_passId_x = 0; local_tray_worker_index_own_val_int_passId_x < 4;
          local_tray_worker_index_own_val_int_passId_x++) {
+        for (int local_tray_worker_index_own_val_int_mark_x = 0; local_tray_worker_index_own_val_int_mark_x < 4;
+             local_tray_worker_index_own_val_int_mark_x++) {
+            file_tray_worker_rotation_own_arr4_Point_turns_x[local_tray_worker_index_own_val_int_mark_x] = (Point){1, 0};
+            if ((count & corner_flag(local_tray_worker_index_own_val_int_mark_x)) &&
+                !file_tray_worker_status_x_fnVal_int_alignMarker_x(local_tray_worker_index_own_val_int_mark_x))
+                return 0;
+        }
         double local_tray_worker_system_own_arr8x9_double_systemFit_x[8][9] = {{0}};
         for (int local_tray_worker_index_own_val_int_mark_x = 0; local_tray_worker_index_own_val_int_mark_x < 4;
              local_tray_worker_index_own_val_int_mark_x++)

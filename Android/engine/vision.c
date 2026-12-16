@@ -427,8 +427,21 @@ static int square_to(const Point v[4], Matrix m) {
     return 1;
 }
 static int calibrate(void) {
-    Matrix a,b;
-    if (!square_to(metric,a) || !square_to(corner,b)) return 0;
+    Matrix a, b;
+    /* With three identities the affine completion seeds the local axes only.
+       It is never added to count, detections or landmark correspondences. */
+    Point local_tray_worker_position_own_arr4_Point_seed_px[4];
+    memcpy(local_tray_worker_position_own_arr4_Point_seed_px, corner, sizeof local_tray_worker_position_own_arr4_Point_seed_px);
+    if (count != 15) {
+        int local_tray_worker_index_own_val_int_missing_x = __builtin_ctz(15u ^ count);
+        Point local_tray_worker_position_own_val_Point_rowDelta_px = minus(
+            corner[local_tray_worker_index_own_val_int_missing_x ^ 1], corner[local_tray_worker_index_own_val_int_missing_x ^ 2]);
+        local_tray_worker_position_own_arr4_Point_seed_px[local_tray_worker_index_own_val_int_missing_x] = (Point){
+            corner[local_tray_worker_index_own_val_int_missing_x ^ 3].x + local_tray_worker_position_own_val_Point_rowDelta_px.x,
+            corner[local_tray_worker_index_own_val_int_missing_x ^ 3].y + local_tray_worker_position_own_val_Point_rowDelta_px.y};
+    }
+    if (!square_to(metric, a) || !square_to(local_tray_worker_position_own_arr4_Point_seed_px, b))
+        return 0;
     /* B * adj(A). The common scale cancels at homogeneous division. */
     for (int i=0;i<3;i++) for (int j=0;j<3;j++) {
         int u=(j+1)%3,v=(j+2)%3;
@@ -450,15 +463,50 @@ static inline Point map(double x, double y) {
     return (Point){affine(project[0],x,y)/z,affine(project[1],x,y)/z};
 }
 #include "tray.h"
+/* Preserve weak finder rims before bilinear magnification. Apply the
+   symmetric four-neighbour Laplacian in sensor pixels, never in mm.
+   The numerator ranges from -1018 to 2042 before clipping. */
+static inline int file_roi_worker_luma_x_fnVal_int_edge_x(const uint8_t *arg_roi_worker_src_borrow_ptrConst_u8_p_px) {
+    int local_roi_worker_luma_own_val_int_v_x =
+        (8*arg_roi_worker_src_borrow_ptrConst_u8_p_px[0]
+         - arg_roi_worker_src_borrow_ptrConst_u8_p_px[-1] - arg_roi_worker_src_borrow_ptrConst_u8_p_px[1]
+         - arg_roi_worker_src_borrow_ptrConst_u8_p_px[-(int)width] - arg_roi_worker_src_borrow_ptrConst_u8_p_px[width]+2)/4;
+    return local_roi_worker_luma_own_val_int_v_x<0 ? 0 :
+           local_roi_worker_luma_own_val_int_v_x>255 ? 255 : local_roi_worker_luma_own_val_int_v_x;
+}
+
+static inline uint8_t file_roi_worker_luma_x_fnVal_u8_detail_x(Point arg_roi_worker_pos_own_val_Point_p_px) {
+    double local_roi_worker_pos_own_val_double_x_px=arg_roi_worker_pos_own_val_Point_p_px.x-source_x;
+    double local_roi_worker_pos_own_val_double_y_px=arg_roi_worker_pos_own_val_Point_p_px.y-source_y;
+    if (!(local_roi_worker_pos_own_val_double_x_px>=1 && local_roi_worker_pos_own_val_double_x_px<width-2. &&
+          local_roi_worker_pos_own_val_double_y_px>=1 && local_roi_worker_pos_own_val_double_y_px<height-2.))
+        return sample(local_roi_worker_pos_own_val_double_x_px,local_roi_worker_pos_own_val_double_y_px);
+    const uint8_t *local_roi_worker_src_borrow_ptrConst_u8_p_px=gray+(unsigned)local_roi_worker_pos_own_val_double_x_px
+        +width*(unsigned)local_roi_worker_pos_own_val_double_y_px;
+    local_roi_worker_pos_own_val_double_x_px-=(unsigned)local_roi_worker_pos_own_val_double_x_px;
+    local_roi_worker_pos_own_val_double_y_px-=(unsigned)local_roi_worker_pos_own_val_double_y_px;
+    double local_roi_worker_luma_own_arr2_double_row_x[2];
+    for (unsigned local_roi_worker_idx_own_val_uint_i_x=0;local_roi_worker_idx_own_val_uint_i_x<2;local_roi_worker_idx_own_val_uint_i_x++) {
+        const uint8_t *local_roi_worker_src_borrow_ptrConst_u8_row_px=
+            local_roi_worker_src_borrow_ptrConst_u8_p_px+width*local_roi_worker_idx_own_val_uint_i_x;
+        int local_roi_worker_luma_own_val_int_a_x=file_roi_worker_luma_x_fnVal_int_edge_x(local_roi_worker_src_borrow_ptrConst_u8_row_px);
+        int local_roi_worker_luma_own_val_int_b_x=file_roi_worker_luma_x_fnVal_int_edge_x(local_roi_worker_src_borrow_ptrConst_u8_row_px+1);
+        local_roi_worker_luma_own_arr2_double_row_x[local_roi_worker_idx_own_val_uint_i_x]=local_roi_worker_luma_own_val_int_a_x+
+            local_roi_worker_pos_own_val_double_x_px*(local_roi_worker_luma_own_val_int_b_x-local_roi_worker_luma_own_val_int_a_x);
+    }
+    return (uint8_t)(local_roi_worker_luma_own_arr2_double_row_x[0]+local_roi_worker_pos_own_val_double_y_px*
+        (local_roi_worker_luma_own_arr2_double_row_x[1]-local_roi_worker_luma_own_arr2_double_row_x[0])+.5);
+}
+
 /* Project each scanline directly into an 8-bit gray ROI. */
-static void rectify(uint8_t *dest,double cx,double cy,double density) {
+static inline void file_roi_worker_project_x_fn_void_rectify_x(uint8_t *dest,double cx,double cy,double density,int arg_roi_worker_mode_own_val_int_detail_x) {
     double u[MAX_SAMPLING_SIDE];
     for (int x=0;x<qw;x++) u[x]=cx+(x-qw*0.5)/density;
     for (int y=0;y<qh;y++) {
         double v=cy+(y-qh*0.5)/density;
         int x=0;
 #ifdef __wasm_simd128__
-        for (;x+2<=qw;x+=2) {
+        if (!arg_roi_worker_mode_own_val_int_detail_x) for (;x+2<=qw;x+=2) {
             v128_t col=wasm_v128_load(u+x);
             v128_t z=affine2(project[2],col,v);
             /* Map either signed zero to NaN. Ordered comparisons in
@@ -475,9 +523,12 @@ static void rectify(uint8_t *dest,double cx,double cy,double density) {
 #endif
         for (;x<qw;x++) {
             Point p=map(u[x],v);
-            dest[y*qw+x]=sample(p.x-source_x,p.y-source_y);
+            dest[y*qw+x]=arg_roi_worker_mode_own_val_int_detail_x ? file_roi_worker_luma_x_fnVal_u8_detail_x(p) : sample(p.x-source_x,p.y-source_y);
         }
     }
+}
+static void rectify(uint8_t *dest,double cx,double cy,double density) {
+    file_roi_worker_project_x_fn_void_rectify_x(dest,cx,cy,density,0);
 }
 int focus(void) {
     if (!gray || loaded!=height) return 0;
@@ -538,18 +589,20 @@ static char payload[QUIRC_MAX_PAYLOAD+1];
 static Point prior_center;
 static double prior_radius;
 static int unresolved;
+static int file_roi_worker_flag_own_val_int_extraFinders_x;
 
 /* All successful observations must refer to a single label. Keep centres in
    common coordinates (mm for slots, source pixels for a close-up). */
-static void observe(Point p,int *seen,double scale,double half_w,double half_h) {
+static void observe(Point p,int *seen,double scale,double half_w,double half_h,
+                    double arg_roi_worker_offset_own_val_double_phase_px) {
     int local_tray_worker_status_own_val_int_identified_x = anchor(code);
     if (local_tray_worker_status_own_val_int_identified_x != -1 &&
         !(file_tray_worker_state_own_val_int_closeUp_x && local_tray_worker_status_own_val_int_identified_x >= 0 &&
           file_tray_worker_payload_borrow_fnPtrConst_char_doorTail_x(code)))
         return;
     Detection hit={p.x*scale,p.y*scale,label_radius*scale};
-    p.x=(p.x-qw*0.5)*scale;
-    p.y=(p.y-qh*0.5)*scale;
+    p.x=(p.x+arg_roi_worker_offset_own_val_double_phase_px-qw*0.5)*scale;
+    p.y=(p.y+arg_roi_worker_offset_own_val_double_phase_px-qh*0.5)*scale;
     /* The additional border is decoding context, never assignable area. */
     if (!(fabs(p.x)<half_w && fabs(p.y)<half_h)) return;
     double distance=hypot(p.x-prior_center.x,p.y-prior_center.y);
@@ -565,7 +618,8 @@ static void observe(Point p,int *seen,double scale,double half_w,double half_h) 
     *seen=1;
     strcpy(payload,code);
 }
-static void read_area(uint8_t *buf, enum filter kind, double scale, double half_w, double half_h) {
+static void read_area(uint8_t *buf, enum filter kind, double scale, double half_w, double half_h,
+                     double arg_roi_worker_offset_own_val_double_phase_px) {
     if (kind!=ORIGINAL) {
         local_filter(buf,20,kind);
         quirc_end_binary(qr);
@@ -579,9 +633,12 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
         Point p;
         if (!decode(i,&p,kind==ORIGINAL?buf:work)) {unresolved=1;continue;}
         for (int j=0;j<3;j++) used[qr->grids[i].caps[j]]=1;
-        observe(p,&seen,scale,half_w,half_h);
+        observe(p,&seen,scale,half_w,half_h,arg_roi_worker_offset_own_val_double_phase_px);
         if (ambiguity) return;
     }
+    /* A single QR has three finder patterns. Extra candidates warrant
+       an independent detail check even if a first code was readable. */
+    if (qr->num_capstones>3) file_roi_worker_flag_own_val_int_extraFinders_x=1;
     /* A recovered symbol participates in the same per-pass conflict
        checks. Never reuse the finders of a decoded symbol. */
     Finder finders[QUIRC_MAX_CAPSTONES];
@@ -594,7 +651,7 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
             struct quirc_data d;
             Point p;
             if (match_finders(finders,used,i,j,&q,&d,NULL) && read_code(&q,&d,&p)) {
-                observe(p,&seen,scale,half_w,half_h);
+                observe(p,&seen,scale,half_w,half_h,arg_roi_worker_offset_own_val_double_phase_px);
                 if (ambiguity) return;
             }
         }
@@ -602,6 +659,7 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
 }
 static void start_area(void) {
     payload[0]=ambiguity=unresolved=0;
+    file_roi_worker_flag_own_val_int_extraFinders_x=0;
 }
 static const double pitches[]={8.,16.,12.};
 const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
@@ -620,20 +678,38 @@ const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
         uint8_t *buf=prepare(w,rows,1);
         if (!buf) return NULL;
         uint8_t *dest=work;
-        rectify(dest,cx,cy,density);
-        read_area(dest,ORIGINAL,1/density,half_w,half_h);
-        /* At the coarsest density a full 41-pixel window spans several
-           modules. A second, faint symbol can survive only without bias. */
-        if (!ambiguity)
-            read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h);
-        if (!ambiguity && !a)
-            read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h);
-        /* At the intermediate density check both detail scales, even if the first
-           produced a payload. Keep all observations in physical units. */
-        if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
-            uint8_t *detail=quirc_begin(qr,NULL,NULL);
-            local_filter(detail,(int)lround(density*j/5),SHARPEN);
-            read_area(detail,ORIGINAL,1/density,half_w,half_h);
+        /* Always keep the raw observations. Recover weak edges in source
+           pixels and retry unread grids midway between samples. The shift
+           stays inside the original sampling band and is undone in observe. */
+        for (int local_roi_worker_mode_own_val_int_detail_x=0;
+             local_roi_worker_mode_own_val_int_detail_x<3 && !ambiguity;
+             local_roi_worker_mode_own_val_int_detail_x++) {
+            if (local_roi_worker_mode_own_val_int_detail_x && *payload &&
+                (a!=2 || local_roi_worker_mode_own_val_int_detail_x!=1 || !file_roi_worker_flag_own_val_int_extraFinders_x))
+                break;
+            double local_roi_worker_offset_own_val_double_phase_px=local_roi_worker_mode_own_val_int_detail_x==2 ? .5 : 0;
+            if (local_roi_worker_mode_own_val_int_detail_x==1)
+                file_roi_worker_project_x_fn_void_rectify_x(dest,cx,cy,density,1);
+            else
+                rectify(dest,cx+local_roi_worker_offset_own_val_double_phase_px/density,
+                        cy+local_roi_worker_offset_own_val_double_phase_px/density,density);
+            if (!local_roi_worker_mode_own_val_int_detail_x || !*payload) {
+                if (local_roi_worker_mode_own_val_int_detail_x) quirc_begin(qr,NULL,NULL);
+                read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                /* At the coarsest density a full 41-pixel window spans several
+                   modules. A second, faint symbol can survive only without bias. */
+                if (!ambiguity)
+                    read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                if (!ambiguity && !a)
+                    read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+            }
+            /* At the intermediate density check both detail scales, even if the first
+               produced a payload. Keep all observations in physical units. */
+            if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
+                uint8_t *detail=quirc_begin(qr,NULL,NULL);
+                local_filter(detail,(int)lround(density*j/5),SHARPEN);
+                read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+            }
         }
     }
     if (!slot && !*payload && unresolved && !ambiguity) ambiguity=2;
@@ -655,10 +731,10 @@ int single_step(unsigned a) {
     int last=k==1 || a==2;
     if (!prepare(w,rows,1)) return -3;
     extract(work,0,0,k);
-    read_area(work,ORIGINAL,k,width,height);
-    if (last && !ambiguity) read_area(quirc_begin(qr,NULL,NULL),LOCAL,k,width,height);
+    read_area(work,ORIGINAL,k,width,height,0);
+    if (last && !ambiguity) read_area(quirc_begin(qr,NULL,NULL),LOCAL,k,width,height,0);
     /* Large labels need the same contrast check at reduced scales. */
-    if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),UNBIASED,k,width,height);
+    if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),UNBIASED,k,width,height,0);
     return last || ambiguity;
 }
 const char *single_result(void) {

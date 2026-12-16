@@ -52,15 +52,14 @@ final class CodeTrack {
     }
     // The sparse correlation peak estimates motion. Compare the dense pattern
     // separately: related payloads can share most of the sparse samples.
-    private boolean agrees(byte[] frame,double best){
-        int u=cx+dx,v=cy+dy;
+    private boolean agrees(byte[] frame,double best,int u,int v){
         double a=peak(score(frame,u-1,v),best,score(frame,u+1,v));
         double b=peak(score(frame,u,v-1),best,score(frame,u,v+1));
         int ox=a<0?-1:1,oy=b<0?-w:w;
         a=Math.abs(a);b=Math.abs(b);
         int margin=HALF*step-1,stride=Math.max(1,margin/16);
         int from=cy*w+cx,to=v*w+u;
-        double meanA=0,meanB=0,sum=0,total=0;
+        double meanA=0,meanB=0,balance=0,horizontal=0,vertical=0;
         int n=0;
         for(int pass=0;pass<2;pass++){
             for(int j=-margin;j<=margin;j+=stride)for(int i=-margin;i<=margin;i+=stride){
@@ -71,29 +70,42 @@ final class CodeTrack {
                 if(pass==0){meanA+=old;meanB+=now;n++;}
                 else{
                     double product=(old-meanA)*(now-meanB);
-                    sum+=product;total+=Math.abs(product);
+                    double vote=product-.90*Math.abs(product);
+                    balance+=vote;
+                    horizontal+=Integer.signum(i)*vote;
+                    vertical+=Integer.signum(j)*vote;
                 }
             }
             if(pass==0){meanA/=n;meanB/=n;}
         }
-        return sum>.90*total;
+        // Apply the same polarity test to both halves of each axis. The two
+        // half scores are (balance +/- difference)/2, sharing the centre line.
+        return balance>Math.max(Math.abs(horizontal),Math.abs(vertical));
+    }
+    private boolean match(byte[] frame,int stride,int range){
+        double best=0;
+        int u=cx+dx,v=cy+dy;
+        for(;stride>0;stride/=2){
+            int originX=u,originY=v;
+            for(int j=-range;j<=range;j++)for(int i=-range;i<=range;i++){
+                int a=originX+i*stride,b=originY+j*stride;
+                double s=score(frame,a,b);
+                if(s>best){best=s;u=a;v=b;}
+            }
+            range=2;
+        }
+        if(best<=0 || !agrees(frame,best,u,v))return false;
+        dx=u-cx;dy=v-cy;
+        return true;
     }
     boolean locate(byte[] frame,float[] out,int offset){
         if(frame!=null){
             if(!visible)return false;
-            double best=0;
-            int u=dx,v=dy,stride=Math.max(1,step/2);
-            int range=first?HALF*step/stride:3;
-            for(;stride>0;stride/=2){
-                for(int j=-range;j<=range;j++)for(int i=-range;i<=range;i++){
-                    int a=u+i*stride,b=v+j*stride;
-                    double s=score(frame,cx+a,cy+b);
-                    if(s>best){best=s;dx=a;dy=b;}
-                }
-                u=dx;v=dy;range=2;
-            }
+            int stride=Math.max(1,step/2);
+            // A queued callback can be skipped while awaiting a fresh frame.
+            // Retry from the last verified position within the original search radius.
+            visible=(!first && match(frame,stride,3)) || match(frame,stride,HALF*step/stride);
             first=false;
-            visible=best>0 && agrees(frame,best);
             if(!visible)return false;
         }
         out[offset]=x+(frame==null?0:dx);

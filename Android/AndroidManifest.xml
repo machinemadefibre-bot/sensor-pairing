@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.kevinho.thermopair" android:versionCode="20" android:versionName="1.5.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.kevinho.thermopair" android:versionCode="22" android:versionName="1.5.3">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

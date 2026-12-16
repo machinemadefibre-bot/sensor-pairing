@@ -35,8 +35,9 @@ const unsigned *slot_band(double cx,double cy,double ww,double hh) {
     for (int j=0;j<2;j++) {
         double lo=fmin(fmin(low[j]/zmin,low[j]/zmax),fmin(high[j]/zmin,high[j]/zmax));
         double hi=fmax(fmax(low[j]/zmin,low[j]/zmax),fmax(high[j]/zmin,high[j]/zmax));
-        band[j]=(unsigned)fmax(0,fmin(size[j]-1,lo));
-        band[j+2]=(unsigned)fmax(1,fmin(size[j],hi+2));
+        /* One extra sensor pixel on each side for the Laplacian. */
+        band[j]=(unsigned)fmax(0,fmin(size[j]-1,lo-1));
+        band[j+2]=(unsigned)fmax(1,fmin(size[j],hi+3));
     }
     if ((band[2]-band[0])*(band[3]-band[1])==width*height) return NULL;
     return band;
