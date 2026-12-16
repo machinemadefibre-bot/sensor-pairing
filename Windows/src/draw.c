@@ -66,7 +66,7 @@ static void file_draw_caller_paint_x_fnVal_void_marker_x(Page *p,const Job *job,
     text(p,x,y+11.58,23,unit_label_caller_size_x_fnVal_double_caption_mm(job->member_job_caller_caption_own_ptr_char_cabinet_x),local_draw_caller_caption_own_arr_wchar_cabinet_x,INK);
 }
 
-static void tray(Page *p,const Job *job){
+static void tray(Page *p,const Job *job,bool arg_draw_caller_flag_x_val_bool_premultiply_x){
     static const wchar_t *const names[][4]={
         {L"电缆头"}, {L"母排"}, {L"上触头",L"下触头"}, {L"上触头",L"下触头",L"电缆头"},
         {L"上动触头",L"上静触头",L"下动触头",L"下静触头"},
@@ -76,8 +76,7 @@ static void tray(Page *p,const Job *job){
     };
     int pattern=job->cfg.pattern;
     double x=p->cx-130,y=p->cy-170;
-    SetDCBrushColor(p->dc,RGB(51,57,57));
-    RoundRect(p->dc,px(p,x),px(p,y),px(p,x+260),px(p,y+340),px(p,12),px(p,12));
+    block(p,x,y,260,340,RGB(51,57,57));
     well(p,x+130,y+29,70,23);
     text(p,x+130,y+10,110,4.5,L"采集器   /   GW",WHITE);
     block(p,x+105,y+318,50,.25,WHITE);
@@ -106,6 +105,34 @@ static void tray(Page *p,const Job *job){
         text(p,cx,cy+29,65,5,enabled?names[pattern][row]:L"—",WHITE);
         if(!enabled)block(p,cx-4,cy,8,0.6,RGB(98,101,101));
         code(p,job->codes+SENSOR+i,cx,cy,false,true,false);
+    }
+    /* GDI leaves alpha undefined. Clip to R20 with one pixel of coverage.
+       PNG needs straight RGBA, WinUI premultiplied BGRA. */
+    GdiFlush();
+    p->member_draw_caller_flag_x_val_bool_alpha_x=true;
+    const int local_draw_caller_size_x_val_int_radius_px=px(p,20);
+    const int local_draw_caller_offset_x_val_int_left_px=(p->width-px(p,260))/2;
+    const int local_draw_caller_offset_x_val_int_top_px=(p->height-px(p,340))/2;
+    unsigned char *local_draw_caller_pixel_borrow_ptr_uchar_color_x=p->pixels;
+    for(int local_draw_caller_index_x_val_int_row_px=0;local_draw_caller_index_x_val_int_row_px<p->height;local_draw_caller_index_x_val_int_row_px++){
+        int local_draw_caller_distance_x_val_int_vertical_px=local_draw_caller_offset_x_val_int_top_px+local_draw_caller_size_x_val_int_radius_px-min(local_draw_caller_index_x_val_int_row_px,p->height-1-local_draw_caller_index_x_val_int_row_px);
+        for(int local_draw_caller_index_x_val_int_column_px=0;local_draw_caller_index_x_val_int_column_px<p->width;local_draw_caller_index_x_val_int_column_px++,local_draw_caller_pixel_borrow_ptr_uchar_color_x+=4){
+            int local_draw_caller_distance_x_val_int_horizontal_px=local_draw_caller_offset_x_val_int_left_px+local_draw_caller_size_x_val_int_radius_px-min(local_draw_caller_index_x_val_int_column_px,p->width-1-local_draw_caller_index_x_val_int_column_px);
+            int local_draw_caller_opacity_x_val_int_alpha_x=255;
+            if(local_draw_caller_distance_x_val_int_horizontal_px>local_draw_caller_size_x_val_int_radius_px || local_draw_caller_distance_x_val_int_vertical_px>local_draw_caller_size_x_val_int_radius_px)local_draw_caller_opacity_x_val_int_alpha_x=0;
+            else if(local_draw_caller_distance_x_val_int_horizontal_px>0 && local_draw_caller_distance_x_val_int_vertical_px>0){
+                double local_draw_caller_ratio_x_val_double_coverage_x=
+                    local_draw_caller_size_x_val_int_radius_px+.5-sqrt((local_draw_caller_distance_x_val_int_horizontal_px-.5)*(local_draw_caller_distance_x_val_int_horizontal_px-.5)+(local_draw_caller_distance_x_val_int_vertical_px-.5)*(local_draw_caller_distance_x_val_int_vertical_px-.5));
+                local_draw_caller_opacity_x_val_int_alpha_x=(int)lround(255*fmin(1,fmax(0,local_draw_caller_ratio_x_val_double_coverage_x)));
+            }
+            local_draw_caller_pixel_borrow_ptr_uchar_color_x[3]=(unsigned char)local_draw_caller_opacity_x_val_int_alpha_x;
+            if(local_draw_caller_opacity_x_val_int_alpha_x<255){
+                if(arg_draw_caller_flag_x_val_bool_premultiply_x){
+                    for(int local_draw_caller_index_x_val_int_channel_x=0;local_draw_caller_index_x_val_int_channel_x<3;local_draw_caller_index_x_val_int_channel_x++)
+                        local_draw_caller_pixel_borrow_ptr_uchar_color_x[local_draw_caller_index_x_val_int_channel_x]=(unsigned char)((local_draw_caller_pixel_borrow_ptr_uchar_color_x[local_draw_caller_index_x_val_int_channel_x]*local_draw_caller_opacity_x_val_int_alpha_x+127)/255);
+                }else if(!local_draw_caller_opacity_x_val_int_alpha_x)memset(local_draw_caller_pixel_borrow_ptr_uchar_color_x,255,3);
+            }
+        }
     }
 }
 
@@ -242,7 +269,7 @@ bool draw_page(Page *p, const Job *job,size_t page,int scale,bool print){
     bool plate=job->cfg.mode==PLATE && !print;
     int w=plate?300:210,h=plate?400:297;
     if(!canvas(p,w,h,scale))return false;
-    if(plate)tray(p,job);
+    if(plate)tray(p,job,false);
     else labels(p,job,page,!print);
     GdiFlush();
     return true;
@@ -254,7 +281,7 @@ bool draw_preview(Page *p,const Job *job,size_t page,bool stickers){
     int mode=stickers && job->cfg.mode==PLATE?MARKS:job->cfg.mode;
     Preview area=preview_area(mode,(int)min(left,PER_PAGE));
     if(!canvas(p,area.width,area.height,area.scale))return false;
-    if(mode==PLATE)tray(p,job);
+    if(mode==PLATE){tray(p,job,true);return true;}
     else{
         if(mode==DEVICE)SetViewportOrgEx(p->dc,-9*area.scale,-7*area.scale,NULL);
         labels(p,job,page,true);

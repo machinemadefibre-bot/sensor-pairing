@@ -15,6 +15,26 @@ namespace SensorLabels;
 public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer edits = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    private sealed class Plan(string points, int selected, params (string Name, int Pattern)[] choices)
+    {
+        internal string Points { get; } = points;
+        internal int Selected { get; set; } = selected;
+        internal (string Name, int Pattern)[] Choices { get; } = choices;
+    }
+
+    private readonly Plan[] plans =
+    [
+        new("3 点", 0, ("电缆头", 0), ("母排", 1)),
+        new("6 点", 0, ("上触头、下触头", 2)),
+        new("9 点", 0, ("上触头、下触头、电缆头", 3)),
+        new("12 点", 1, ("12A · 动静触头", 4), ("12B · 触头、电缆头、母排", 5)),
+        new("15 点", 0, ("第一盘 · 12B", 5), ("第二盘 · 电缆头 Ⅱ", 6)),
+        new("18 点", 0, ("第一盘 · 12B", 5), ("第二盘 · 电缆头 Ⅱ、Ⅲ", 7)),
+        new("自定义", 0, ("自定义", 8))
+    ];
+    private Plan SelectedPlan => plans[PointCounts.SelectedIndex];
+    private int Pattern => SelectedPlan.Choices[SelectedPlan.Selected].Pattern;
+    private bool IncludeGateway => Gateway.IsChecked == true && Core.label_slots(Pattern) > 0;
     private int page;
     private string plateCabinet = "", platePayload = "";
     private Mode previousMode = Mode.Plate;
@@ -41,28 +61,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        Templates.ItemsSource = new string[]
-        {
-            "3 点 · 电缆头", "3 点 · 母排",
-            "6 点 · 上触头、下触头各 3 点",
-            "9 点 · 上触头、下触头、电缆头各 3 点",
-            "12A · 动静触头\n上动、上静、下动、下静各 3 点",
-            "12B · 兼作 15 / 18 点首盘\n上触头、下触头、电缆头、母排各3点",
-            "15 点 · 第二盘电缆头 Ⅱ 共 3 点",
-            "18 点 · 第二盘电缆头 Ⅱ、Ⅲ 各 3 点",
-            "自定义 · 逐槽原文"
-        };
-        Templates.SelectedIndex = 5;
+        PointCounts.ItemsSource = Array.ConvertAll(plans, plan => plan.Points);
+        PointCounts.SelectedIndex = 3;
         Modes.SelectionChanged += (_, _) => SwitchMode();
         Views.SelectionChanged += (_, _) => Rebuild();
-        Templates.SelectionChanged += (_, _) => ChangeTemplate();
-        Gateway.Toggled += (_, _) => ChangeTemplate();
+        PointCounts.SelectionChanged += (_, _) => SelectPoints();
+        Gateway.Checked += (_, _) => ChangeTemplate();
+        Gateway.Unchecked += (_, _) => ChangeTemplate();
         DeviceTypes.SelectionChanged += (_, _) => Rebuild();
-        Quality.Click += (_, _) =>
-        {
-            Quality.Content = Quality.IsChecked == true ? "纠错 Q" : "纠错 M";
-            Rebuild();
-        };
+        Quality.Toggled += (_, _) => Rebuild();
         Cabinet.TextChanging += (_, _) => Payload.Text = "";
         Cabinet.TextChanged += Edited;
         Payload.TextChanged += Edited;
@@ -83,6 +90,23 @@ public sealed partial class MainWindow : Window
         Pdf.Click += async (_, _) => await ExportFile(Format.PDF);
         Png.Click += async (_, _) => await ExportFile(Format.PNG);
         Svg.Click += async (_, _) => await ExportFile(Format.SVG);
+        SelectPoints();
+    }
+
+    private void SelectPoints()
+    {
+        var plan = SelectedPlan;
+        Templates.SelectionChanged -= SelectConfiguration;
+        Templates.ItemsSource = Array.ConvertAll(plan.Choices, choice => choice.Name);
+        Templates.SelectedIndex = plan.Selected;
+        Templates.IsEnabled = plan.Choices[0].Pattern != 8;
+        Templates.SelectionChanged += SelectConfiguration;
+        ChangeTemplate();
+    }
+
+    private void SelectConfiguration(object sender, SelectionChangedEventArgs args)
+    {
+        SelectedPlan.Selected = Templates.SelectedIndex;
         ChangeTemplate();
     }
 
@@ -117,7 +141,7 @@ public sealed partial class MainWindow : Window
     {
         var mode = CurrentMode;
         page = 0;
-        Views.Visibility = Templates.Visibility = TrayInput.Visibility = Show(mode == Mode.Plate);
+        Views.Visibility = TemplateFields.Visibility = TrayInput.Visibility = Show(mode == Mode.Plate);
         Png.Content = mode == Mode.Plate ? "摆盘 PNG" : "PNG";
         DeviceTypes.Visibility = DeviceIds.Visibility = Show(mode == Mode.Device);
         Marks.Visibility = Show(mode == Mode.Marks);
@@ -133,10 +157,10 @@ public sealed partial class MainWindow : Window
 
     private void ChangeTemplate()
     {
-        int count = Core.label_slots(Templates.SelectedIndex);
+        int count = Core.label_slots(Pattern);
         Gateway.Visibility = Show(CurrentMode == Mode.Plate && count > 0);
         var slots = new List<string>();
-        if (count > 0 && Gateway.IsOn) slots.Add("GW");
+        if (IncludeGateway) slots.Add("GW");
         for (int i = 0; i < Math.Abs(count); i++)
             slots.Add($"{(char)('A' + i % 3)}{1 + i / 3}");
         Slots.Text = string.Join('\n', slots);
@@ -174,8 +198,8 @@ public sealed partial class MainWindow : Window
         int ink = Core.label_dimensions(kind, out int edge, out int cut);
         MarkSize.Text = $"{cut} × {cut} mm";
         SizeText.Text = $"{ink} × {ink} mm · 边距 {edge} mm";
-        var error = Core.Build(CurrentMode, Templates.SelectedIndex, DeviceTypes.SelectedIndex,
-            Gateway.IsOn, Quality.IsChecked == true, input, cabinet, CurrentMode == Mode.Device ? "" : Payload.Text);
+        var error = Core.Build(CurrentMode, Pattern, DeviceTypes.SelectedIndex,
+            IncludeGateway, Quality.IsOn, input, cabinet, CurrentMode == Mode.Device ? "" : Payload.Text);
         page = Math.Max(0, Math.Min(page, Core.label_pages() - 1));
         Render(error);
     }

@@ -16,7 +16,8 @@ static void chunk(FILE *f,const char *type,unsigned char *data,uint32_t n){
 }
 
 unsigned char *pixels_to_zlib(const Page *p,bool png,unsigned long *n){
-    size_t size=((size_t)3*p->width+png)*p->height;
+    bool local_png_caller_flag_x_val_bool_alpha_x=png && p->member_draw_caller_flag_x_val_bool_alpha_x;
+    size_t size=((size_t)(3+local_png_caller_flag_x_val_bool_alpha_x)*p->width+png)*p->height;
     unsigned char *raw=malloc(size);
     if(!raw)return NULL;
     unsigned char *d=raw;
@@ -25,6 +26,7 @@ unsigned char *pixels_to_zlib(const Page *p,bool png,unsigned long *n){
         if(png)*d++=0;
         for(int x=0;x<p->width;x++,src+=4){
             *d++=src[2];*d++=src[1];*d++=src[0];
+            if(local_png_caller_flag_x_val_bool_alpha_x)*d++=src[3];
         }
     }
     *n=compressBound((unsigned long)size);
@@ -40,7 +42,7 @@ bool write_png(FILE *f, const Job *job,size_t page){
     unsigned long n;
     unsigned char *bytes=pixels_to_zlib(&p,true,&n);
     if(bytes){
-        unsigned char head[13]={0,0,0,0,0,0,0,0,8,2}, dpi[9];
+        unsigned char head[13]={0,0,0,0,0,0,0,0,8,p.member_draw_caller_flag_x_val_bool_alpha_x?6:2}, dpi[9];
         pack(head,p.width);pack(head+4,p.height);
         pack(dpi,(uint32_t)(p.scale*1000));pack(dpi+4,(uint32_t)(p.scale*1000));dpi[8]=1;
         fwrite("\211PNG\r\n\032\n",1,8,f);
