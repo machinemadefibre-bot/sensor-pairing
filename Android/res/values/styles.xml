@@ -1,0 +1,11 @@
+<resources>
+<style name="Pair" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#F5F8FF</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_blank</item>
+    <item name="android:statusBarColor">#50C8FF</item>
+    <item name="android:navigationBarColor">#F5F8FF</item>
+    <item name="android:colorAccent">#1E50E6</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+</style>
+</resources>

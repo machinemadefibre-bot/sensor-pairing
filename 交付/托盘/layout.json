@@ -1,0 +1,163 @@
+{
+  "mold_code": "12P_V1",
+  "units": "mm",
+  "origin": "front, upper left, +x right, +y down",
+  "width_mm": 260,
+  "height_mm": 340,
+  "thickness_mm": 18,
+  "corner_r": 20,
+  "fdm_edge_r": 1.2,
+  "fdm_handle_front_r": 1,
+  "fdm_handle_back_r": 2,
+  "fdm_lip_r": 0.6,
+  "fdm_base_wall": 2,
+  "rows": 4,
+  "cols": 3,
+  "col_x": [
+    44,
+    130,
+    216
+  ],
+  "row_y": [
+    83,
+    148,
+    213,
+    278
+  ],
+  "slot_wh": [
+    66,
+    45
+  ],
+  "slot_r": 5,
+  "gap": 20,
+  "pocket_depth_mm": 4,
+  "floor_z_mm": 14,
+  "lower_skin": 0.8,
+  "base": 1,
+  "skin": 0.8,
+  "rib": 1.2,
+  "gw_wh": [
+    70,
+    23
+  ],
+  "gw_r": 3,
+  "handle": [
+    130,
+    320.5,
+    74,
+    23,
+    11
+  ],
+  "anchor_qr": {
+    "ink_mm": 18,
+    "quiet_mm": 4,
+    "outer_mm": 26
+  },
+  "cabinet_anchor_qr": {
+    "ink_mm": 20,
+    "margin_mm": 3,
+    "outer_mm": 26,
+    "top_text": "direction",
+    "bottom_text": "cabinet"
+  },
+  "device_qr": {
+    "ink_mm": 10,
+    "quiet_mm": 2,
+    "outer_mm": 14
+  },
+  "corner_tags": {
+    "TL": {
+      "x": 21,
+      "y": 21,
+      "payload": "MOLD|12P_V1|TL"
+    },
+    "TR": {
+      "x": 239,
+      "y": 21,
+      "payload": "MOLD|12P_V1|TR"
+    },
+    "BR": {
+      "x": 239,
+      "y": 319,
+      "payload": "MOLD|12P_V1|BR"
+    },
+    "BL": {
+      "x": 21,
+      "y": 319,
+      "payload": "MOLD|12P_V1|BL"
+    }
+  },
+  "slots": [
+    {
+      "code": "0",
+      "name": "GW",
+      "x": 130,
+      "y": 29
+    },
+    {
+      "code": "A1",
+      "x": 44,
+      "y": 83
+    },
+    {
+      "code": "B1",
+      "x": 130,
+      "y": 83
+    },
+    {
+      "code": "C1",
+      "x": 216,
+      "y": 83
+    },
+    {
+      "code": "A2",
+      "x": 44,
+      "y": 148
+    },
+    {
+      "code": "B2",
+      "x": 130,
+      "y": 148
+    },
+    {
+      "code": "C2",
+      "x": 216,
+      "y": 148
+    },
+    {
+      "code": "A3",
+      "x": 44,
+      "y": 213
+    },
+    {
+      "code": "B3",
+      "x": 130,
+      "y": 213
+    },
+    {
+      "code": "C3",
+      "x": 216,
+      "y": 213
+    },
+    {
+      "code": "A4",
+      "x": 44,
+      "y": 278
+    },
+    {
+      "code": "B4",
+      "x": 130,
+      "y": 278
+    },
+    {
+      "code": "C4",
+      "x": 216,
+      "y": 278
+    }
+  ],
+  "roi_hint": {
+    "centered_size_mm": 44,
+    "expand_ratio": 0.15
+  }
+}
+

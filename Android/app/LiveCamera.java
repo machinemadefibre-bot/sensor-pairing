@@ -1,0 +1,387 @@
+package cn.kevinho.thermopair;
+
+import android.graphics.*;
+import android.hardware.Camera;
+import android.hardware.display.DisplayManager;
+import android.media.ExifInterface;
+import android.os.*;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.json.*;
+
+@SuppressWarnings("deprecation")
+final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,DisplayManager.DisplayListener {
+    private static final AtomicInteger sequence=new AtomicInteger();
+    private static final int GREEN=0xff27e679;
+    private final Main main;
+    final String tag;
+    private final boolean single;
+    private final FrameLayout area,box;
+    private final SurfaceView surface;
+    private final Overlay overlay;
+    private final Button torch,review;
+    private final TextView caption;
+    private final DisplayManager displays;
+    private int reviewId;
+    private final HandlerThread thread=new HandlerThread("Preview");
+    private final Handler camera;
+    private volatile boolean closed;
+    private volatile Frame input;
+
+    // The camera thread owns the lens, NV21 buffer pool and last analysed frame.
+    private final Camera.CameraInfo info=new Camera.CameraInfo();
+    private final ArrayDeque<byte[]> free=new ArrayDeque<>();
+    private Camera lens;
+    private int width,height,rotation;
+    private boolean bright,queued,skipQueued,finishing;
+    private Frame decoded;
+    private File output;
+
+    private final class Frame {
+        final int id=sequence.incrementAndGet();
+        final byte[] data;
+        CodeTrack[] codes;
+        boolean[] lit;
+        boolean ready,confirm,matched;
+        Frame(byte[] data){this.data=data;}
+        void positions(String json)throws JSONException{
+            JSONArray list=new JSONArray(json);
+            codes=new CodeTrack[list.length()];
+            lit=new boolean[codes.length];
+            for(int i=0;i<codes.length;i++){
+                JSONArray p=list.getJSONArray(i);
+                codes[i]=new CodeTrack(data,width,height,(float)p.getDouble(0),
+                    (float)p.getDouble(1),(float)p.getDouble(2));
+                lit[i]=p.optBoolean(3,true);
+            }
+        }
+        float[] dots(byte[] preview){
+            float[] points=new float[codes.length*2];
+            int n=0;
+            matched=codes.length>0;
+            for(int i=0;i<codes.length;i++){
+                if(!codes[i].locate(preview,points,n))matched=false;
+                else if(lit[i])n+=2;
+            }
+            return n==points.length?points:Arrays.copyOf(points,n);
+        }
+    }
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private Button control(String label,OnClickListener click){
+        Button button=new Button(main,null,android.R.attr.borderlessButtonStyle);
+        button.setText(label);button.setTextSize(17);button.setTextColor(Color.WHITE);
+        button.setOnClickListener(click);
+        return button;
+    }
+    LiveCamera(Main main,String tag,boolean single){
+        super(main);
+        this.main=main;this.tag=tag;this.single=single;
+        thread.start();camera=new Handler(thread.getLooper());
+        displays=main.getSystemService(DisplayManager.class);
+        setOrientation(VERTICAL);setKeepScreenOn(true);setClickable(true);
+        setBackgroundColor(Color.BLACK);
+        FrameLayout top=new FrameLayout(main);
+        top.addView(control("取消",v->main.endLive(this,"",0,null)),new FrameLayout.LayoutParams(-2,-1,Gravity.START));
+        torch=control("补光",v->submit(this::toggleLight));
+        torch.setVisibility(INVISIBLE);
+        top.addView(torch,new FrameLayout.LayoutParams(-2,-1,Gravity.END));
+        caption=new TextView(main);
+        caption.setTextSize(17);caption.setTextColor(Color.WHITE);
+        caption.setGravity(Gravity.CENTER);caption.setSingleLine();
+        caption.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams title=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER);
+        title.leftMargin=title.rightMargin=dp(84);
+        top.addView(caption,title);
+        caption("");
+        addView(top,-1,dp(56));
+        area=new FrameLayout(main);
+        area.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fit());
+        box=new FrameLayout(main);
+        surface=new SurfaceView(main);
+        surface.getHolder().addCallback(this);
+        box.addView(surface);
+        overlay=new Overlay();
+        box.addView(overlay);
+        area.addView(box);
+        addView(area,new LayoutParams(-1,0,1));
+        review=control("核验",v->tap(reviewId));
+        review.setTextColor(GREEN);review.setVisibility(INVISIBLE);
+        addView(review,-1,dp(56));
+    }
+
+    private interface Work {void run()throws IOException,JSONException;}
+    private void submit(Work task){
+        camera.post(()->{
+            if(closed || finishing)return;
+            try{task.run();}
+            catch(IOException | JSONException | RuntimeException e){
+                fail(output==null?"实时取景失败":"相机照片保存失败");
+            }
+        });
+    }
+    private void fail(String message){
+        main.runOnUiThread(()->main.endLive(this,"",0,message));
+    }
+    private void ui(Runnable task){
+        main.runOnUiThread(()->{if(!closed)task.run();});
+    }
+    private Camera openCamera(){
+        for(int i=0;i<Camera.getNumberOfCameras();i++){
+            Camera.getCameraInfo(i,info);
+            if(info.facing==Camera.CameraInfo.CAMERA_FACING_BACK)return Camera.open(i);
+        }
+        Camera.getCameraInfo(0,info);
+        return Camera.open(0);
+    }
+    private int previewRotation(int display){
+        int sensor=info.facing==Camera.CameraInfo.CAMERA_FACING_FRONT?-info.orientation:info.orientation;
+        return (sensor-display+720)%360;
+    }
+    private boolean focusAndLight(Camera.Parameters p){
+        List<String> focus=p.getSupportedFocusModes();
+        if(focus.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE))
+            p.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+        else if(focus.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO))
+            p.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO);
+        List<String> modes=p.getSupportedFlashModes();
+        boolean light=modes!=null && modes.contains(Camera.Parameters.FLASH_MODE_TORCH);
+        if(light)p.setFlashMode(bright?Camera.Parameters.FLASH_MODE_TORCH:Camera.Parameters.FLASH_MODE_OFF);
+        return light;
+    }
+    @Override public void surfaceCreated(SurfaceHolder holder){
+        displays.registerDisplayListener(this,null);
+        int display=getDisplay().getRotation()*90;
+        submit(()->{
+            lens=openCamera();
+            lens.setErrorCallback((error,c)->fail("相机不可用"));
+            lens.setPreviewDisplay(holder);
+            Camera.Parameters p=lens.getParameters();
+            Camera.Size size=Collections.max(p.getSupportedPreviewSizes(),Comparator
+                .<Camera.Size>comparingDouble(s->Math.min(Math.min(s.width,s.height),
+                    Math.max(s.width,s.height)*(single?1.:260./340.)))
+                .thenComparingInt(s->-s.width*s.height));
+            width=size.width;height=size.height;
+            p.setPreviewSize(width,height);
+            p.setPreviewFormat(ImageFormat.NV21);
+            boolean light=focusAndLight(p);
+            lens.setParameters(p);
+            if(light)ui(()->torch.setVisibility(VISIBLE));
+            orient(display);
+            lens.setPreviewCallbackWithBuffer((data,c)->submit(()->preview(data)));
+            lens.startPreview();
+            requestFrame();
+        });
+    }
+    private void toggleLight(){
+        Camera.Parameters p=lens.getParameters();
+        bright=!bright;
+        focusAndLight(p);
+        lens.setParameters(p);
+        boolean on=bright;
+        ui(()->torch.setTextColor(on?GREEN:Color.WHITE));
+    }
+    @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){}
+    @Override public void surfaceDestroyed(SurfaceHolder holder){
+        if(!closed)main.endLive(this,"",0,null);
+    }
+    @Override public void onDisplayAdded(int id){}
+    @Override public void onDisplayRemoved(int id){}
+    @Override public void onDisplayChanged(int id){
+        Display d=getDisplay();
+        if(d==null || d.getDisplayId()!=id)return;
+        int display=d.getRotation()*90;
+        submit(()->{
+            if(lens!=null && rotation!=previewRotation(display))orient(display);
+        });
+    }
+    private void orient(int display){
+        int angle=rotation=previewRotation(display);
+        lens.setDisplayOrientation(angle);
+        ui(()->{
+            overlay.angle=angle;
+            overlay.front=info.facing==Camera.CameraInfo.CAMERA_FACING_FRONT;
+            overlay.setPoints(new float[0]);
+            fit();
+        });
+    }
+    private void fit(){
+        if(width==0 || area.getWidth()==0 || area.getHeight()==0)return;
+        int w=overlay.angle%180==0?width:height,h=overlay.angle%180==0?height:width;
+        float scale=Math.min(area.getWidth()/(float)w,area.getHeight()/(float)h);
+        box.setLayoutParams(new FrameLayout.LayoutParams(Math.round(w*scale),Math.round(h*scale),Gravity.CENTER));
+    }
+
+    // With no buffer queued the camera keeps displaying the latest preview but
+    // drops callbacks. At most one frame is with WASM, one with the overlay and
+    // one with the driver. Only the first width*height bytes are visible to JS.
+    private void requestFrame(){
+        if(queued)return;
+        queued=true;
+        lens.addCallbackBuffer(free.isEmpty()?new byte[width*height*3/2]:free.removeFirst());
+    }
+    // Never commit from the worker response or from the tap itself. A buffer
+    // already with the driver can predate either event.
+    private void freshFrame(){
+        skipQueued=queued;
+        requestFrame();
+    }
+    private void tap(int id){
+        submit(()->{
+            if(decoded==null || decoded.id!=id || !decoded.ready)return;
+            decoded.ready=false;
+            decoded.confirm=true;
+            freshFrame();
+        });
+    }
+    private void preview(byte[] data)throws IOException{
+        queued=false;
+        if(data==null){fail("相机预览不可用");return;}
+        if(skipQueued){
+            skipQueued=false;free.addLast(data);requestFrame();
+            return;
+        }
+        boolean tracking=false;
+        if(decoded!=null){
+            float[] points=decoded.dots(data);
+            if(decoded.confirm && decoded.matched){accept(decoded);return;}
+            decoded.confirm=false;
+            decoded.ready&=decoded.matched;
+            int id=decoded.ready?decoded.id:0;
+            tracking=points.length>0 || decoded.ready;
+            ui(()->{
+                overlay.setPoints(points);
+                reviewId=id;
+                review.setVisibility(id!=0?VISIBLE:INVISIBLE);
+            });
+        }
+        if(input==null){
+            input=new Frame(data);
+            main.analyze(this,input.id,width,height);
+        }else free.addLast(data);
+        if(tracking)requestFrame();
+    }
+    InputStream read(String id){
+        Frame frame=input;
+        return frame!=null && id.equals(Integer.toString(frame.id))?
+            new ByteArrayInputStream(frame.data,0,width*height):null;
+    }
+    private void caption(String label){
+        String text=tag.startsWith("second-")?(label.isEmpty()?"第二盘":"第二盘 · "+label):label;
+        if(!TextUtils.equals(caption.getText(),text))caption.setText(text);
+    }
+    void result(int id,String points,String action,String label){
+        submit(()->{
+            if(input==null || input.id!=id)return;
+            if("stop".equals(action)){fail(null);return;}
+            // A manual selection owns its frame until the fresh preview arrives.
+            if(decoded!=null && decoded.confirm){free.addLast(input.data);input=null;return;}
+            if(decoded!=null)free.addLast(decoded.data);
+            decoded=input;input=null;
+            decoded.positions(points);
+            ui(()->caption(label));
+            decoded.ready="ready".equals(action);
+            decoded.confirm="done".equals(action);
+            if(decoded.ready || decoded.confirm)freshFrame();
+            else requestFrame();
+        });
+    }
+    private void accept(Frame frame)throws IOException{
+        finishing=true;
+        input=null;
+        free.clear();
+        lens.setPreviewCallbackWithBuffer(null);
+        ui(()->{
+            review.setVisibility(INVISIBLE);torch.setVisibility(INVISIBLE);
+            overlay.setPoints(new float[0]);
+        });
+        output=main.getFileStreamPath(Main.photoName());
+        YuvImage image=new YuvImage(frame.data,ImageFormat.NV21,width,height,null);
+        try(OutputStream out=new FileOutputStream(output)){
+            if(!image.compressToJpeg(new Rect(0,0,width,height),98,out))throw new IOException();
+        }
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        android.util.DisplayMetrics metrics=main.getResources().getDisplayMetrics();
+        options.inSampleSize=Math.max(1,Math.max(width,height)/Math.max(metrics.widthPixels,metrics.heightPixels));
+        Bitmap still=BitmapFactory.decodeFile(output.getPath(),options);
+        int angle=info.facing==Camera.CameraInfo.CAMERA_FACING_FRONT?(360-rotation)%360:rotation;
+        if(angle!=0){
+            ExifInterface exif=new ExifInterface(output);
+            int orientation=angle==90?ExifInterface.ORIENTATION_ROTATE_90:
+                angle==180?ExifInterface.ORIENTATION_ROTATE_180:ExifInterface.ORIENTATION_ROTATE_270;
+            exif.setAttribute(ExifInterface.TAG_ORIENTATION,Integer.toString(orientation));
+            exif.saveAttributes();
+        }
+        float[] points=frame.dots(null);
+        ui(()->{
+            overlay.still=still;
+            overlay.setPoints(still==null?new float[0]:points);
+            postDelayed(()->main.endLive(this,output.getName(),frame.id,null),400);
+        });
+        release();
+    }
+    private void release(){
+        if(lens!=null){lens.release();lens=null;}
+    }
+    void close(boolean saved){
+        closed=true;
+        displays.unregisterDisplayListener(this);
+        camera.post(()->{
+            release();
+            input=decoded=null;free.clear();
+            if(!saved && output!=null)output.delete();
+        });
+        thread.quitSafely();
+    }
+
+    private final class Overlay extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        private final Matrix transform=new Matrix();
+        private final RectF bounds=new RectF();
+        private float[] points=new float[0],mapped=points;
+        private int angle;
+        private boolean front;
+        private Bitmap still;
+        Overlay(){super(main);}
+        void setPoints(float[] xy){
+            points=xy;
+            if(mapped.length!=xy.length)mapped=new float[xy.length];
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas canvas){
+            if(width==0)return;
+            float w=getWidth(),h=getHeight();
+            // Camera mirrors the front sensor in raw coordinates before rotating.
+            // Surface and overlay share the fitted box, including its letterbox offsets.
+            transform.setTranslate(-width*.5f,-height*.5f);
+            if(front)transform.postScale(-1,1);
+            transform.postRotate(angle);
+            transform.postScale(w/(angle%180==0?width:height),h/(angle%180==0?height:width));
+            transform.postTranslate(w*.5f,h*.5f);
+            if(still!=null){
+                canvas.save();canvas.concat(transform);
+                bounds.set(0,0,width,height);
+                canvas.drawBitmap(still,null,bounds,paint);
+                canvas.restore();
+            }else{
+                float k=single?1:260f/340,rw=Math.min(.88f*w,.88f*h*k),rh=rw/k;
+                paint.setColor(0xbfffffff);paint.setStrokeWidth(dp(2));
+                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+                    float x=(w+i*rw)/2,y=(h+j*rh)/2;
+                    canvas.drawLine(x,y,x-i*dp(22),y,paint);
+                    canvas.drawLine(x,y,x,y-j*dp(22),paint);
+                }
+            }
+            transform.mapPoints(mapped,points);
+            for(int i=0;i<mapped.length;i+=2){
+                paint.setColor(Color.WHITE);
+                canvas.drawCircle(mapped[i],mapped[i+1],dp(7),paint);
+                paint.setColor(GREEN);
+                canvas.drawCircle(mapped[i],mapped[i+1],dp(5),paint);
+            }
+        }
+    }
+}

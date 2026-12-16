@@ -1,0 +1,119 @@
+# 传感器配对 · Android 工程
+
+**1.5.0（19）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码** 识别托盘。带柜号的定位码可同时选柜。点 **补扫** 处理单个位置。测点完整且核验通过后自动保存，点表内可更正。
+
+[构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
+
+## 模块与数据流
+
+```text
+Android 相机、相册、系统文件选择器
+             ↓
+uni-app x Web 页面  →  station.uts  →  domain/catalog.js
+                       ↓    ↑               ↑
+      platform/web.js（本地宿主）       离线配置表
+          ↓                ↓                 ↑
+  Web Worker 或页面线程    storage/index.js → SQLite WASM
+          ↓                ↓                 ↓
+  domain/scan.js          私有文件桥      contracts/ports.js
+          ↓                ↓                 ↓
+  C11 识别核心（两种构建） pairing.sqlite    XLSX / CSV / JSON
+```
+
+| 职责 | 修改入口 |
+|---|---|
+| 页面和状态 | [index.uvue](uni-x/src/pages/pair/index.uvue)、[station.uts](uni-x/src/pages/pair/station.uts)。首页按项目、配电室和柜号联动选柜，下方选择点数。HBuilderX 5.39 使用 uni-app x Web 目标编译，Android WebView 在本地加载。 |
+| 识别 | [scan.js](uni-x/src/domain/scan.js) 将取景灰度平面直接传给 WASM，相册路径每批送入至多 128 行 RGBA。[pixels.h](engine/pixels.h) 处理灰度、滤波和双线性采样，[grid.h](engine/grid.h) 补读模糊二维码的码元，[vision.c](engine/vision.c) 编排角标、多尺度分槽和单码复核。[model.c](engine/model.c) 解析原码、查重和核验，[binding.c](engine/binding.c) 决定分盘映射、冲突及接受条件。 |
+| 配置 | [默认值](uni-x/src/domain/defaults.json) 提供标准 12 槽几何和首次建库配置。[catalog.js](uni-x/src/domain/catalog.js) 将点位与码制规则编译为当前可用的模板。活动草稿首次接收整盘结果后固定修订号。 |
+| 台账 | [数据存储](数据存储.md) 记录方案六表和日志、迁移、差量页校验与恢复。SQLite 是业务持久化来源。JS 状态用于本次编辑。照片仍保留私有文件引用。 |
+| 导入导出 | [contracts/catalog.js](uni-x/src/contracts/catalog.js) 验证结构，[contracts/ports.js](uni-x/src/contracts/ports.js) 投影已锁定记录并预留适配器，[sheets.js](uni-x/src/contracts/sheets.js) 生成工作表，[export.js](uni-x/src/platform/export.js) 调用宿主保存。 |
+| Android 宿主 | [Main.java](app/Main.java)、[LiveCamera.java](app/LiveCamera.java)、[CodeTrack.java](app/CodeTrack.java)、[DatabaseFile.java](app/DatabaseFile.java) 与 [DatabaseImage.java](app/DatabaseImage.java)。仅使用相机权限。页面从本地资源读取，运行时没有服务器依赖。 |
+
+识别复用了 [quirc](https://github.com/dlbeer/quirc) 和 [jsmn](https://github.com/zserge/jsmn)，许可见 [licenses.txt](assets/licenses.txt)。存储采用 [sql.js](https://github.com/sql-js/sql.js) 1.17.0，JS 加载器、WASM 与 [MIT 许可](uni-x/src/static/sql-LICENSE.txt) 随包提供。验证驱动、基准数据与签名文件均不在 APK 中。
+
+## 选柜与取景
+
+[projects.json](uni-x/src/domain/projects.json) 为首页提供东厂区和西厂区共 8 面柜的只读备选项。新库仅把首个项目、配电室和电压等级填入空白草稿。旧库启动沿用已保存位置。相同项目、配电室、柜号下已有的草稿、台账和清单优先。待配清单从 [东厂区](../交付/项目清单/东厂区.csv) 或 [西厂区](../交付/项目清单/西厂区.csv) 导入对应项目，原清单项保持不变。
+
+[LiveCamera.java](app/LiveCamera.java) 在原生视图中打开相机并以 `SurfaceView` 显示预览。优先选择后摄，根据整盘或单码的目标比例选择可用预览尺寸，将 NV21 缓冲交给相机线程。WebView 的本地资源桥只公开当前帧的亮度平面。相册导入仍通过系统文件选择器读取。
+
+1. [station.uts](uni-x/src/pages/pair/station.uts) 中的 `shoot` 记录项目、配电室、柜号、模板、目标与盘次，再用 `Host.capture(single, tag)` 请求取景。实时扫码只在当前取景会话有效时处理结果。
+2. [Main.java](app/Main.java) 通知页面 `liveFrame(tag, id, width, height)`。[web.js](uni-x/src/platform/web.js) 从本机路径 `/live/<id>` 获取灰度数据，由同一个扫描 Worker 复用识别实例。实时路径调用 `frame` 和 `detected`，相册路径调用 `photo` 和 `push_rows`。
+3. `liveJudge` 对当前解码帧的所有启用槽一次性核验，逐帧比较原码序列。两次完整结果一致才向宿主发送 `done`。有异常时可进入 `ready`，允许用户点 **核验**。未到可接收状态则继续取景。角标及正常设备的位置发给原生层绘制绿点，须复核的已定位设备也传回位置，但不点亮。
+4. 原生层使用 [CodeTrack.java](app/CodeTrack.java) 更新码中心，自动提交与手动核验都使用新到达的预览帧复核已检测位置。画面变化导致不匹配时继续扫描。通过后将对应的已解码帧保存为 JPEG，写入方向信息，并按令牌与帧编号将结果交给页面。
+5. `advance` 检查完整性、柜号和寄存器地址。首盘通过后自动进入第二盘取景。相册导入可继续选择第二张图。多盘共用物理槽，第二盘按逻辑位置 A5 至 C6 接续，GW 只取第一盘。全部通过即写入点表。更正时在副本上处理，完整结果提交前保留上一次的记录。
+
+切换、退出、重扫和失败原图的处理由 [recovery.js](uni-x/src/domain/recovery.js) 配合宿主令牌与点位快照完成。已配对柜在台账中独立保留。扫码结果和装柜进度各自存储，新配对不自动增加安装进度。
+
+实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption)` 返回原生相机。第五个参数在取景时显示已判定的柜号或当前异常。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
+
+## 柜号与角标协议
+
+- [协议解析](uni-x/src/domain/catalog.js) 将 `V1:TL:AH01` 拆为角位和柜号。需要附加原文时使用 `V2:TL:4:AH01room=01`。4 是柜号的 UTF-8 字节数，剩余字节组成扩展原文。V1、V2 表示载荷格式，与二维码的符号版本无关。
+- 在 `connect` 的第四参数传入 `adapters.readCabinet` 即可替换[默认解析器](uni-x/src/contracts/catalog.js)。V1 调用 `readCabinet("AH01")`，V2 调用 `readCabinet("room=01", {version:2, cabinet:"AH01"})`。同步返回 `{cabinet, project, room}`，其中项目和配电室可选。V2 的返回柜号须与编码的短柜号相同。默认不解析扩展原文中的项目或配电室。
+- 柜号为空时按完整目录匹配。按项目、配电室和柜号去重后，唯一候选可直接选中，重名时由用户指定。选柜不会替用户选择点数模板。用 AH01 样图 试读时选 12B。独立的裸柜门码仍可在当前配电室录入新柜号。
+- 单扫带号角标后，应用保留角标版本和完整身份。另一角、第一盘、第二盘和重扫均需匹配，包含扩展原文。未接收整盘时可明确重选柜体或扫描裸柜号以解除原绑定。详见[离线台账](数据存储.md)。
+
+## 角标与多码复核
+
+[tray.h](engine/tray.h) 对带柜号角标按实际解出的角位和码面顶点校正。四角均正向贴合，任意三个或四个不同角位通过身份、方向和几何校验后可定位。低像素画面可利用已解码标签的寻像框方向寻找其他角位，在原图上重新采样并解码。只读到两个角时不能用预测坐标补足。旧通用 `MOLD|12P_V1|TL` 一组仍需四角且先选柜。混柜、异版、身份不一致或几何冲突时不采纳整盘。
+
+定位在原图重叠分区和整图进行多尺度检测。两档整图阈值共享一次取样和 3 × 3 二项低通滤波，各自重新检测。若原始二维码网格无法解码，先用同一码的三个寻像框中心重新校正。仍不能解码时，从灰度图逐码元取样，用附近码元的亮度范围判别深浅，局部明暗不足时参考当前整枚二维码。[recover.h](engine/recover.h) 还能根据寻像图形、时序图形及校正图形进一步估计网格，在码元尺度上重新采样。恢复结果仍须经 quirc 解码。角标须经过完整解码、唯一性和几何校验。同一轮出现重复角标，或不同轮的同名角标位置冲突时，都停止定位。
+
+每个启用槽均使用 8、16、12 像素/毫米的原图校正采样，配合局部阈值和两档反锐化。角标、分槽与补扫还会使用不带固定偏置的局部均值，再查同一画面上对比度很低的二维码。读出单码后继续查找同槽其他标签，出现冲突即阻断。识别效果、实际耗时与验证范围见[开发验证](../README.md#开发验证)。
+
+## 线程调度与回退
+
+[scan.worker.js](uni-x/src/platform/scan.worker.js) 对每张相册图片或每帧实时输入独立定位。[slots.js](uni-x/src/platform/slots.js) 在读图期间预热辅助线程。识别线程总数取 8、启用槽位数和 WebView 报告的逻辑处理器数三者的最小值，包含原扫描 Worker。未报告处理器数时按 2 估算。单码补扫和柜门码沿用单个扫描 Worker。
+
+定位成功后，较大的槽优先分配，空闲线程继续接手等待中的槽。每个槽的多轮检测由同一线程完成。辅助线程只接收 [slots.h](engine/slots.h) 算出的灰度矩形、原投影矩阵及槽位参数，在[独立 WASM 实例](uni-x/src/platform/slots.worker.js)中读取。范围无法安全确定或需传整图时由原扫描 Worker 负责。结果按输入顺序合并，全部收齐后再校验扫码任务和更新草稿。
+
+辅助线程启动失败、消息传输失败或回包无效时，原扫描 Worker 接手未完成的槽。整批异常时回到原图顺序读取。缺少离屏画布时，页面按请求传递至多 128 行像素给后台识别。无法启动 Worker 时，页面在像素分批、定位轮次、单码轮次和完整槽之间让出事件循环。单次 C 调用期间仍可能出现短暂停顿。
+
+## 内核构建与替换
+
+[wasm.py](wasm.py) 将同一套 C11 代码编译为两个 WASI reactor。标量版 `pair.wasm` 保留原文件名，`pair-simd.wasm` 启用 SIMD128。两版均关闭快速浮点和乘加融合，共用导出函数及 WASI 的 `random_get`。[web.js](uni-x/src/platform/web.js) 启动时先编译本地 SIMD 模块，加载或编译失败就加载标量模块，成功后将同一个编译结果交给页面和 [Worker](uni-x/src/platform/scan.worker.js)。扫码失败走业务复核，不触发换内核重扫。
+
+灰度批量处理 16 像素，滤波用 16 位列和与 32 位窗口和，透视采样用双精度的两路坐标。余下像素走标量。位运算改动还包括用 64 位字检查连续同色像素，以及直接从比较掩码取二值像素。[quirc 的本地修改](vendor/quirc/identify.c)保留灰度入口，已二值化的图调用 `quirc_end_binary`，省去重复计算全局阈值。工程参考 [ZXing](https://github.com/zxing/zxing) 的局部门限思路，使用本地 C 实现，APK 未引入 Java 或 C++ 版 ZXing。
+
+1.3.1 的定位缩放复用源列和插值权重，透视校正复用每列物理坐标。Otsu 的四路灰度计数合并后沿用原阈值计算。对单个网格试探，当前损失已无法严格改善最佳值时就停止该次评分。每个实例为线性内存栈预留 1 MiB，栈帧复核见[开发验证](../README.md#开发验证)。
+
+替换像素算法通常只改 `pixels.h` 和 `vision.c` 的循环。整套解码库替换还涉及 `resample_grid` 对 quirc 内部网格和寻像框布局的访问、`scan_markers` 与 `read_area` 的检测入口以及编译源清单。每个 WASM 实例使用一套当前照片状态。更改 ABI 时同时核对 `wasm.py` 导出表、`scan.js`、`slots.js`、`slots.worker.js` 和 `station.uts` 调用点。
+
+## 取消与失败重试
+
+实时取景时点“取消”可结束当前会话，丢弃未采纳的预览帧。相册识别期间点“停止识别”或使用系统返回时，[web.js](uni-x/src/platform/web.js) 中止读图或终止扫描 Worker。页面回退路径在下一次让出时检查取消状态。未完成的批次不会写入点表，已保存的原图保留在“未识别照片”中，可另存或重新识别。若系统未派发成功或失败消息，用户仍可用同样的操作终止等待。
+
+[recovery.js](uni-x/src/domain/recovery.js) 对角标结果、扫码上下文和照片引用做集中处理。接收整盘照片时，先把任务和私有文件名写入 SQLite 的 local_session。识别成功时，移除未识别项并在同一事务更新草稿。持久化成功后再释放无引用的临时图片。旧版已锁定的照片、点表和历史修订无须转换。未识别照片可通过系统选择器逐张原样另存。应用不会主动将现场照片写入图库。
+
+当前版本会校验原扫码任务、项目、配电室、柜号、模板修订、盘次、原图及目标槽位状态。补扫重试只比较该槽位和对应配置。台账回写失败时，在本地 WebView 暂存私有文件名和任务令牌，下一次成功写入 SQLite 后删除暂存项。设备若无可用空间，当前页面仍可另存原图。
+
+**从 1.2.2 升级**时，首次整盘失败、当前草稿没有成功照片和读码结果，回到同一项目、配电室、柜号、模板及盘次可直接重试。旧版补扫和已存在结果的重拍缺少目标快照，只允许查看、另存和清除。若要重用，先另存，再选择正确的柜和点位，从相册明确选取原图。
+
+## 本机重建
+
+在本目录打开 PowerShell 7。请先安装 Android SDK、Zig 并按说明准备相邻的 [uni-app x 编译工具](../工具链/README.md)。准备 Python 3、Node.js 及 JDK 17，令 `JAVA_HOME` 指向 JDK 根目录。
+
+```powershell
+pwsh -NoProfile -File .\build.ps1
+Get-FileHash -Algorithm SHA256 ..\交付\传感器配对.apk
+```
+
+脚本顺序编译 uni-app x、两套 C/WASM、Java 与 Android 资源，执行 D8、对齐、签名、签名核验和清单检查。默认覆盖同名 APK。可预先设置 `$env:PAIR_APK = "out/rebuilt.apk"` 留存候选。只改核心时可以运行 `python wasm.py`，只改页面时可以单独使用下列命令。
+
+```powershell
+pwsh -NoProfile -File ..\工具链\compile.ps1 -InputPath .\uni-x\src -ViteRoot .\uni-x\src -OutputPath .\uni-x\dist\build\h5
+```
+
+迁移到其他电脑时，将 `ANDROID_HOME` 设为包含 `platforms/android-35/android.jar` 的 SDK 绝对路径，安装 Build Tools 35.0.0，或用 `BUILD_TOOLS` 指向含 aapt2、D8 和 apksigner 的工具目录。安装 Zig 0.13.0 并加入 PATH，或在 `ZIG` 变量中指定可执行文件。HBuilderX 插件复原方法见上方编译工具说明。
+
+默认签名文件位于当前用户的 `.android/thermopair-v1.p12`，同目录的 `.dpapi` 文件绑定当前 Windows 用户。两个文件均未随交付打包。缺少签名文件时构建脚本会生成一把新密钥。为保证后续覆盖安装，保管好原密钥和口令，重建时沿用该密钥。可用 `PAIR_KEYSTORE` 指定现有 PKCS#12 文件并通过交互提示输入口令。版本升级时同时更新两个 manifest。不同时间重建的资源时间戳可能不同。
+
+## 扩展步骤
+
+1. **添加码制或模板。** 复制[默认配置](../交付/接口与数据规范/catalog-default.example.json)中的所需行，保留 `schema_version` 为字符串 `1.0`。从台账导入，核对数量并确认。相同模板和规则主键替换整行。在独立项目试扫，配对完成后导出核对原文、相别、类型和地址。可先用[一条码制规则](../交付/接口与数据规范/catalog-patch.example.json)演练。
+2. **核对物理映射。** 所有点数共用 [12P_V1](../交付/托盘/layout.json)。角标中心、槽中心及宽高均以毫米计，左上为原点。托盘为 260 × 340，列中心 44、130、216，行中心 83、148、213、278。GW 中心为 (130,29)。设备与 GW 的有效码区为 10 × 10，每侧留白 2，成品 14 × 14。带柜号角标有效码区为 20 × 20，居中印在 26 × 26 的正方形内。上方 3 mm 白边内印方位，下方 3 mm 白边内印柜号，文字占用部分静区。旧通用角标仍为 18 × 18，每侧净白 4，成品同为 26 × 26。采样边缘放宽只为读完整码，码中心必须落入标称槽。A1 至 C4 对应 3 列 4 排物理槽。15 点第二盘复用 A1 至 C1，18 点第二盘复用 A1 至 C2，逻辑位置从 A5 继续，GW 取自第一盘。未启用的测点跳过，余下点位保留原编号和地址偏移。
+3. **添加协议。** 在 [web.js](uni-x/src/platform/web.js) 的 `connect` 第四参数注入适配器。平台打开数据库后通过 `bridge.ports` 调用。默认没有外部实现，详细输入、应答及错误见[接口与数据规范](../交付/接口与数据规范/接口与数据规范.md)。接口文档、JSON 模式与 OpenAPI 均已给出，HTTP 路径与回执是后续对接草案。厂商下装及远端同步尚未启用。
+4. **添加微信宿主。** 可复用 C 核心和配置、存储投影、导出协议。在 station 的条件编译分支提供新的平台连接器，适配 WASM 加载及 `random_get`、图像像素、后台任务、相机、文件、数据库载入与持久化。需要实测微信环境的内存、渲染、样式及文件生命周期。当前交付为安卓离线版。
+
+验证脚本和量化边界见[开发验证](../README.md#开发验证)。

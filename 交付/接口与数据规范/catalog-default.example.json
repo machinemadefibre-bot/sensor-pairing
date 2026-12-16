@@ -1,0 +1,694 @@
+{
+  "schema_version": "1.0",
+  "t_mold_spec": [
+    {
+      "mold_code": "12P_V1",
+      "rows": 4,
+      "cols": 3,
+      "width_mm": 260,
+      "height_mm": 340,
+      "corner_tags_json": {
+        "TL": {
+          "x": 21,
+          "y": 21,
+          "tag": "MOLD|12P_V1|TL"
+        },
+        "TR": {
+          "x": 239,
+          "y": 21,
+          "tag": "MOLD|12P_V1|TR"
+        },
+        "BR": {
+          "x": 239,
+          "y": 319,
+          "tag": "MOLD|12P_V1|BR"
+        },
+        "BL": {
+          "x": 21,
+          "y": 319,
+          "tag": "MOLD|12P_V1|BL"
+        }
+      },
+      "slot_roi_json": {
+        "GW": {
+          "x": 130,
+          "y": 29,
+          "width": 70,
+          "height": 23
+        },
+        "A1": {
+          "x": 44,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "B1": {
+          "x": 130,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "C1": {
+          "x": 216,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "A2": {
+          "x": 44,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "B2": {
+          "x": 130,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "C2": {
+          "x": 216,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "A3": {
+          "x": 44,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "B3": {
+          "x": 130,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "C3": {
+          "x": 216,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "A4": {
+          "x": 44,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        },
+        "B4": {
+          "x": 130,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        },
+        "C4": {
+          "x": 216,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        }
+      }
+    }
+  ],
+  "t_point_template": [
+    {
+      "template_id": "3C",
+      "template_name": "3缆",
+      "point_count": 3,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 2
+        }
+      }
+    },
+    {
+      "template_id": "3B",
+      "template_name": "3母",
+      "point_count": 3,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 2
+        }
+      }
+    },
+    {
+      "template_id": "6",
+      "template_name": "6",
+      "point_count": 6,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        }
+      }
+    },
+    {
+      "template_id": "9",
+      "template_name": "9",
+      "point_count": 9,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 8
+        }
+      }
+    },
+    {
+      "template_id": "12A",
+      "template_name": "12A",
+      "point_count": 12,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上动触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上动触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上动触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "上静触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "上静触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "上静触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "下动触头",
+          "device_type": "S1",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "下动触头",
+          "device_type": "S1",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "下动触头",
+          "device_type": "S1",
+          "addr_offset": 8
+        },
+        "A4": {
+          "phase": "A",
+          "point_name": "下静触头",
+          "device_type": "S1",
+          "addr_offset": 9
+        },
+        "B4": {
+          "phase": "B",
+          "point_name": "下静触头",
+          "device_type": "S1",
+          "addr_offset": 10
+        },
+        "C4": {
+          "phase": "C",
+          "point_name": "下静触头",
+          "device_type": "S1",
+          "addr_offset": 11
+        }
+      }
+    },
+    {
+      "template_id": "12B",
+      "template_name": "12B",
+      "point_count": 12,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 8
+        },
+        "A4": {
+          "phase": "A",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 9
+        },
+        "B4": {
+          "phase": "B",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 10
+        },
+        "C4": {
+          "phase": "C",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 11
+        }
+      }
+    },
+    {
+      "template_id": "15",
+      "template_name": "15",
+      "point_count": 15,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 8
+        },
+        "A4": {
+          "phase": "A",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 9
+        },
+        "B4": {
+          "phase": "B",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 10
+        },
+        "C4": {
+          "phase": "C",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 11
+        },
+        "A5": {
+          "phase": "A",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 12
+        },
+        "B5": {
+          "phase": "B",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 13
+        },
+        "C5": {
+          "phase": "C",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 14
+        }
+      }
+    },
+    {
+      "template_id": "18",
+      "template_name": "18",
+      "point_count": 18,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 8
+        },
+        "A4": {
+          "phase": "A",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 9
+        },
+        "B4": {
+          "phase": "B",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 10
+        },
+        "C4": {
+          "phase": "C",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 11
+        },
+        "A5": {
+          "phase": "A",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 12
+        },
+        "B5": {
+          "phase": "B",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 13
+        },
+        "C5": {
+          "phase": "C",
+          "point_name": "电缆头Ⅱ",
+          "device_type": "S2",
+          "addr_offset": 14
+        },
+        "A6": {
+          "phase": "A",
+          "point_name": "电缆头Ⅲ",
+          "device_type": "S2",
+          "addr_offset": 15
+        },
+        "B6": {
+          "phase": "B",
+          "point_name": "电缆头Ⅲ",
+          "device_type": "S2",
+          "addr_offset": 16
+        },
+        "C6": {
+          "phase": "C",
+          "point_name": "电缆头Ⅲ",
+          "device_type": "S2",
+          "addr_offset": 17
+        }
+      }
+    }
+  ],
+  "t_qr_rule": [
+    {
+      "rule_id": "short",
+      "vendor_name": "紧凑短码",
+      "regex_pattern": "^[^|]+\\|([^|]+)\\|([^|]+)(?:\\|[^|]+)?$",
+      "id_group": 2,
+      "type_group": 1,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 40
+    },
+    {
+      "rule_id": "json",
+      "vendor_name": "JSON",
+      "regex_pattern": "^\\{[\\s\\S]*\\}$",
+      "id_group": null,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 30
+    },
+    {
+      "rule_id": "url",
+      "vendor_name": "URL",
+      "regex_pattern": "^https?://",
+      "id_group": null,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 20
+    },
+    {
+      "rule_id": "hex",
+      "vendor_name": "纯 ID",
+      "regex_pattern": "^[0-9A-Fa-f]{8,}$",
+      "id_group": 0,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 10
+    }
+  ]
+}

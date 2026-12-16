@@ -1,0 +1,74 @@
+[
+  {
+    "project": "东厂区",
+    "room": "1号配电室",
+    "cabinet": "AH01",
+    "name": "进线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "001",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "东厂区",
+    "room": "1号配电室",
+    "cabinet": "AH02",
+    "name": "馈线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "002",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "东厂区",
+    "room": "2号配电室",
+    "cabinet": "AH03",
+    "name": "进线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "003",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "东厂区",
+    "room": "2号配电室",
+    "cabinet": "AH04",
+    "name": "馈线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "004",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "西厂区",
+    "room": "1号配电室",
+    "cabinet": "AH05",
+    "name": "进线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "005",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "西厂区",
+    "room": "1号配电室",
+    "cabinet": "AH06",
+    "name": "馈线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "006",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "西厂区",
+    "room": "2号配电室",
+    "cabinet": "AH07",
+    "name": "进线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "007",
+    "voltage_level": "10kV"
+  },
+  {
+    "project": "西厂区",
+    "room": "2号配电室",
+    "cabinet": "AH08",
+    "name": "馈线柜",
+    "cabinet_type": "KYN28",
+    "comm_addr": "008",
+    "voltage_level": "10kV"
+  }
+]

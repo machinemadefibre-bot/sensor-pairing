@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "传感器配对配置增量",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "t_mold_spec": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mold_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "cols": {
+            "type": "integer"
+          },
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          },
+          "slot_roi_json": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ]
+            },
+            "required": [
+              "GW"
+            ]
+          },
+          "corner_tags_json": {
+            "type": "object",
+            "properties": {
+              "TL": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "TR": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "BR": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "BL": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "TL",
+              "TR",
+              "BR",
+              "BL"
+            ]
+          }
+        },
+        "required": [
+          "mold_code",
+          "rows",
+          "cols",
+          "width_mm",
+          "height_mm",
+          "slot_roi_json",
+          "corner_tags_json"
+        ]
+      }
+    },
+    "t_point_template": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "template_name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "point_count": {
+            "type": "integer"
+          },
+          "mold_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "slot_mapping_json": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "phase": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "point_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "device_type": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "addr_offset": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "phase",
+                "point_name",
+                "device_type",
+                "addr_offset"
+              ]
+            }
+          }
+        },
+        "required": [
+          "template_id",
+          "template_name",
+          "point_count",
+          "mold_code",
+          "slot_mapping_json"
+        ]
+      }
+    },
+    "t_qr_rule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "vendor_name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "regex_pattern": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "id_group": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type_group": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type_map_json": {
+            "type": "object",
+            "properties": {
+              "parser": {
+                "type": "string"
+              },
+              "codes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "prefixes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "required": []
+          },
+          "priority": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule_id",
+          "vendor_name",
+          "regex_pattern",
+          "id_group",
+          "type_group",
+          "type_map_json",
+          "priority"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "t_mold_spec"
+      ],
+      "properties": {
+        "t_mold_spec": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "t_point_template"
+      ],
+      "properties": {
+        "t_point_template": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "t_qr_rule"
+      ],
+      "properties": {
+        "t_qr_rule": {
+          "minItems": 1
+        }
+      }
+    }
+  ]
+}

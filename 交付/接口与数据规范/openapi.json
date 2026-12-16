@@ -1,0 +1,1438 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "传感器配对离线版预留接口",
+    "version": "1.0.0",
+    "description": "供未来服务实现与对接评审。路径、回执和错误结构由应用定义，尚未部署。"
+  },
+  "paths": {
+    "/v1/pairing-events": {
+      "post": {
+        "operationId": "sync",
+        "summary": "按事件编号幂等同步单柜配对",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncAck"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}": {
+      "get": {
+        "operationId": "project",
+        "summary": "读取项目、历史绑定及配置",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/rooms/publish": {
+      "post": {
+        "operationId": "publish",
+        "summary": "向平台提交配电室点表",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pairing"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/collector-configs": {
+      "post": {
+        "operationId": "configure",
+        "summary": "由厂商适配器转换单柜主机配置",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Artifact"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectorProfile"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recognitions": {
+      "post": {
+        "operationId": "recognize",
+        "summary": "整盘原图识别并逐槽返回状态",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "template_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "mold_code": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "pass_index": {
+                    "type": "integer"
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "template_id",
+                  "mold_code",
+                  "pass_index",
+                  "image"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pairing": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0"
+          },
+          "t_project_room": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "project_name": {
+                  "type": "string"
+                },
+                "room_name": {
+                  "type": "string"
+                },
+                "voltage_level": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sync_status": {
+                  "type": "string"
+                },
+                "room_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "project_id",
+                "project_name",
+                "room_name",
+                "voltage_level",
+                "sync_status",
+                "room_id"
+              ]
+            }
+          },
+          "t_cabinet": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cabinet_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "room_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "cabinet_no": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "cabinet_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cabinet_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "template_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "collector_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "comm_addr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "catalog_revision": {
+                  "type": "integer"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "installed": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "finish_photo_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "collector_raw_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "operator": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "paired_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "base_addr": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "install_photo_status": {
+                  "type": "string",
+                  "enum": [
+                    "unrecorded",
+                    "captured",
+                    "unavailable"
+                  ]
+                }
+              },
+              "required": [
+                "cabinet_id",
+                "room_id",
+                "cabinet_no",
+                "cabinet_name",
+                "cabinet_type",
+                "template_id",
+                "collector_id",
+                "comm_addr",
+                "status",
+                "catalog_revision",
+                "revision",
+                "installed",
+                "finish_photo_url",
+                "collector_raw_code",
+                "operator",
+                "paired_at",
+                "base_addr"
+              ]
+            }
+          },
+          "t_mold_spec": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mold_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "rows": {
+                  "type": "integer"
+                },
+                "cols": {
+                  "type": "integer"
+                },
+                "width_mm": {
+                  "type": "number"
+                },
+                "height_mm": {
+                  "type": "number"
+                },
+                "slot_roi_json": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "width": {
+                        "type": "number"
+                      },
+                      "height": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ]
+                  },
+                  "required": [
+                    "GW"
+                  ]
+                },
+                "corner_tags_json": {
+                  "type": "object",
+                  "properties": {
+                    "TL": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "TR": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "BR": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "BL": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "TL",
+                    "TR",
+                    "BR",
+                    "BL"
+                  ]
+                },
+                "catalog_revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mold_code",
+                "rows",
+                "cols",
+                "width_mm",
+                "height_mm",
+                "slot_roi_json",
+                "corner_tags_json",
+                "catalog_revision"
+              ]
+            }
+          },
+          "t_point_template": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "template_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "template_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "point_count": {
+                  "type": "integer"
+                },
+                "mold_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "slot_mapping_json": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "point_name": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "device_type": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "addr_offset": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "point_name",
+                      "device_type",
+                      "addr_offset"
+                    ]
+                  }
+                },
+                "catalog_revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "template_id",
+                "template_name",
+                "point_count",
+                "mold_code",
+                "slot_mapping_json",
+                "catalog_revision"
+              ]
+            }
+          },
+          "t_qr_rule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "vendor_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "regex_pattern": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "id_group": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type_group": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type_map_json": {
+                  "type": "object",
+                  "properties": {
+                    "parser": {
+                      "type": "string"
+                    },
+                    "codes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      }
+                    },
+                    "prefixes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      }
+                    }
+                  },
+                  "required": []
+                },
+                "priority": {
+                  "type": "integer"
+                },
+                "catalog_revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "rule_id",
+                "vendor_name",
+                "regex_pattern",
+                "id_group",
+                "type_group",
+                "type_map_json",
+                "priority",
+                "catalog_revision"
+              ]
+            }
+          },
+          "t_pairing_point": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "record_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "cabinet_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "slot_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "point_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "phase": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "device_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "device_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reg_addr": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "warn_temp": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "alarm_temp": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "verify_mode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "raw_photo_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "operator": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "paired_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "physical_slot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pass_index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "raw_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "slot_order": {
+                  "type": "integer"
+                },
+                "install_photo_status": {
+                  "type": "string",
+                  "enum": [
+                    "unrecorded",
+                    "captured",
+                    "unavailable"
+                  ]
+                },
+                "install_photo_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "record_id",
+                "cabinet_id",
+                "slot_code",
+                "point_name",
+                "phase",
+                "device_id",
+                "device_type",
+                "reg_addr",
+                "warn_temp",
+                "alarm_temp",
+                "verify_mode",
+                "raw_photo_url",
+                "operator",
+                "paired_at",
+                "note",
+                "physical_slot",
+                "pass_index",
+                "raw_code",
+                "slot_order"
+              ]
+            }
+          },
+          "t_operation_log": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "log_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "cabinet_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "operator": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "action": {
+                  "type": "string"
+                },
+                "operated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "log_id",
+                "cabinet_id",
+                "operator",
+                "action",
+                "operated_at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "t_project_room",
+          "t_cabinet",
+          "t_mold_spec",
+          "t_point_template",
+          "t_qr_rule",
+          "t_pairing_point",
+          "t_operation_log"
+        ]
+      },
+      "CatalogPatch": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0"
+          },
+          "t_mold_spec": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mold_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "rows": {
+                  "type": "integer"
+                },
+                "cols": {
+                  "type": "integer"
+                },
+                "width_mm": {
+                  "type": "number"
+                },
+                "height_mm": {
+                  "type": "number"
+                },
+                "slot_roi_json": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "width": {
+                        "type": "number"
+                      },
+                      "height": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ]
+                  },
+                  "required": [
+                    "GW"
+                  ]
+                },
+                "corner_tags_json": {
+                  "type": "object",
+                  "properties": {
+                    "TL": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "TR": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "BR": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    },
+                    "BL": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "tag": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "tag"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "TL",
+                    "TR",
+                    "BR",
+                    "BL"
+                  ]
+                }
+              },
+              "required": [
+                "mold_code",
+                "rows",
+                "cols",
+                "width_mm",
+                "height_mm",
+                "slot_roi_json",
+                "corner_tags_json"
+              ]
+            }
+          },
+          "t_point_template": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "template_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "template_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "point_count": {
+                  "type": "integer"
+                },
+                "mold_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "slot_mapping_json": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "point_name": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "device_type": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "addr_offset": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "point_name",
+                      "device_type",
+                      "addr_offset"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "template_id",
+                "template_name",
+                "point_count",
+                "mold_code",
+                "slot_mapping_json"
+              ]
+            }
+          },
+          "t_qr_rule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "vendor_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "regex_pattern": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "id_group": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type_group": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type_map_json": {
+                  "type": "object",
+                  "properties": {
+                    "parser": {
+                      "type": "string"
+                    },
+                    "codes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      }
+                    },
+                    "prefixes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      }
+                    }
+                  },
+                  "required": []
+                },
+                "priority": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "rule_id",
+                "vendor_name",
+                "regex_pattern",
+                "id_group",
+                "type_group",
+                "type_map_json",
+                "priority"
+              ]
+            }
+          }
+        },
+        "required": [
+          "schema_version"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "t_mold_spec"
+            ],
+            "properties": {
+              "t_mold_spec": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "t_point_template"
+            ],
+            "properties": {
+              "t_point_template": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "t_qr_rule"
+            ],
+            "properties": {
+              "t_qr_rule": {
+                "minItems": 1
+              }
+            }
+          }
+        ]
+      },
+      "SyncRequest": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Pairing"
+          }
+        },
+        "required": [
+          "event_id",
+          "cabinet_id",
+          "revision",
+          "snapshot"
+        ]
+      },
+      "SyncAck": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "cabinet_id",
+          "revision",
+          "accepted"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Pairing"
+          }
+        },
+        "required": [
+          "event_id",
+          "snapshot"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "accepted"
+        ]
+      },
+      "Recognition": {
+        "type": "object",
+        "properties": {
+          "mold_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slot_code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "raw_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "device_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "device_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "slot_code",
+                "status",
+                "raw_code",
+                "device_id",
+                "device_type"
+              ]
+            }
+          }
+        },
+        "required": [
+          "mold_code",
+          "slots"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "CollectorProfile": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Pairing"
+          }
+        },
+        "required": [
+          "profile",
+          "snapshot"
+        ]
+      },
+      "Artifact": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "media_type": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "content_base64": {
+            "type": "string",
+            "contentEncoding": "base64"
+          }
+        },
+        "required": [
+          "filename",
+          "media_type",
+          "content_base64"
+        ]
+      }
+    }
+  },
+  "webhooks": {
+    "pairing": {
+      "post": {
+        "operationId": "webhook",
+        "summary": "将配对事件投递到订阅方",
+        "responses": {
+          "200": {
+            "description": "已返回业务结果，接受状态按回执字段判定",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "处理未完成，保留未确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Notification"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

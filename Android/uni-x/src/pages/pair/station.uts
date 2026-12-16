@@ -1,0 +1,778 @@
+import {reactive} from 'vue'
+// #ifdef WEB
+import {connect} from '../../platform/web.js'
+// #endif
+
+import {scanFailure,shotContext,sameShot,referenced} from '../../domain/recovery.js'
+import {typeNames,cabinetFromCode,isDoorMarker,doorIdentity} from '../../domain/catalog.js'
+export const types = typeNames
+export const optionalTypes = ["停用",...types.slice(1,5)]
+
+function copy(o:any):any {return JSON.parse(JSON.stringify(o))}
+function now():string {return new Date().toISOString()}
+function phase(i:number):string {return "ABC".charAt((i-1)%3)}
+function slot(i:number):string {return i==0?"GW":phase(i)+Math.ceil(i/3).toString()}
+function inRoom(a:any,b:any):boolean {return a.project==b.project&&a.room==b.room}
+function matches(a:any,b:any):boolean {return inRoom(a,b)&&a.cabinet==b.cabinet}
+function cabinetKey(r:any):string {return JSON.stringify([r.project,r.room,r.cabinet])}
+function cabinetValues(r:any):any {
+  return {name:r.name||"",cabinet_type:r.cabinet_type||"",comm_addr:r.comm_addr||"",
+    voltage_level:r.voltage_level||"",mode:r.mode??3,operator:r.operator||"",
+    base:r.base??40001,config:copy(r.config||{})}
+}
+function newDraft(prev:any):any {
+  return {project:prev.project||"现场项目",room:prev.room||"配电室",cabinet:"",
+    ...cabinetValues({voltage_level:prev.voltage_level,mode:prev.mode,operator:prev.operator}),
+    points:[],photos:[],events:[],stage:"",pass:0}
+}
+export function createStation():any {
+  const s:any=reactive({
+    screen:"busy",modal:"",notice:"",busy:"载入中",dark:true,
+    form:{project:"",room:"",name:"",cabinet:""},field:"",choices:[],base:"",operator:"",
+    plans:[],pointCount:0,variantGroup:{},cabinet_type:"",comm_addr:"",voltage_level:"",updateCounts:"",
+    plan:3,pass:0,ready:false,enabled:0,good:0,rows:[],flat:[],slots:[],gw:{},photos:[],
+    multiPass:false,nextPass:false,retakePasses:[],
+    edit:{},swap1:0,swap2:1,drag:-1,selection:-1,record:{},progress:0,
+    ledgerTotal:0,history:[],pending:[],queued:[],batch:false,image:"",complete:false,correcting:false,
+    failedCount:0,failIndex:0,failure:{},scanning:false,
+    draftTitle:"",slotNames:[],axes:[]
+  })
+  let db:any, d:any, core:any, bridge:any, host:any, store:any, existing:any[]=[]
+  let active:any, catalog:any, proposed:any, activeRevision=0
+  let record:any, timer:any=0
+  const say=(text:string)=>{
+    clearTimeout(timer)
+    s.notice=text
+    timer=setTimeout(()=>{s.notice=""},2700)
+  }
+  function recoverInbox(){
+    for(const [file,tag] of bridge.inbox.entries){
+      if(referenced(db,file))continue
+      const pending=db.request?.tag===tag?db.request:null
+      if(pending)db.request=null
+      if(!db.failed)db.failed=[]
+      db.failed.unshift({...pending,file,at:now(),message:"台账保存失败，原图已保留"})
+    }
+  }
+  const persist=(file:string="",tag:string=""):boolean=>{
+    if(store.save(db)){
+      bridge.inbox.accepted()
+      s.failedCount=db.failed?.length||0
+      return true
+    }
+    const retained=!file||bridge.inbox.hold(file,tag)
+    db=store.reload();d=db.draft
+    recoverInbox()
+    const previous=record&&db.records.find((r:any)=>r.cabinet_id==record.cabinet_id)
+    if(previous&&(s.correcting||["done","details"].includes(s.screen)))displayRecord(previous,s.screen)
+    else restore()
+    if(file){
+      openFailure(db.failed.findIndex((a:any)=>a.file==file))
+      if(!retained)s.failure.message="存储不足，请立即另存原图"
+    }else say("保存失败，已恢复上次记录")
+    return false
+  }
+  function event(label:string){d.events.push({at:now(),action:label})}
+  function hide(){s.modal="";s.selection=-1;s.drag=-1}
+  function show(page:string){hide();s.screen=page;uni.pageScrollTo({scrollTop:0,duration:0})}
+  function assignCode(i:number,raw:string,manual:number,many:number):boolean{
+    const data=active.decode(raw)
+    if(!bridge.put(data[0]))return false
+    core.assign(i,manual,data[1])
+    if(many)core.mark_multiple(i)
+    return true
+  }
+  function setCode(i:number,raw:string,manual:number,many:number,method:string):boolean{
+    if(!assignCode(i,raw,manual,many))return false
+    if(!d.points[i])d.points[i]={}
+    const p=d.points[i]
+    p.raw=raw
+    p.manual=manual
+    p.amb=many
+    p.id=bridge.read(core.identity(i))
+    p.actual=core.actual(i)
+    p.mode=method
+    return true
+  }
+  function checkPrior(project:string=d.project){
+    existing=[]
+    core.clear_conflicts()
+    for(const r of db.records){
+      if(r.project!=project||(s.correcting&&r===record))continue
+      for(const p of r.points)if(p.id&&bridge.put(p.id)){
+        existing.push(r.room+" · "+r.cabinet+" · "+p.slot)
+        core.prior(existing.length)
+      }
+    }
+  }
+  function refresh(){
+    s.failedCount=db.failed?.length||0
+    const revision=d.catalog_revision??store.revision()
+    if(revision!=activeRevision){
+      active=revision==store.revision()?catalog:bridge.compileCatalog(store.catalog(revision))
+      activeRevision=revision
+    }
+    const groups=new Map()
+    active.plans.forEach((p:any,index:number)=>{
+      const group=groups.get(p.n)||{count:p.n,variants:[]}
+      const parts=new Map()
+      for(let i=1;i<=p.n;i++){
+        const custom=index==d.mode?d.config[i]:null
+        const label=custom?.type===0?"停用":custom?.label||p.settings[i].label
+        parts.set(label,{label,count:(parts.get(label)?.count||0)+1})
+      }
+      group.variants.push({index,name:p.name,parts:Array.from(parts.values())})
+      groups.set(p.n,group)
+    })
+    s.plans=Array.from(groups.values())
+    const plan=active.plans[d.mode]
+    s.pointCount=plan.n
+    core.begin_pair()
+    const rows:any[]=[],flat:any[]=[],slots:number[]=[],names:string[]=[]
+    for(let i=0;i<=plan.n;i++){
+      if(i>0)core.set_target(i,d.config[i]?.type??plan.settings[i].type)
+      if(core.expected(i)<0)continue
+      const p=d.points[i]
+      if(p!=null)setCode(i,p.raw||"",p.manual||0,p.amb||0,p.mode)
+      if(i>0){slots.push(i);names.push(slot(i))}
+    }
+    checkPrior()
+    s.multiPass=slots.some((n:number)=>n>12)
+    const pending=s.multiPass&&d.stage=="verify"&&!d.photos[1]
+    let good=0
+    for(let i=0;i<=plan.n;i++){
+      const status=core.status(i),exp=core.expected(i)
+      const cfg=d.config[i]||{}
+      const label=cfg.label||plan.settings[i].label
+      const ph=cfg.phase||plan.settings[i].phase
+      const id=bridge.read(core.identity(i))
+      const conflict=core.conflict(i)
+      const code=slot(i)
+      const cell:any={i,slot:code,pass:i>12?1:0,physical:slot(i>12?i-12:i),status,exp,label,id,phase:ph,name:i>0?ph+"相"+label:"采集器",
+        style:status<0?"off":["ok","off","miss","bad","bad","miss","bad","bad"][status],
+        result:status<0?"—":status==0?id.slice(-4):["","未绑定","未识别","格式错","重复","核类型","错型",d.points[i]?.amb==2?"复核":"多码"][status],
+        type:exp<0?"停用":types[exp],offset:cfg.offset??plan.settings[i].offset,actual:core.actual(i),
+        conflict:conflict<0?existing[-conflict-1]:conflict>0?slot(conflict-1):""}
+      if(i==0){s.gw=cell;continue}
+      if(status==0)good++
+      if((i-1)%3==0)rows.push({label,cells:[]})
+      rows[rows.length-1].cells.push(cell)
+      flat.push(cell)
+    }
+    s.axes=[0,1,2].map((k:number)=>{
+      const column=rows.map(r=>r.cells[k]).filter(c=>c!=null)
+      const name=column.length&&column.every(c=>c.phase==column[0].phase)?column[0].phase:""
+      const color=name=="A"?"yellow":name=="B"?"green":name=="C"?"red":""
+      for(const c of column)c.phaseTag=name?"":" · "+c.phase+"相"
+      return {name,color}
+    })
+    for(const row of rows)if(row.cells.some((c:any)=>c.label!=row.label))row.label=""
+    s.rows=pending?rows.slice(0,4):rows;s.flat=flat
+    s.slots=pending?slots.filter((n:number)=>n<=12):slots
+    s.slotNames=names.slice(0,s.slots.length);s.good=good;s.enabled=s.slots.length
+    s.retakePasses=s.correcting?[]:[0,1].filter(pass=>d.photos[pass]&&[s.gw,...flat].some(c=>c.pass==pass&&c.status>1))
+    s.nextPass=!!pending&&!s.retakePasses.length
+    s.plan=d.mode;s.pass=d.pass;s.photos=copy(d.photos);s.ready=d.stage=="verify"
+    s.complete=core.complete()>0
+    s.draftTitle=d.cabinet
+  }
+  function home(){
+    refresh()
+    s.form={project:d.project,room:d.room,name:d.name,cabinet:d.cabinet}
+    show("home")
+  }
+  function review(){refresh();show("verify")}
+  function restore(resume:boolean=false){
+    if(d.stage!="verify"){home();return}
+    review()
+    if(resume&&(s.nextPass||s.complete))advance(false)
+  }
+  function cabinetSource(form:any){
+    const listed=db.queue.find((r:any)=>matches(r,form))
+    const row=listed||bridge.projects.find((r:any)=>matches(r,form))
+    const level=(rows:any[])=>rows.find((r:any)=>inRoom(r,form)&&r.voltage_level)?.voltage_level
+    const voltage_level=level(db.records)||listed?.voltage_level||level(db.queue)||row?.voltage_level||level(bridge.projects)||""
+    return {...row,voltage_level}
+  }
+  function rememberCabinet(){
+    if(!d.project||!d.room||!d.cabinet||d.photos.length)return
+    const key=cabinetKey(d),source=cabinetSource(d)
+    const values=cabinetValues(d),defaults=cabinetValues(source)
+    for(const field of Object.keys(values)){
+      if(JSON.stringify(values[field])===JSON.stringify(defaults[field]))delete values[field]
+    }
+    if(source.cabinet&&!Object.keys(values).length){
+      if(db.cabinetInputs)delete db.cabinetInputs[key]
+      return
+    }
+    const {project,room,cabinet}=d
+    if(!db.cabinetInputs)db.cabinetInputs={}
+    db.cabinetInputs[key]={project,room,cabinet,...values}
+  }
+  function savedValues(form:any){
+    return cabinetValues({...cabinetSource(form),...db.cabinetInputs?.[cabinetKey(form)]})
+  }
+  function directory():any[]{
+    return [...db.records,...db.paused,...Object.values(db.cabinetInputs||{}),...db.queue,...bridge.projects]
+  }
+  function options(field:string,scope:any){
+    const result=new Map(),rows=directory()
+    if(d.cabinet)rows.push(d)
+    for(const row of rows){
+      if(field!="project"&&row.project!=scope.project)continue
+      if(field=="cabinet"&&row.room!=scope.room)continue
+      const value=row[field]
+      if(!value||result.has(value)&&row!=d)continue
+      const cabinet=field=="cabinet"
+      result.set(value,{value,name:cabinet?(row.name??cabinetSource(row).name):"",
+        state:!cabinet?"":row.pairedAt?"已配对":row.photos?.length?"草稿":""})
+    }
+    return Array.from(result.values())
+  }
+  function manual(){
+    s.edit={...s.form}
+    s.modal="manual"
+  }
+  function toggle(field:string){
+    if(s.modal=="select"&&s.field==field){hide();return}
+    s.field=field
+    s.choices=options(field,d)
+    if(!s.choices.length){manual();return}
+    s.modal="select"
+  }
+  function switchCab(form:any,manualEntry:boolean=false,marker:any=null){
+    const locked=db.records.find((x:any)=>matches(x,form))
+    if(locked){if(persist())done(locked);return}
+    if(matches(d,form)){
+      if(manualEntry)d.name=form.name
+    }else{
+      if(d.photos.length)db.paused.push(d)
+      else rememberCabinet()
+      const k=db.paused.findIndex((x:any)=>matches(x,form))
+      if(k>=0)d=db.paused.splice(k,1)[0]
+      else{
+        const values=savedValues(form)
+        if(!d.cabinet&&(inRoom(d,form)||form.cabinet)&&!db.cabinetInputs?.[cabinetKey(form)]){
+          const {mode,operator,base,config}=d
+          Object.assign(values,{mode,operator,base,config})
+        }
+        d={...newDraft(form),...values,cabinet:form.cabinet}
+        if(manualEntry)d.name=form.name
+      }
+      db.draft=d
+    }
+    if(!d.photos.length){
+      if(marker)Object.assign(d,marker)
+      else{
+        delete d.doorTag
+        delete d.doorVersion
+      }
+    }
+    if(manualEntry)rememberCabinet()
+    if(persist())restore(true)
+  }
+  function choose(value:string){
+    if(value==d[s.field]&&(s.field!="cabinet"||!d.doorTag||d.photos.length)){hide();return}
+    const project=s.field=="project"?value:d.project
+    const room=s.field=="project"?options("room",{project})[0]?.value||"":s.field=="room"?value:d.room
+    switchCab({project,room,cabinet:s.field=="cabinet"?value:""})
+  }
+  function saveManual(){
+    const f=s.edit
+    const form={project:f.project.trim(),room:f.room.trim(),cabinet:f.cabinet.trim(),name:f.name.trim()}
+    if(!form.project||!form.room){say("请填写项目和配电室");return}
+    switchCab(form,true)
+  }
+  function registered():boolean {
+    return db.records.some((r:any)=>matches(r,d)&&!(s.correcting&&r===record&&r.revision===d.revision))
+  }
+  function valid(scanning:boolean=false):boolean {
+    if(!scanning&&(!d.cabinet||!d.project||!d.room)){say("请选择项目、配电室和柜号");return false}
+    if(registered()){say("柜号已配对，请查看台账");return false}
+    if(s.enabled==0&&!s.multiPass){say("请启用测温点位");return false}
+    return true
+  }
+  function changePlan(i:number){
+    if(d.mode!=i){
+      d.mode=i;d.config={};d.catalog_revision=null;d.stage="";d.pass=0;d.points=[];d.photos=[];d.events=[]
+      rememberCabinet()
+      persist()
+    }
+    home()
+  }
+  function settings(){
+    s.operator=d.operator
+    s.base=String(d.base)
+    s.voltage_level=d.voltage_level||""
+    s.cabinet_type=d.cabinet_type||""
+    s.comm_addr=d.comm_addr||""
+    s.modal="settings"
+  }
+  function saveSettings():boolean{
+    if(!s.base||!Number.isSafeInteger(Number(s.base))){say("请填写首寄存器");return false}
+    d.operator=s.operator.trim();d.base=Number(s.base)
+    d.voltage_level=s.voltage_level.trim()
+    d.cabinet_type=s.cabinet_type.trim()
+    d.comm_addr=s.comm_addr.trim()
+    rememberCabinet()
+    return persist()
+  }
+  function tune(c:any){
+    if(!saveSettings())return
+    s.edit={i:c.i,slot:c.slot,phase:c.phase,label:c.label,type:Math.max(0,c.exp),offset:String(c.offset)}
+    s.modal="tune"
+  }
+  function saveTune(){
+    const a=s.edit
+    if(!a.label.trim()||!a.phase.trim()||!a.offset.trim()||!Number.isSafeInteger(Number(a.offset))){say("请填写完整点位");return}
+    d.config[a.i]={type:a.type,label:a.label.trim(),phase:a.phase.trim(),offset:Number(a.offset)}
+    rememberCabinet()
+    if(persist()){refresh();s.modal="settings"}
+  }
+  function scanTargets(key:any):any{
+    if(key!="all")return null
+    const targets:any[]=[]
+    for(let j=0;j<=12;j++){
+      const i=core.logical_slot(d.pass,j)
+      if(i>=0&&core.expected(i)>=0)targets.push({i,j})
+    }
+    return targets
+  }
+  function destination(key:any,result:any):any{
+    const error=scanFailure(result)
+    if(error)return {error}
+    if(typeof key=="number")return isDoorMarker(result.raw)?{error:"请扫描设备码"}:{form:d}
+    const single=key=="asset"
+    const payload=single?result.raw:result.cabinetId
+    if(!single&&(d.photos.length||d.doorTag)&&(payload!==(d.doorTag??"")||
+       (result.cabinetVersion??(payload?1:0))!==(d.doorVersion??(d.doorTag?1:0))))return {error:"柜门信息不一致"}
+    if(!single&&!payload)return d.cabinet?{form:d}:{error:"请先选柜"}
+    const target=cabinetFromCode(payload,bridge.readCabinet,directory(),d,single,result.cabinetVersion)
+    if(target.error)return target
+    if(single){
+      const marker=doorIdentity(payload)
+      const selected=matches(d,target.form)?d:db.paused.find((r:any)=>matches(r,target.form))
+      if(marker&&selected&&(selected.photos.length||selected.doorTag)&&
+          (marker.doorTag!==selected.doorTag||marker.doorVersion!==(selected.doorVersion??1)))
+        return {error:"柜门信息不一致"}
+      return target
+    }
+    if(db.records.some((r:any)=>matches(r,target.form)))return {error:target.form.cabinet+" 已配对"}
+    if(db.paused.some((r:any)=>matches(r,target.form)))return {error:target.form.cabinet+" 已有草稿"}
+    return target
+  }
+  function liveJudge(request:any,targets:any):any{
+    let previous="",lastCabinet=""
+    return (result:any)=>{
+      const key=request.key,points:any[]=[...(result.corners||[])]
+      if(request.tag!==db.request?.tag||!sameShot(request,d,activeRevision))return {points:[],action:"stop"}
+      const prior=previous,priorCabinet=lastCabinet
+      previous="";lastCabinet=""
+      let action="next",caption=""
+      if(targets){
+        if(result.rc==-1)return {points,action,caption:points.length?"需至少三个角":""}
+        const {form,error}=destination(key,result)
+        if(error)return {points:[],action,caption:error.replace("定位失败 · ","")}
+        caption=form.cabinet
+        lastCabinet=JSON.stringify([cabinetKey(form),result.cabinetVersion,result.cabinetId])
+        // Apply the complete frame to the rule engine before displaying any
+        // device. Never mix observations or change the persisted draft here.
+        const items=targets.map((t:any)=>result.batch.find((item:any)=>item.i==t.i))
+        const assigned=items.every((p:any)=>p&&assignCode(p.i,p.raw,0,p.multiple))
+        if(assigned){
+          checkPrior(form.project)
+          // A decoded label that needs review must still match the current
+          // preview. Only labels that passed the rules get a green dot.
+          for(const p of items)if(p.point)points.push(core.status(p.i)==0?p.point:[...p.point,false])
+          if(items.some((p:any)=>p.raw&&!p.point))return {points,action,caption}
+          if(items.every((p:any)=>core.status(p.i)<=1)){
+            previous=JSON.stringify([lastCabinet,...items.map((p:any)=>p.raw)])
+          }else{
+            const visible=items.filter((p:any)=>p.raw)
+            const sameTray=d.pass==1&&visible.length&&visible.every((p:any)=>core.conflict(p.i)==p.i-12+1)
+            if(!sameTray&&(d.cabinet||lastCabinet===priorCabinet))action="ready"
+          }
+        }
+      }else if(result.raw&&result.point&&!result.multiple){
+        const {form,error}=destination(key,result)
+        if(error)return {points:[],action,caption:error}
+        let status=0
+        if(key=="asset")caption=form.cabinet
+        else{
+          if(!assignCode(key,result.raw,0,0))status=3
+          else{checkPrior();status=core.status(key)}
+        }
+        if(status==0){
+          points.push(result.point)
+          previous=JSON.stringify([cabinetKey(form),result.raw])
+        }else if(status==5){
+          points.push([...result.point,false])
+          action="ready"
+        }
+      }
+      if(previous&&previous===prior)action="done"
+      return {points,action,caption}
+    }
+  }
+  function shoot(key:any,album:boolean,pass:number=-1){
+    if(s.scanning)return
+    if(key=="all"&&!valid(true))return
+    if(key=="all"){
+      if(pass>=0)d.pass=pass
+      else if(s.ready&&s.retakePasses.length&&!s.retakePasses.includes(d.pass))d.pass=s.retakePasses[0]
+      s.pass=d.pass
+    }
+    db.intent=key
+    db.request=shotContext(d,key,activeRevision)
+    if(key=="all"&&d.pass==1)db.request.tag="second-"+db.request.tag
+    if(!persist())return
+    hide()
+    if(album)host.choose(false,db.request.tag)
+    else{
+      const targets=scanTargets(key)
+      bridge.capture(db.request.tag,active.plans[d.mode].mold,targets,liveJudge(db.request,targets))
+    }
+  }
+  function openFailure(index:number){
+    const a=db.failed?.[index]
+    if(!a)return
+    s.failIndex=index;s.failure=copy(a);s.modal="failure"
+    s.failure.retake=a.key=="all"&&sameShot(a,d,activeRevision)&&!registered()&&
+      (!d.photos[a.pass]||s.retakePasses.includes(a.pass))
+    s.failure.destination=typeof a.key=="number"?"补扫 "+slot(a.key):
+      a.key=="all"?(a.pass?"第二盘":"第一盘"):a.key=="asset"?"柜号码":"原图"
+  }
+  function removeFailure(file:string){
+    db.failed=db.failed.filter((a:any)=>a.file!=file)
+  }
+  function discard(file:string){
+    if(file&&!referenced(db,file))host.discard(file)
+  }
+  function clearFailure(){
+    const file=s.failure.file
+    removeFailure(file)
+    if(!persist())return
+    hide();discard(file)
+    if(db.failed.length)openFailure(Math.min(s.failIndex,db.failed.length-1))
+  }
+  function retry(){
+    const a=db.failed?.[s.failIndex]
+    if(!a||s.scanning)return
+    if(!sameShot(a,d,activeRevision)||registered()||
+        (typeof a.key=="number"&&core.expected(a.key)<0)){
+      say(matches(a,d)?"槽位或模板已变更，请重新扫码":"请核对原柜号、模板与盘次");return
+    }
+    if(bridge.inbox.entries.has(a.file)&&!persist(a.file,a.tag||""))return
+    runScan(a)
+  }
+  async function receive(file:string,tag:string="",live:any=null){
+    const request=db.request
+    const matchesTag=request&&tag===request.tag
+    if(matchesTag)refresh()
+    if(!file){
+      if(matchesTag){db.request=null;persist()}
+      return
+    }
+    if(!matchesTag&&referenced(db,file))return
+    if(matchesTag)db.request=null
+    db.failed=db.failed||[]
+    const a={...(matchesTag?request:{}),file,at:now(),message:"上次识别中断",size:""}
+    db.failed.unshift(a)
+    const ready=matchesTag&&sameShot(a,d,activeRevision)
+    if(!ready)a.message="扫码任务已变更"
+    if(!persist(file,a.tag||"")||s.scanning)return
+    if(ready)await runScan(a,live)
+    else openFailure(0)
+  }
+  async function runScan(a:any,live:any=null){
+    const key=a.key,file=a.file
+    s.busy="识别中";s.scanning=true;show("busy")
+    let stage="读图"
+    try{
+      const targets=scanTargets(key)
+      const result=live||await bridge.scan(file,active.plans[d.mode].mold,targets)
+      a.size=result.size
+      const {form,error:why}=sameShot(a,d,activeRevision)?destination(key,result):{form:null,error:"扫码任务已变更"}
+      if(why){a.message=why;if(persist()){restore();openFailure(db.failed.indexOf(a))};return}
+      stage="规则"
+      if(key=="all"){
+        if(!d.cabinet){
+          const {project,room,cabinet}=form
+          const {mode,config,operator,base}=d
+          Object.assign(d,savedValues(form),{project,room,cabinet,mode,config,operator,base})
+        }
+        d.doorTag=result.cabinetId
+        d.doorVersion=result.cabinetVersion
+        const old=d.photos[d.pass]
+        for(const {i} of targets){
+          const item=result.batch.find((p:any)=>p.i==i)
+          const prior=d.points[i]
+          d.points[i]={warn:prior?.warn,alarm:prior?.alarm}
+          if(!setCode(i,item?.raw||"",0,item?.multiple||0,"整盘"))throw Error("设备码无法写入")
+        }
+        d.photos[d.pass]=file
+        d.catalog_revision=activeRevision
+        event(d.pass?"第二盘":"整盘")
+        d.stage="verify"
+        removeFailure(file)
+        s.scanning=false
+        if(!advance(!!live))return
+        if(!result.batch.some((item:any)=>item.raw||item.multiple))say("已定位，未读到设备码")
+        else if(result.sharp<12&&s.retakePasses.includes(a.pass))say("清晰度偏低，可补扫或重扫")
+        if(old&&old!=file)discard(old)
+      }else{
+        removeFailure(file)
+        if(key=="asset"){
+          switchCab(form,false,doorIdentity(result.raw))
+        }else{
+          if(!setCode(key,result.raw,0,0,"补扫"))throw Error("设备码无法写入")
+          event(slot(key)+" 补扫")
+          s.scanning=false
+          if(!advance(!!live))return
+        }
+        discard(file)
+      }
+    }catch(e){
+      db=store.reload();d=db.draft
+      s.correcting=false
+      const index=db.failed?.findIndex((x:any)=>x.file==file)??-1
+      if(index<0){restore();say("核验状态已恢复");return}
+      const reason=e instanceof Error?e.message:String(e)
+      const resource=/内存|缓冲|memory|alloc|bounds/i.test(reason)
+      db.failed[index].message=resource?"资源 · 图像缓冲不足":reason=="识别已停止"?reason:
+        reason.startsWith("读图")?reason:stage=="规则"?"规则 · 设备码处理失败":"读图 · 图片处理失败"
+      if(persist()){restore();openFailure(index)}
+    }finally{s.scanning=false}
+  }
+  function check(c:any){
+    if(c.status<0)return
+    if(s.selection>0&&c.i>0){exchange(s.selection,c.i);return}
+    const i=c.i,p=d.points[i]||{}
+    s.edit={i,slot:c.slot,name:c.name,status:c.status,style:c.style,
+      why:c.conflict?"冲突 · "+c.conflict:c.status==6?types[c.actual]+" → "+c.type:c.status==0?types[c.actual]:c.result,
+      raw:p.raw||"",manual:p.manual||0,allow:c.status==5||p.manual>0,note:p.note||"",
+      warn:String(p.warn??core.warn_value(i)),alarm:String(p.alarm??core.alarm_value(i))}
+    s.modal="check"
+  }
+  function apply(){
+    const a=s.edit,i=a.i,p=d.points[i]||{},raw=a.raw.trim()
+    if(i&&(!String(a.warn).trim()||!String(a.alarm).trim()||!Number.isFinite(Number(a.warn))||!Number.isFinite(Number(a.alarm)))){say("请填写两项温度");return}
+    const manual=raw==p.raw?a.manual:0
+    const changed=raw!=p.raw||manual!=p.manual
+    if(!setCode(i,raw,manual,changed?0:p.amb,changed?"人工核验":p.mode)){say("原始码过长");return}
+    d.points[i].note=a.note
+    if(i){d.points[i].warn=Number(a.warn);d.points[i].alarm=Number(a.alarm)}
+    event(slot(i)+" 核验");advance()
+  }
+  function exchange(a:number,b:number){
+    if(a>0&&b>0&&a!=b){
+      core.swap_slots(a,b)
+      const x=d.points[a]||{},y=d.points[b]||{}
+      const fields=["raw","manual","id","actual","amb"]
+      for(const k of fields){
+        const t=x[k];x[k]=y[k];y[k]=t
+      }
+      x.mode="互换";y.mode="互换"
+      d.points[a]=x;d.points[b]=y
+      event(slot(a)+" ↔ "+slot(b));advance()
+      return
+    }
+    review()
+  }
+  function correct(){
+    // Stage corrections separately from both the saved cabinet and any
+    // other open draft. Only a complete, valid revision replaces the row.
+    s.correcting=true
+    d=copy(record)
+    const items=d.points
+    d.points=[items[0]]
+    for(const p of items.slice(1)){
+      const i=(Number(p.slot.slice(1))-1)*3+"ABC".indexOf(p.slot[0])+1
+      d.points[i]=p
+    }
+    d.stage="verify";review()
+  }
+  function keepDraft():boolean{
+    if(!persist())return false
+    show("verify")
+    return true
+  }
+  function advance(startNext:boolean=true):boolean{
+    refresh()
+    if(s.nextPass){
+      d.pass=1;d.stage="second"
+      if(!persist())return false
+      home()
+      if(startNext)shoot("all",false,1)
+      return true
+    }
+    if(!s.complete||!valid())return keepDraft()
+    const r=copy(d),addresses:number[]=[]
+    r.points=[]
+    r.pairedAt=now()
+    for(const i of [0,...s.slots]){
+      const p=copy(d.points[i]||{}),c=i==0?s.gw:s.flat[i-1]
+      const addr=d.base+c.offset
+      if(i && (!Number.isSafeInteger(addr)||addresses.includes(addr))){
+        say("寄存器地址无效或重复")
+        return keepDraft()
+      }
+      if(i)addresses.push(addr)
+      p.slot=c.slot;p.physical=c.physical;p.pass=i>12?1:0
+      p.name=c.name;p.type=types[c.actual];p.phase=i>0?c.phase:"";p.addr=i>0?addr:null
+      if(i){p.warn=p.warn??core.warn_value(i);p.alarm=p.alarm??core.alarm_value(i)}
+      if(s.correcting){
+        const old=record.points.find((v:any)=>v.slot==c.slot)
+        if(old&&old.id!=p.id){
+          r.events.push({at:r.pairedAt,action:c.slot+" "+(old.id||"—")+" → "+(p.id||"—")})
+        }
+      }
+      r.points.push(p)
+    }
+    r.events.push({at:r.pairedAt,action:s.correcting?"更正配对":"配对"})
+    if(s.correcting)db.records[db.records.indexOf(record)]=r
+    else{
+      r.installed=0
+      db.records.unshift(r);db.draft=newDraft(d)
+    }
+    if(!persist())return false
+    displayRecord(r,s.correcting?"details":"done")
+    return true
+  }
+  function done(r:any){
+    displayRecord(r,"done")
+  }
+  function displayRecord(r:any,screen:string){
+    s.correcting=false;d=db.draft
+    record=r;s.record=copy(r)
+    if(screen!="details")screen="done"
+    if(screen==s.screen)hide()
+    else show(screen)
+  }
+  function ledger(){
+    const seen=new Set<string>()
+    const listed=(rows:any[])=>{
+      const items:any[]=[]
+      rows.forEach((r:any,index:number)=>{
+        if(r.project!=d.project)return
+        const key=cabinetKey(r)
+        if(seen.has(key))return
+        seen.add(key)
+        items.push({index,name:r.name,room:r.room,cabinet:r.cabinet,active:r===d,total:r.points?r.points.length-1:0})
+      })
+      return items
+    }
+    s.history=listed(db.records)
+    s.pending=listed(d.photos.length?[...db.paused,d]:db.paused)
+    s.queued=listed(db.queue)
+    s.ledgerTotal=seen.size
+    s.progress=seen.size?100*s.history.length/seen.size:0
+    s.form.project=d.project;s.form.room=d.room;show("ledger")
+  }
+  function importList(text:string){
+    const content=text.replace(/^\uFEFF/,"").trim()
+    if(content.startsWith("{")||content.startsWith("[")){
+      proposed=bridge.readCatalog(content)
+      if(!proposed){say("配置包格式或版本不符");return}
+      try {
+        bridge.previewCatalog(store.catalog(),proposed)
+      }catch(e){say("配置内容无效，请核对模具、测点和规则");return}
+      s.updateCounts="标准 12 槽　模板 "+proposed.t_point_template.length+"　规则 "+proposed.t_qr_rule.length
+      s.modal="importCatalog"
+      return
+    }
+    rememberCabinet()
+    for(const line of content.split(/\r?\n/)){
+      const parts=line.split(/[,\t]/).map((x:string)=>x.trim())
+      const r={project:d.project,room:parts[2]||d.room,cabinet:parts[0],name:parts[1]||"",cabinet_type:parts[3]||"",comm_addr:parts[4]||"",voltage_level:parts[5]||""}
+      if(r.cabinet&&r.cabinet!="柜号"&&!db.queue.some((x:any)=>matches(x,r)))db.queue.push(r)
+    }
+    if(d.cabinet&&!d.photos.length)Object.assign(d,savedValues(d))
+    if(persist())ledger()
+  }
+  function installCatalog(){
+    if(!store.saveCatalog(proposed)){say("配置更新失败");return}
+    catalog=bridge.compileCatalog(store.catalog())
+    proposed=null
+    hide();refresh();say("配置已更新")
+  }
+  function stationRows():any[]{
+    return db.records.filter((r:any)=>r.project==d.project&&r.room==d.room)
+  }
+  function exportMenu(batch:boolean){
+    if(batch&&stationRows().length==0){say("当前配电室暂无配对点表");return}
+    s.batch=batch;s.modal="export"
+  }
+  function writeFiles(i:number){
+    const rows=s.batch?stationRows():[record]
+    if(!bridge.exportFiles(store,rows,i))say("未找到配对点表")
+    hide()
+  }
+  function back(){
+    if(s.scanning){bridge.cancel();return}
+    if(s.modal!=""){hide();return}
+    if(s.screen=="busy")return
+    if(s.screen=="home"){host.close();return}
+    if(s.correcting)displayRecord(record,"details")
+    else if(s.screen=="details")done(record)
+    else if(s.screen=="done")ledger()
+    else home()
+  }
+  function act(key:string,i:number=0){
+    switch(key){
+      case "stop":bridge.cancel();break
+      case "failure":openFailure(i);break
+      case "retry":retry();break
+      case "clearFailure":s.modal="clearFailure";break
+      case "clearConfirmed":clearFailure();break
+      case "savePhoto":host.savePhoto(s.modal=="failure"?s.failure.file:s.image);break
+      case "back":back();break
+      case "hide":hide();break
+      case "manual":manual();break
+      case "manualSave":saveManual();break
+      case "settings":settings();break
+      case "saveSettings":if(saveSettings())restore(true);break
+      case "resume":restore(true);break
+      case "retake":shoot("all",false,i);break
+      case "second":shoot("all",false,1);break
+      case "saveTune":saveTune();break
+      case "apply":apply();break
+      case "noHost":setCode(0,"",0,0,"人工核验");event("取消采集器绑定");advance();break
+      case "swap":if(s.slots.length<2){say("需两个启用点位");break}
+        s.swap1=0;s.swap2=1;s.modal="swap";break
+      case "exchange":exchange(s.slots[s.swap1],s.slots[s.swap2]);break
+      case "resolve":check(s.gw.status>1?s.gw:s.flat.find((c:any)=>c.status>1));break
+      case "correct":correct();break
+      case "next":home();break
+      case "details":show("details");break
+      case "ledger":ledger();break
+      case "export":exportMenu(i==1);break
+      case "write":writeFiles(i);break
+      case "install":installCatalog();break
+      case "record":done(db.records[i]);break
+      case "queued":switchCab(db.queue[i]);break
+      case "paused":switchCab(db.paused[i]);break
+      case "import":host.choose(true,"");break
+      case "preview":s.image=s.screen=="verify"?d.photos[i]:record.photos[i];s.modal="preview";break
+    }
+  }
+  async function start(){
+    try{
+      // #ifdef WEB
+      bridge=await connect(receive,importList,back)
+      bridge.watchNotice(say)
+      // #endif
+      bridge.watchTheme((dark:boolean)=>{s.dark=dark})
+      host=bridge.host;core=bridge.C
+      s.busy="正在打开台账"
+      store=await bridge.openDatabase({records:[],queue:[],draft:newDraft({}),paused:[]})
+      db=store.state
+      d=db.draft
+      recoverInbox()
+      catalog=bridge.compileCatalog(store.catalog())
+      restore(true);host.ready()
+    }catch(e){s.busy=core?"台账打开失败，原文件已保留":"引擎启动失败"}
+  }
+  return {s,start,act,check,changePlan,shoot,tune,exchange,toggle,choose}
+}
+

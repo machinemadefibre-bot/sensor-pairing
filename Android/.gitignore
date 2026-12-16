@@ -1,0 +1,9 @@
+.tools/
+out/
+*.p12
+*.jks
+*.key
+*.pwd
+assets/pair.wasm
+assets/pair-simd.wasm
+

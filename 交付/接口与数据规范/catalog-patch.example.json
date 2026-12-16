@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "t_qr_rule": [
+    {
+      "rule_id": "demo_device",
+      "vendor_name": "演示设备",
+      "regex_pattern": "^DEMO:(CLIP|BAND|BAR|ENV|HUB):([0-9A-Za-z]+)$",
+      "id_group": 2,
+      "type_group": 1,
+      "type_map_json": {
+        "codes": {
+          "CLIP": "S1",
+          "BAND": "S2",
+          "BAR": "S3",
+          "ENV": "S4",
+          "HUB": "GW"
+        }
+      },
+      "priority": 50
+    }
+  ]
+}

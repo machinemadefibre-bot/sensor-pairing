@@ -1,0 +1,305 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.Windows.Storage.Pickers;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics;
+
+namespace SensorLabels;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly DispatcherTimer edits = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    private int page;
+    private string plateCabinet = "", platePayload = "";
+    private Mode previousMode = Mode.Plate;
+    private Mode CurrentMode => (Mode)Modes.Items.IndexOf(Modes.SelectedItem);
+    private TextBox Editor => CurrentMode == Mode.Plate ? TrayIds : DeviceIds;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Title = Caption.Title;
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(Caption);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        Root.ActualThemeChanged += (_, _) => UpdateTitleTheme();
+        UpdateTitleTheme();
+        SizeWindow();
+        Closed += (_, _) => { edits.Stop(); Core.label_end(); };
+        Environment.ExitCode = Core.label_start();
+        if (Environment.ExitCode != 0)
+        {
+            Tools.Visibility = Visibility.Collapsed;
+            Modes.IsEnabled = false;
+            Message.Text = "制码引擎无法启动";
+            return;
+        }
+
+        Templates.ItemsSource = new string[]
+        {
+            "3 点 · 电缆头", "3 点 · 母排",
+            "6 点 · 上触头、下触头各 3 点",
+            "9 点 · 上触头、下触头、电缆头各 3 点",
+            "12A · 动静触头\n上动、上静、下动、下静各 3 点",
+            "12B · 兼作 15 / 18 点首盘\n上触头、下触头、电缆头、母排各3点",
+            "15 点 · 第二盘电缆头 Ⅱ 共 3 点",
+            "18 点 · 第二盘电缆头 Ⅱ、Ⅲ 各 3 点",
+            "自定义 · 逐槽原文"
+        };
+        Templates.SelectedIndex = 5;
+        Modes.SelectionChanged += (_, _) => SwitchMode();
+        Views.SelectionChanged += (_, _) => Rebuild();
+        Templates.SelectionChanged += (_, _) => ChangeTemplate();
+        Gateway.Toggled += (_, _) => ChangeTemplate();
+        DeviceTypes.SelectionChanged += (_, _) => Rebuild();
+        Quality.Click += (_, _) =>
+        {
+            Quality.Content = Quality.IsChecked == true ? "纠错 Q" : "纠错 M";
+            Rebuild();
+        };
+        Cabinet.TextChanging += (_, _) => Payload.Text = "";
+        Cabinet.TextChanged += Edited;
+        Payload.TextChanged += Edited;
+        TrayIds.TextChanged += Edited;
+        DeviceIds.TextChanged += Edited;
+        edits.Tick += (_, _) => Rebuild();
+        TrayIds.Loaded += AttachGutter;
+        Open.Click += async (_, _) => await OpenFile();
+        Clear.Click += (_, _) =>
+        {
+            if (CurrentMode == Mode.Plate) Cabinet.Text = Payload.Text = "";
+            ReplaceText("");
+        };
+        Root.DragOver += DragOver;
+        Root.Drop += Drop;
+        Previous.Click += (_, _) => TurnPage(-1);
+        Next.Click += (_, _) => TurnPage(1);
+        Pdf.Click += async (_, _) => await ExportFile(Format.PDF);
+        Png.Click += async (_, _) => await ExportFile(Format.PNG);
+        Svg.Click += async (_, _) => await ExportFile(Format.SVG);
+        ChangeTemplate();
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    private void UpdateTitleTheme()
+    {
+        var title = AppWindow.TitleBar;
+        bool dark = Root.ActualTheme == ElementTheme.Dark;
+        title.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+        title.ButtonForegroundColor = title.ButtonInactiveForegroundColor =
+            dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+    }
+
+    private void SizeWindow()
+    {
+        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        int width = Math.Min(area.Width, (int)(scale * 980));
+        int height = Math.Min(area.Height, (int)(scale * 760));
+        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
+            area.Y + (area.Height - height) / 2, width, height));
+        var presenter = (OverlappedPresenter)AppWindow.Presenter;
+        presenter.PreferredMinimumWidth = Math.Min(width, (int)(scale * 730));
+        presenter.PreferredMinimumHeight = Math.Min(height, (int)(scale * 520));
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void SwitchMode()
+    {
+        var mode = CurrentMode;
+        page = 0;
+        Views.Visibility = Templates.Visibility = TrayInput.Visibility = Show(mode == Mode.Plate);
+        Png.Content = mode == Mode.Plate ? "摆盘 PNG" : "PNG";
+        DeviceTypes.Visibility = DeviceIds.Visibility = Show(mode == Mode.Device);
+        Marks.Visibility = Show(mode == Mode.Marks);
+        CabinetFields.Visibility = Show(mode != Mode.Device);
+        if (previousMode == Mode.Plate) (plateCabinet, platePayload) = (Cabinet.Text, Payload.Text);
+        Cabinet.Text = plateCabinet;
+        Payload.Text = platePayload;
+        previousMode = mode;
+        Inputs.Visibility = Show(mode != Mode.Marks);
+        Svg.Visibility = Show(mode != Mode.Plate);
+        ChangeTemplate();
+    }
+
+    private void ChangeTemplate()
+    {
+        int count = Core.label_slots(Templates.SelectedIndex);
+        Gateway.Visibility = Show(CurrentMode == Mode.Plate && count > 0);
+        var slots = new List<string>();
+        if (count > 0 && Gateway.IsOn) slots.Add("GW");
+        for (int i = 0; i < Math.Abs(count); i++)
+            slots.Add($"{(char)('A' + i % 3)}{1 + i / 3}");
+        Slots.Text = string.Join('\n', slots);
+        Rebuild();
+    }
+
+    private void AttachGutter(object sender, RoutedEventArgs args)
+    {
+        var template = (FrameworkElement)VisualTreeHelper.GetChild(TrayIds, 0);
+        var viewport = (ScrollViewer)template.FindName("ContentElement");
+        double top = TrayIds.Padding.Top + TrayIds.BorderThickness.Top;
+        void Align()
+        {
+            Canvas.SetTop(Slots, top - viewport.VerticalOffset);
+            Gutter.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, Gutter.ActualWidth, Gutter.ActualHeight) };
+        }
+        Align();
+        viewport.ViewChanged += (_, _) => Canvas.SetTop(Slots, top - viewport.VerticalOffset);
+        Gutter.SizeChanged += (_, _) => Align();
+        TrayIds.Loaded -= AttachGutter;
+    }
+
+    private void Edited(object sender, TextChangedEventArgs args)
+    {
+        edits.Stop();
+        edits.Start();
+    }
+
+    private void Rebuild()
+    {
+        edits.Stop();
+        string input = CurrentMode == Mode.Marks ? "" : Editor.Text;
+        string cabinet = CurrentMode == Mode.Device ? "" : Cabinet.Text.Trim();
+        int kind = CurrentMode == Mode.Marks ? (cabinet.Length > 0 ? 2 : 1) : 0;
+        int ink = Core.label_dimensions(kind, out int edge, out int cut);
+        MarkSize.Text = $"{cut} × {cut} mm";
+        SizeText.Text = $"{ink} × {ink} mm · 边距 {edge} mm";
+        var error = Core.Build(CurrentMode, Templates.SelectedIndex, DeviceTypes.SelectedIndex,
+            Gateway.IsOn, Quality.IsChecked == true, input, cabinet, CurrentMode == Mode.Device ? "" : Payload.Text);
+        page = Math.Max(0, Math.Min(page, Core.label_pages() - 1));
+        Render(error);
+    }
+
+    private void TurnPage(int delta)
+    {
+        if (edits.IsEnabled) Rebuild();
+        int next = page + delta;
+        if (next < 0 || next >= Core.label_pages()) return;
+        page = next;
+        Render(null);
+    }
+
+    private void Render(string? error)
+    {
+        bool sheet = CurrentMode == Mode.Plate && Views.SelectedItem == Views.Items[0];
+        bool hasStickers = Core.label_sticker_count() > 0;
+        bool empty = error == null && sheet && !hasStickers;
+        Preview.Source = error == null && !empty ? Core.Preview(page, sheet) : null;
+        bool valid = Preview.Source != null || empty;
+        Message.Text = valid ? "" : error ?? "预览失败";
+        Png.IsEnabled = valid;
+        Pdf.IsEnabled = Svg.IsEnabled = valid && hasStickers;
+        int pages = Core.label_pages();
+        Pager.Visibility = Show(valid && pages > 1);
+        Previous.IsEnabled = page > 0;
+        Next.IsEnabled = page + 1 < pages;
+        PageNumber.Text = $"{page + 1} / {pages}";
+    }
+
+    private void ReplaceText(string text)
+    {
+        Editor.Text = text;
+        Rebuild();
+        Editor.Focus(FocusState.Programmatic);
+    }
+
+    private async Task OpenFile()
+    {
+        var picker = new FileOpenPicker(AppWindow.Id) { FileTypeFilter = { ".txt", ".tsv", "*" } };
+        var file = await picker.PickSingleFileAsync();
+        if (file != null) await Import(file.Path);
+    }
+
+    private async Task Import(string path)
+    {
+        var text = Core.Read(path);
+        if (text == null)
+        {
+            await Warning("无法打开 UTF-8 文本");
+            return;
+        }
+        if (CurrentMode == Mode.Marks) Modes.SelectedItem = Modes.Items[(int)Mode.Device];
+        if (CurrentMode == Mode.Plate)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            string list = System.IO.Path.Join(System.IO.Path.GetDirectoryName(path), "柜门码.txt");
+            var numbers = Core.Read(list)?.Split(['\r', '\n'], StringSplitOptions.TrimEntries);
+            Payload.Text = "";
+            Cabinet.Text = numbers != null && Array.IndexOf(numbers, name) >= 0 ? name : "";
+        }
+        ReplaceText(text);
+    }
+
+    private static void DragOver(object sender, DragEventArgs args)
+    {
+        if (args.DataView.Contains(StandardDataFormats.StorageItems))
+            args.AcceptedOperation = DataPackageOperation.Copy;
+    }
+
+    private async void Drop(object sender, DragEventArgs args)
+    {
+        if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var files = await args.DataView.GetStorageItemsAsync();
+        if (files.Count > 0) await Import(files[0].Path);
+    }
+
+    private async Task ExportFile(Format format)
+    {
+        if (edits.IsEnabled) Rebuild();
+        if (format == Format.PDF ? !Pdf.IsEnabled : !Png.IsEnabled) return;
+        if (format != Format.SVG)
+        {
+            await Save(format, page);
+            return;
+        }
+        int size = Core.label_page_size();
+        int first = page * size;
+        int count = Math.Min(size, Core.label_count() - first);
+        if (count == 1)
+        {
+            await Save(format, first);
+            return;
+        }
+        var choices = new MenuFlyout();
+        for (int i = 0; i < count; i++)
+        {
+            int index = first + i;
+            var item = new MenuFlyoutItem { Text = Core.Text(index) };
+            item.Click += async (_, _) => await Save(format, index);
+            choices.Items.Add(item);
+        }
+        choices.ShowAt(Svg);
+    }
+
+    private async Task Save(Format format, int index)
+    {
+        string extension = "." + format.ToString().ToLowerInvariant();
+        var picker = new FileSavePicker(AppWindow.Id)
+        {
+            SuggestedFileName = format == Format.PDF ? $"{Modes.SelectedItem.Text}-贴纸" :
+                CurrentMode == Mode.Plate ? "摆盘预览" : $"{Modes.SelectedItem.Text}-{index + 1}",
+            FileTypeChoices = { { format.ToString(), new List<string> { extension } } },
+            DefaultFileExtension = extension
+        };
+        var file = await picker.PickSaveFileAsync();
+        if (file == null) return;
+        int result = Core.label_save(file.Path, format, index);
+        if (result != 1) await Warning(result < 0 ? "请核对文件后缀" : "未能写入文件");
+    }
+
+    private async Task Warning(string message)
+    {
+        var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Content = message, CloseButtonText = "确定" };
+        await dialog.ShowAsync();
+    }
+}

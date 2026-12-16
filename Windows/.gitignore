@@ -1,0 +1,7 @@
+/build/
+/WinUI/bin/
+/WinUI/obj/
+*.gcov
+*.gcda
+*.gcno
+*.part

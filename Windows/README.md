@@ -1,0 +1,62 @@
+# 传感器配对制码
+
+Windows x64 离线工具。双击「制码工具.exe」打开 WinUI 3 窗口，浅色和深色跟随系统。带参数运行时直接调用原有 C 命令行入口。定位码、设备码和整盘均由 LabelCore.dll 内嵌的 WebAssembly 编码。C 核心用 GDI 排版，PDF 以向量矩形写入黑色码块，SVG 使用毫米尺寸，PNG 含像素密度。
+
+## 构建
+
+使用 Windows x64、PowerShell 7、.NET 10 SDK、Windows SDK 26100、MSYS2 UCRT64 的 GCC、ar、windres 及静态 zlib。项目依赖 Microsoft.WindowsAppSDK 1.8.260317003。重编 WASM 另需 Zig 0.13.0，若自行缓存至 module/labels.wasm 也可以直接嵌入。
+
+```powershell
+./build.ps1 -Zig zig
+./build.ps1 -UseBuiltModule
+```
+
+以上命令分别重编完整工具、复用已有 WASM。已缓存所需 NuGet 包时可追加 -Offline。发布文件是 build/制码工具.exe，包含 .NET、Windows App SDK 和 C 制码核心。首次启动会自动将运行库解压到本机临时目录。WinUI 的通用资源索引名为 resources.pri，文件改名后仍能加载 XAML。原生核心在 src 下，图形界面在 WinUI 下，验证代码独立放在 verification 下。
+
+## 命令行
+
+```powershell
+$bin='./build/制码工具.exe'
+$list='../交付/制码工具/样张/12B.txt'
+& $bin marks --cabinet AH01 build/marks.pdf | Out-Null
+& $bin plate --cabinet AH01 12B+GW '../交付/项目制码数据/东厂区/AH01.txt' build/AH01.png | Out-Null
+& $bin marks TL build/TL.svg | Out-Null
+& $bin device RAW $list build/labels.pdf | Out-Null
+& $bin plate 12B+GW $list build/stickers.pdf | Out-Null
+& $bin plate 12B+GW $list build/tray.png | Out-Null
+& $bin device S1 $list build/labels-Q.pdf Q | Out-Null
+```
+
+- 末尾 M 或 Q 可选，默认 M。输入文件为 UTF-8，每行一个 ID 或原文码。模板名支持 3（电缆头）、3B（母排）、6、9、12A、12B 和 CUSTOM（逐槽原文）。末尾附加 +GW 自动将首行分配给采集器。
+- 与「传感器配对.apk」共用 12+1 物理盘。15 和 18 点第一盘使用 12B，第二盘分别选 15-2、18-2，第二盘跳过 GW，前一或两排映射至逻辑第 5、6 排。自定义用完整原文，停用槽使用减号。样例见交付目录下「样张/分盘与自定义」。
+- device 使用触头型(S1)、表带型(S2)、母排型(S3)、温湿度型(S4)、采集器(GW) 对应的括号内代码，或 RAW。带竖线的完整原文、URL 和 JSON 可用 RAW。包含竖线、左花括号、冒号或斜杠的行自动按原文处理。
+- SVG 保存单个设备或指定 TL、TR、BL、BR 中的一个定位码。PDF 可跨页。命令行 PNG 接受一页数据，多页请用 PDF 或在界面中逐页导出 PNG。输出路径存在时命令行会替换目标，图形界面会先显示保存确认。
+- 退出码 0 为成功，2 为参数错误，3 为输入文件读取失败，4 为内容或输出范围不符，5 为写入失败，11–16 为内嵌模块初始化失败。图形子系统在 PowerShell 中用管道等待结束并读取 $LASTEXITCODE。
+
+## 柜号与角标
+
+整盘和定位码共用四角制码逻辑。图形界面导入整盘清单时，文件主名与同目录的「柜门码.txt」某行一致即带入柜号，否则清空。粘贴时可手动填写。独立定位页进入时带入整盘柜号，修改不会影响原整盘。命令行和 MES 在 plate 或 marks 后传入 `--cabinet AH01`。柜号留空或省略参数沿用旧版通用角标，设备清单顺序不变。
+
+`label_build_cabinet` 在原 `label_build` 末尾追加只读 UTF-8 柜号，调用结束后可释放。需要额外数据时使用 `label_build_payload`，再追加只读 UTF-8 载荷。CLI 示例为 `marks --cabinet AH01 --payload "room=01" build/marks.pdf`。图形界面换柜或重新导入整盘会清空扩展数据。角码编码集中在 src/job.c 的 markers 函数。当前把 12P_V1 的 TL、TR、BR、BL 和柜号写成 `V1:TL:AH01` 等，第二个冒号之后完整保留。柜号不要求全局唯一。调整编码需同步更新手机端解析。每柜打印一套四角，同柜分盘复用，换柜整套替换。
+
+有扩展数据时使用 `V2:TL:4:AH01room=01`。4 是柜号的 UTF-8 字节数，随后读取完整柜号，剩下的内容都是扩展数据。文字只显示角位和柜号。带柜号定位码的 QR 版本从 3 开始，M / Q 纠错可分别容纳 42 / 32 字节。以上示例除去扩展数据占 12 字节，保持 29 × 29 模块时仍有 30 / 20 字节可用。更长时自动升版，最大版本 40，M / Q 编码总容量分别为 2331 / 1663 字节。此处为编码容量，实际可扫长度还取决于纸张、打印机和手机。
+
+带柜号的定位贴纸沿灰色方形轮廓裁成 26 × 26 mm，码面 20 × 20 mm 居中。上方 3 mm 白边印方位，下方 3 mm 白边印柜号。文字占用了部分静区，请用实际纸张和手机试扫。带字版不具备四边连续的四模块静区。参考 [DENSO WAVE 版本与容量](https://www.qrcode.com/en/about/version.html) 和 [四模块静区](https://www.qrcode.com/en/howto/code.html)。
+
+## 纸张、摆盘及出货接口
+
+整盘模式的「贴纸 PDF」为一张 A4，含设备、槽号、四角定位、相别及排号。设备码模式每页 35 个，旁边标输入行号和设备 ID。定位模式独立制作完整托盘标贴。打印选实际大小，核对 50 mm 标尺。「摆盘 PNG」用于屏幕核对和手机相册识别。整盘 PNG 和 PDF 的用途、尺寸与画面各自独立。
+
+src/job.h 的 label_size 和 cut_size 统一定义纸面毫米规格。设备有效码 10 × 10，四侧各 2，成品 14 × 14。旧版通用定位码 18 × 18，四侧各 4，成品 26 × 26。带柜号的 SVG 同样在上、下边距内印字。WinUI 预览、PDF、工厂 GDI 和 PNG 共享 src/draw.c 的码块几何。
+
+工厂入口为 `print "打印机" "出货单号" "结果.json" plate --cabinet AH01 12B+GW 清单.txt M`。可将最后一段换成 `device RAW 清单.txt Q` 或 `marks`。每次使用独立回执路径，核对退出码与回执中的 jobId、status 和 submitted。作业提交成功只表示 Windows 队列接收。详见配套「工厂接口/工厂接口说明.txt」及 MES.ps1。
+
+## WASM 接口
+
+模块没有导入，导出 memory、input()、encode(length,quality)。把一段 UTF-8 字节写入 input() 返回的偏移，调用 encode，quality 的最低位为 0 表示 M，1 表示 Q。值 2 和 3 分别表示版本 3 起的 M 和 Q。单实例拥有一个输入工作区，各次编码完成后重新写入输入。工作区大小由 qrcodegen_BUFFER_LEN_MAX 给出，3918 字节。实际容量由纠错级别和 QR Code 最大版本决定。返回 0 为失败，成功时返回结果偏移。第一个字节为矩阵宽度 n，接下来是逐行低位在前的 1 位黑色像素。结果保留至下一次调用为止。
+
+## 开源组成
+
+- [Nayuki QR Code generator v1.8.0](https://github.com/nayuki/QR-Code-generator/tree/v1.8.0/c) · MIT。C 源码 SHA-256 为 300EFF07EE25BAAA7578F20284411638154716379437391E7E689C0E6CE81403，头文件 E82DF4BFF37D18B5863B9E7486FE6BDA1B6CDA8C3B9ECEBFEC473907265CB589。
+- [wasm3 v0.5.0](https://github.com/wasm3/wasm3/tree/v0.5.0/source) · MIT。只解析内嵌模块，未开放运行任意 WASM。上游 zip 的 SHA-256 为 BB8C636AC2DDB1AACF853D5C5D46B883CC44B91CD0C0F1BD655EC9EC162CFC61。
+- [zlib](https://zlib.net/) · 通过系统 UCRT64 开发包静态链接，在交付目录附许可文本。

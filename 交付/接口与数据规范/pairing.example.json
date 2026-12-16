@@ -1,0 +1,556 @@
+{
+  "schema_version": "1.0",
+  "t_project_room": [
+    {
+      "room_id": "47644f4c-4095-4dfe-856b-97adc7ef51c2",
+      "project_id": "f1d37f69-90ac-4094-acfa-beef93dbd867",
+      "project_name": "城南站",
+      "room_name": "配电室 1",
+      "voltage_level": "10 kV",
+      "sync_status": "pending"
+    }
+  ],
+  "t_cabinet": [
+    {
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "room_id": "47644f4c-4095-4dfe-856b-97adc7ef51c2",
+      "cabinet_no": "AH0001",
+      "cabinet_name": "0001 进线柜",
+      "cabinet_type": "KYN28",
+      "template_id": "12B",
+      "collector_id": "20260001",
+      "comm_addr": "001",
+      "status": "paired",
+      "catalog_revision": 1,
+      "revision": 1,
+      "installed": 0,
+      "finish_photo_url": null,
+      "collector_raw_code": "YT|GW|20260001",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "base_addr": 40001
+    }
+  ],
+  "t_mold_spec": [
+    {
+      "mold_code": "12P_V1",
+      "rows": 4,
+      "cols": 3,
+      "width_mm": 260,
+      "height_mm": 340,
+      "slot_roi_json": {
+        "GW": {
+          "x": 130,
+          "y": 29,
+          "width": 70,
+          "height": 23
+        },
+        "A1": {
+          "x": 44,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "B1": {
+          "x": 130,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "C1": {
+          "x": 216,
+          "y": 83,
+          "width": 66,
+          "height": 45
+        },
+        "A2": {
+          "x": 44,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "B2": {
+          "x": 130,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "C2": {
+          "x": 216,
+          "y": 148,
+          "width": 66,
+          "height": 45
+        },
+        "A3": {
+          "x": 44,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "B3": {
+          "x": 130,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "C3": {
+          "x": 216,
+          "y": 213,
+          "width": 66,
+          "height": 45
+        },
+        "A4": {
+          "x": 44,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        },
+        "B4": {
+          "x": 130,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        },
+        "C4": {
+          "x": 216,
+          "y": 278,
+          "width": 66,
+          "height": 45
+        }
+      },
+      "corner_tags_json": {
+        "TL": {
+          "x": 21,
+          "y": 21,
+          "tag": "MOLD|12P_V1|TL"
+        },
+        "TR": {
+          "x": 239,
+          "y": 21,
+          "tag": "MOLD|12P_V1|TR"
+        },
+        "BR": {
+          "x": 239,
+          "y": 319,
+          "tag": "MOLD|12P_V1|BR"
+        },
+        "BL": {
+          "x": 21,
+          "y": 319,
+          "tag": "MOLD|12P_V1|BL"
+        }
+      },
+      "catalog_revision": 1
+    }
+  ],
+  "t_point_template": [
+    {
+      "template_id": "12B",
+      "template_name": "12B",
+      "point_count": 12,
+      "mold_code": "12P_V1",
+      "slot_mapping_json": {
+        "A1": {
+          "phase": "A",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 0
+        },
+        "B1": {
+          "phase": "B",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 1
+        },
+        "C1": {
+          "phase": "C",
+          "point_name": "上触头",
+          "device_type": "S1",
+          "addr_offset": 2
+        },
+        "A2": {
+          "phase": "A",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 3
+        },
+        "B2": {
+          "phase": "B",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 4
+        },
+        "C2": {
+          "phase": "C",
+          "point_name": "下触头",
+          "device_type": "S1",
+          "addr_offset": 5
+        },
+        "A3": {
+          "phase": "A",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 6
+        },
+        "B3": {
+          "phase": "B",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 7
+        },
+        "C3": {
+          "phase": "C",
+          "point_name": "电缆头",
+          "device_type": "S2",
+          "addr_offset": 8
+        },
+        "A4": {
+          "phase": "A",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 9
+        },
+        "B4": {
+          "phase": "B",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 10
+        },
+        "C4": {
+          "phase": "C",
+          "point_name": "母排",
+          "device_type": "S3",
+          "addr_offset": 11
+        }
+      },
+      "catalog_revision": 1
+    }
+  ],
+  "t_pairing_point": [
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/A1",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "A1",
+      "point_name": "A相上触头",
+      "phase": "A",
+      "device_id": "260A00010001",
+      "device_type": "S1",
+      "reg_addr": 40001,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "A1",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010001",
+      "slot_order": 1
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/B1",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "B1",
+      "point_name": "B相上触头",
+      "phase": "B",
+      "device_id": "260A00010002",
+      "device_type": "S1",
+      "reg_addr": 40002,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "B1",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010002",
+      "slot_order": 2
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/C1",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "C1",
+      "point_name": "C相上触头",
+      "phase": "C",
+      "device_id": "260A00010003",
+      "device_type": "S1",
+      "reg_addr": 40003,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "C1",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010003",
+      "slot_order": 3
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/A2",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "A2",
+      "point_name": "A相下触头",
+      "phase": "A",
+      "device_id": "260A00010004",
+      "device_type": "S1",
+      "reg_addr": 40004,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "A2",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010004",
+      "slot_order": 4
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/B2",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "B2",
+      "point_name": "B相下触头",
+      "phase": "B",
+      "device_id": "260A00010005",
+      "device_type": "S1",
+      "reg_addr": 40005,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "B2",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010005",
+      "slot_order": 5
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/C2",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "C2",
+      "point_name": "C相下触头",
+      "phase": "C",
+      "device_id": "260A00010006",
+      "device_type": "S1",
+      "reg_addr": 40006,
+      "warn_temp": 70,
+      "alarm_temp": 85,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "C2",
+      "pass_index": 0,
+      "raw_code": "YT|S1|260A00010006",
+      "slot_order": 6
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/A3",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "A3",
+      "point_name": "A相电缆头",
+      "phase": "A",
+      "device_id": "260A00010007",
+      "device_type": "S2",
+      "reg_addr": 40007,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "A3",
+      "pass_index": 0,
+      "raw_code": "YT|S2|260A00010007",
+      "slot_order": 7
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/B3",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "B3",
+      "point_name": "B相电缆头",
+      "phase": "B",
+      "device_id": "260A00010008",
+      "device_type": "S2",
+      "reg_addr": 40008,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "补扫",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": "复核 \"&\" <电缆头>",
+      "physical_slot": "B3",
+      "pass_index": 0,
+      "raw_code": "YT|S2|260A00010008",
+      "slot_order": 8
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/C3",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "C3",
+      "point_name": "C相电缆头",
+      "phase": "C",
+      "device_id": "260A00010009",
+      "device_type": "S2",
+      "reg_addr": 40009,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "C3",
+      "pass_index": 0,
+      "raw_code": "YT|S2|260A00010009",
+      "slot_order": 9
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/A4",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "A4",
+      "point_name": "A相母排",
+      "phase": "A",
+      "device_id": "260A00010010",
+      "device_type": "S3",
+      "reg_addr": 40010,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "A4",
+      "pass_index": 0,
+      "raw_code": "YT|S3|260A00010010",
+      "slot_order": 10
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/B4",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "B4",
+      "point_name": "B相母排",
+      "phase": "B",
+      "device_id": "260A00010011",
+      "device_type": "S3",
+      "reg_addr": 40011,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "B4",
+      "pass_index": 0,
+      "raw_code": "YT|S3|260A00010011",
+      "slot_order": 11
+    },
+    {
+      "record_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/C4",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "slot_code": "C4",
+      "point_name": "C相母排",
+      "phase": "C",
+      "device_id": "260A00010012",
+      "device_type": "S3",
+      "reg_addr": 40012,
+      "warn_temp": 65,
+      "alarm_temp": 80,
+      "verify_mode": "整盘",
+      "raw_photo_url": "00000000-0000-0000-0000-000000000001.jpg",
+      "operator": "王工",
+      "paired_at": "2026-12-15T01:00:00.000Z",
+      "note": null,
+      "physical_slot": "C4",
+      "pass_index": 0,
+      "raw_code": "YT|S3|260A00010012",
+      "slot_order": 12
+    }
+  ],
+  "t_qr_rule": [
+    {
+      "rule_id": "short",
+      "vendor_name": "紧凑短码",
+      "regex_pattern": "^[^|]+\\|([^|]+)\\|([^|]+)(?:\\|[^|]+)?$",
+      "id_group": 2,
+      "type_group": 1,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 40,
+      "catalog_revision": 1
+    },
+    {
+      "rule_id": "json",
+      "vendor_name": "JSON",
+      "regex_pattern": "^\\{[\\s\\S]*\\}$",
+      "id_group": null,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 30,
+      "catalog_revision": 1
+    },
+    {
+      "rule_id": "url",
+      "vendor_name": "URL",
+      "regex_pattern": "^https?://",
+      "id_group": null,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 20,
+      "catalog_revision": 1
+    },
+    {
+      "rule_id": "hex",
+      "vendor_name": "纯 ID",
+      "regex_pattern": "^[0-9A-Fa-f]{8,}$",
+      "id_group": 0,
+      "type_group": null,
+      "type_map_json": {
+        "parser": "native"
+      },
+      "priority": 10,
+      "catalog_revision": 1
+    }
+  ],
+  "t_operation_log": [
+    {
+      "log_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/0",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "operator": "王工",
+      "action": "整盘",
+      "operated_at": "2026-12-15T01:00:00.000Z"
+    },
+    {
+      "log_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/1",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "operator": "王工",
+      "action": "锁定",
+      "operated_at": "2026-12-15T01:00:00.000Z"
+    },
+    {
+      "log_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7/2",
+      "cabinet_id": "0a60dd4d-0fa4-4561-9a08-37148cda76f7",
+      "operator": "王工",
+      "action": "B3 补扫",
+      "operated_at": "2026-12-15T01:00:00.000Z"
+    }
+  ]
+}

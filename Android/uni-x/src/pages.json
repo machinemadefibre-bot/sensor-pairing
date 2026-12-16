@@ -1,0 +1,4 @@
+{
+  "pages":[{"path":"pages/pair/index","style":{"navigationStyle":"custom","navigationBarTitleText":"传感器配对安装"}}],
+  "globalStyle":{"navigationStyle":"custom","navigationBarBackgroundColor":"#50C8FF","navigationBarTextStyle":"black","backgroundColor":"#0A1530"}
+}

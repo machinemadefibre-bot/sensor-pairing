@@ -1,0 +1,656 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "传感器配对点表",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "t_project_room": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "room_name": {
+            "type": "string"
+          },
+          "voltage_level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sync_status": {
+            "type": "string"
+          },
+          "room_id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "room_name",
+          "voltage_level",
+          "sync_status",
+          "room_id"
+        ]
+      }
+    },
+    "t_cabinet": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cabinet_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "room_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_no": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cabinet_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "template_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "collector_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comm_addr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "catalog_revision": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "installed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finish_photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "collector_raw_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paired_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_addr": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "install_photo_status": {
+            "type": "string",
+            "enum": [
+              "unrecorded",
+              "captured",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "cabinet_id",
+          "room_id",
+          "cabinet_no",
+          "cabinet_name",
+          "cabinet_type",
+          "template_id",
+          "collector_id",
+          "comm_addr",
+          "status",
+          "catalog_revision",
+          "revision",
+          "installed",
+          "finish_photo_url",
+          "collector_raw_code",
+          "operator",
+          "paired_at",
+          "base_addr"
+        ]
+      }
+    },
+    "t_mold_spec": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mold_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "cols": {
+            "type": "integer"
+          },
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          },
+          "slot_roi_json": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ]
+            },
+            "required": [
+              "GW"
+            ]
+          },
+          "corner_tags_json": {
+            "type": "object",
+            "properties": {
+              "TL": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "TR": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "BR": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              },
+              "BL": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "TL",
+              "TR",
+              "BR",
+              "BL"
+            ]
+          },
+          "catalog_revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mold_code",
+          "rows",
+          "cols",
+          "width_mm",
+          "height_mm",
+          "slot_roi_json",
+          "corner_tags_json",
+          "catalog_revision"
+        ]
+      }
+    },
+    "t_point_template": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "template_name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "point_count": {
+            "type": "integer"
+          },
+          "mold_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "slot_mapping_json": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "phase": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "point_name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "device_type": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "addr_offset": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "phase",
+                "point_name",
+                "device_type",
+                "addr_offset"
+              ]
+            }
+          },
+          "catalog_revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "template_id",
+          "template_name",
+          "point_count",
+          "mold_code",
+          "slot_mapping_json",
+          "catalog_revision"
+        ]
+      }
+    },
+    "t_qr_rule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "vendor_name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "regex_pattern": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "id_group": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type_group": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type_map_json": {
+            "type": "object",
+            "properties": {
+              "parser": {
+                "type": "string"
+              },
+              "codes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "prefixes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "required": []
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "catalog_revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule_id",
+          "vendor_name",
+          "regex_pattern",
+          "id_group",
+          "type_group",
+          "type_map_json",
+          "priority",
+          "catalog_revision"
+        ]
+      }
+    },
+    "t_pairing_point": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "slot_code": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "point_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reg_addr": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "warn_temp": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alarm_temp": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verify_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "raw_photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paired_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "physical_slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pass_index": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "raw_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slot_order": {
+            "type": "integer"
+          },
+          "install_photo_status": {
+            "type": "string",
+            "enum": [
+              "unrecorded",
+              "captured",
+              "unavailable"
+            ]
+          },
+          "install_photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "record_id",
+          "cabinet_id",
+          "slot_code",
+          "point_name",
+          "phase",
+          "device_id",
+          "device_type",
+          "reg_addr",
+          "warn_temp",
+          "alarm_temp",
+          "verify_mode",
+          "raw_photo_url",
+          "operator",
+          "paired_at",
+          "note",
+          "physical_slot",
+          "pass_index",
+          "raw_code",
+          "slot_order"
+        ]
+      }
+    },
+    "t_operation_log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "log_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cabinet_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "operated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log_id",
+          "cabinet_id",
+          "operator",
+          "action",
+          "operated_at"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "t_project_room",
+    "t_cabinet",
+    "t_mold_spec",
+    "t_point_template",
+    "t_qr_rule",
+    "t_pairing_point",
+    "t_operation_log"
+  ]
+}

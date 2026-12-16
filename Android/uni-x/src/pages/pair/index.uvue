@@ -1,0 +1,356 @@
+<template>
+  <view class="workspace" :class="s.dark?'night':'day'">
+    <view v-if="s.screen=='busy'" class="center full">
+      <text class="heading">{{s.busy}}</text>
+      <button v-if="s.scanning" class="plain" data-go="stop" @click="act('stop')">停止识别</button>
+    </view>
+    <view v-else-if="s.screen=='home'" class="column full home">
+      <view class="row top">
+        <text class="title grow">传感器配对安装</text>
+        <view data-go="history" aria-label="配对台账" class="tool" @click="act('ledger')"><image src="/static/archive.svg" class="icon"/></view>
+      </view>
+      <view v-if="s.modal=='select'" class="scrim" @click="act('hide')"></view>
+      <view class="selectors" :class="s.modal=='select'?'open':''">
+        <view class="selectorRow">
+          <button v-for="field in locations" :key="field.key" :data-go="field.key" class="selector"
+            :class="s.modal=='select'&&s.field==field.key?'expanded':''"
+            aria-haspopup="listbox" :aria-expanded="s.modal=='select'&&s.field==field.key" @click="toggle(field.key)">
+            <view class="row space"><text class="fieldLabel">{{field.title}}</text><view class="chevron"></view></view>
+            <text class="fieldValue" :class="s.form[field.key]?'':'empty'">{{s.form[field.key]||'请选择'}}</text>
+          </button>
+        </view>
+        <view v-if="s.modal=='select'" class="dropdown" role="listbox">
+          <button v-for="(item,i) in s.choices" :key="item.value" class="choice row" role="option" :class="s.form[s.field]==item.value?'current':''"
+            :aria-selected="s.form[s.field]==item.value" :data-go="s.field+':'+String(i)" @click="choose(item.value)">
+            <view class="grow">
+              <text class="optionValue">{{item.value}}</text>
+              <text v-if="item.name" class="optionName">{{item.name}}</text>
+            </view>
+            <text v-if="item.state" class="muted">{{item.state}}</text>
+            <view v-if="s.form[s.field]==item.value" class="tick"></view>
+          </button>
+        </view>
+      </view>
+      <view class="row cabinetActions">
+        <button class="row inlineAction grow" data-go="manual" aria-label="手动录入" @click="act('manual')">
+          <image :src="icon('edit')" class="icon"/><text class="cabinetName">{{s.form.name||'手动录入'}}</text>
+        </button>
+        <button class="row inlineAction" data-go="asset" @click="shoot('asset',false)"><image :src="icon('qr')" class="icon"/><text>扫描柜门码</text></button>
+      </view>
+      <view class="row rowTitle">
+        <text class="section grow">点数模板</text>
+        <button class="plain row customize" data-go="config" @click="act('settings')"><image :src="icon('settings')" class="icon"/><text>自定义</text></button>
+      </view>
+      <view class="plans" role="radiogroup" aria-label="点数模板">
+        <button v-for="group in s.plans" :key="group.count" class="plan row" :class="s.pointCount==group.count?'chosen':''" role="radio"
+          :aria-checked="s.pointCount==group.count" :data-go="'count:'+group.count" @click="selectCount(group)">
+          <view class="row planCount"><text class="planLabel">{{group.count}}<text class="planUnit">点</text></text><view v-if="group.variants.length>1" class="chevron"></view></view>
+          <view class="radio"><view v-if="s.pointCount==group.count" class="tick"></view></view>
+        </button>
+      </view>
+      <button v-if="s.failedCount" class="plain" data-go="failures" @click="act('failure')">未识别照片　{{s.failedCount}}</button>
+      <view class="row foot">
+        <button v-if="s.ready" class="primary cameraButton grow" data-go="verify" @click="act('resume')">继续核验</button>
+        <button v-else class="primary cameraButton grow" data-go="photo" @click="shoot('all',false)"><image src="/static/qr-day.svg" class="scanIcon"/><text>{{ s.pass==1?'扫描第二盘':'实时扫码' }}</text></button>
+        <view v-if="!s.ready||s.retakePasses.length" data-go="album" class="tool album" aria-label="相册选图" @click="shoot('all',true)"><image class="icon" :src="icon('album')"/></view>
+      </view>
+    </view>
+    <view class="column full" v-else>
+      <view class="row top">
+        <view class="tool back" aria-label="返回" data-go="back" @click="act('back')"><image class="icon" src="/static/back.svg"/></view>
+        <text class="title grow clip">{{pageTitle}}</text>
+        <view v-if="s.screen=='verify'&&s.retakePasses.length" class="row">
+          <button v-for="pass in s.retakePasses" :key="pass" class="plain topAction" :class="s.multiPass?'passRetake':''"
+            :data-go="s.multiPass?'retake:'+pass:'retake'" @click="act('retake',pass)">{{s.multiPass?(pass?'重扫第2盘':'重扫第1盘'):'重扫'}}</button>
+        </view>
+        <view v-if="s.screen=='ledger'" class="tool" data-go="import" aria-label="导入柜体或配置" @click="act('import')"><image class="icon" src="/static/import.svg"/></view>
+        <view v-if="s.screen=='details'" class="tool" data-go="correct" aria-label="更正配对" @click="act('correct')"><image class="icon" src="/static/edit-day.svg"/></view>
+        <view v-if="s.screen=='ledger'||s.screen=='details'" class="tool" data-go="export" aria-label="导出" @click="act('export',s.screen=='ledger'?1:0)"><image class="icon" src="/static/export-day.svg"/></view>
+        <view v-if="s.screen=='done'" class="tool" data-go="history" aria-label="配对台账" @click="act('ledger')"><image class="icon" src="/static/archive.svg"/></view>
+      </view>
+      <view v-if="s.screen=='verify'" class="grow column">
+        <view class="row space compact">
+          <text class="label">{{s.correcting?'更正':'核验'}}　{{s.good}} / {{s.enabled}}</text>
+          <button v-if="s.failedCount" class="plain" data-go="failures" @click="act('failure')">未识别 {{s.failedCount}}</button>
+          <view class="row">
+            <image v-for="(f,i) in s.photos" :key="f" class="photo" :src="'/'+f" mode="aspectFill" @click="act('preview',i)"/>
+          </view>
+        </view>
+        <view class="row space line" data-go="check:0" @click="check(s.gw)">
+          <text class="label">采集器</text><text class="large" :class="s.gw.style">{{s.gw.status==0?s.gw.id:s.gw.result}}</text>
+        </view>
+        <view class="row phases">
+          <view class="axis"></view>
+          <view class="phase" v-for="(axis,k) in s.axes" :key="k"><view v-if="axis.color" class="lamp" :class="axis.color"></view><text>{{axis.name?axis.name+' 相':''}}</text></view>
+        </view>
+        <view class="grid" :style="{'--row-count':String(s.rows.length)}">
+          <view class="row gridrow" v-for="(r,k) in s.rows" :key="k">
+            <view class="axis">
+              <text v-if="s.multiPass" class="passNumber">{{r.cells[0].pass?'第2盘':'第1盘'}}</text>
+              <text class="muted">{{r.label}}</text>
+            </view>
+            <view class="cell" v-for="c in r.cells" :key="c.i" :class="[c.style,s.selection==c.i?'selected':'']"
+              :data-go="'check:'+c.i" @click="tapCell(c)" @longpress="hold(c)" @touchend="drop($event)">
+              <text class="slot">{{ (c.status==0 ? "✓  " : "") + c.slot + c.phaseTag }}</text>
+              <text v-if="c.pass&&c.status>1" class="physical">实槽 {{c.physical}}</text>
+              <text v-if="!r.label" class="partName clip">{{c.label}}</text>
+              <text class="value">{{c.result}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="grow"></view>
+        <view class="row foot"><button class="plain" data-go="swap" @click="act('swap')">互换</button>
+          <button v-if="s.nextPass" class="primary grow" data-go="second" @click="act('second')">扫描第二盘</button>
+          <button v-else-if="!s.complete" class="primary grow" data-go="resolve" @click="act('resolve')">核验异常</button>
+          <button v-else-if="s.correcting" class="primary grow" data-go="cancelEdit" @click="act('back')">返回点表</button>
+          <button v-else class="primary grow" data-go="config" @click="act('settings')">自定义点位</button></view>
+      </view>
+      <view v-else-if="s.screen=='ledger'" class="grow column">
+        <view class="row space compact"><text class="heading grow clip">{{s.form.project}}</text><text class="muted">已配对 {{s.history.length}} / {{s.ledgerTotal}}</text></view>
+        <view class="progress"><view class="meter" :style="{width:s.progress+'%'}"></view></view>
+        <view class="row space line" v-for="x in s.pending" :key="'p'+x.index" :data-go="'resume:'+x.index" @click="act(x.active?'resume':'paused',x.index)">
+          <view class="grow"><text class="label clip">{{x.cabinet}}　{{x.name}}</text><text class="muted">{{x.room}}</text></view>
+          <text class="miss">{{x.active?'进行中':'草稿'}}</text>
+        </view>
+        <view class="row space line" v-for="x in s.queued" :key="'q'+x.index" :data-go="'queued:'+x.index" @click="act('queued',x.index)">
+          <view class="grow"><text class="label clip">{{x.cabinet}}　{{x.name}}</text><text class="muted">{{x.room}}</text></view>
+          <text class="muted">待配对</text>
+        </view>
+        <view class="row space line" v-for="x in s.history" :key="'r'+x.index" :data-go="'record:'+x.index" @click="act('record',x.index)">
+          <view class="grow"><text class="label clip">{{x.cabinet}}　{{x.name}}</text><text class="muted">{{x.room}}</text></view>
+          <text class="ok">{{x.total}} 点</text>
+        </view>
+        <view class="grow"></view>
+        <button class="primary" @click="act('next')">返回配对</button>
+      </view>
+      <view v-else-if="s.screen=='done'" class="grow column">
+        <text class="muted">{{s.record.room}}　{{s.record.pairedAt.slice(0,10)}}</text>
+        <view class="grow center">
+          <text class="huge">{{s.record.points.length-1}}</text>
+          <text class="heading">配对完成</text>
+          <text class="label">{{s.record.points[0].id}}</text>
+        </view>
+        <view class="row space line" data-go="details" @click="act('details')">
+          <text class="label">查看点表</text><image class="icon" :src="icon('next')"/>
+        </view>
+        <view class="row foot">
+          <button data-go="export" class="secondary grow" @click="act('export')">导出</button>
+          <button class="primary grow" data-go="next" @click="act('next')">下一柜</button>
+        </view>
+      </view>
+      <view v-else-if="s.screen=='details'" class="grow column">
+        <view class="row space line" v-for="p in s.record.points" :key="p.slot">
+          <view class="grow"><text class="label">{{p.slot}}　{{p.name}}</text><text class="ok">{{p.id||'—'}}</text></view>
+          <view v-if="p.slot!='GW'"><text class="muted">{{p.addr}}</text><text class="muted">{{p.warn}} / {{p.alarm}}℃</text></view>
+        </view>
+        <view class="row foot"><button class="secondary grow" v-for="(f,j) in s.record.photos" :key="f" @click="act('preview',j)">原图 {{Number(j)+1}}</button></view>
+      </view>
+    </view>
+    <view v-if="s.modal!=''&&s.modal!='select'" class="scrim" @click="act('hide')">
+      <view class="sheet" role="dialog" aria-modal="true" @click.stop>
+        <view class="grip"></view>
+        <view v-if="s.modal=='variants'" class="column">
+          <view class="row space">
+            <text class="heading">{{s.variantGroup.count}} 点模板</text>
+            <button class="plain" data-go="variantCancel" @click="act('hide')">取消</button>
+          </view>
+          <view role="radiogroup" :aria-label="s.variantGroup.count+' 点模板'">
+            <button v-for="p in s.variantGroup.variants" :key="p.index" class="variant" :class="s.plan==p.index?'chosen':''"
+              role="radio" :aria-checked="s.plan==p.index" :data-go="'plan:'+p.index" @click="changePlan(p.index)">
+              <view class="row space">
+                <text v-if="p.parts.length==1" class="optionValue grow">{{p.parts[0].label}} {{p.parts[0].count}} 点</text>
+                <text v-else class="variantName grow">{{p.name}}</text>
+                <view class="radio"><view v-if="s.plan==p.index" class="tick"></view></view>
+              </view>
+              <view v-if="p.parts.length>1" class="variantParts">
+                <view v-for="part in p.parts" :key="part.label" class="row part">
+                  <text class="partLabel">{{part.label}}</text>
+                  <text class="partCount">{{part.count}} 点</text>
+                </view>
+              </view>
+            </button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='manual'" class="column">
+          <text class="heading">手动录入</text>
+          <view class="formline"><text class="muted">项目</text><input id="project" class="input" v-model="s.edit.project" :maxlength="-1" @input="clearBelow('project')"/></view>
+          <view class="formline"><text class="muted">配电室</text><input id="room" class="input" v-model="s.edit.room" :maxlength="-1" @input="clearBelow('room')"/></view>
+          <view class="row fields">
+            <view class="field"><text class="muted">柜号</text><input id="cabinet" class="input" v-model="s.edit.cabinet" :maxlength="-1" @input="clearBelow('cabinet')"/></view>
+            <view class="field"><text class="muted">柜名</text><input id="cabname" class="input" v-model="s.edit.name" :maxlength="-1" @confirm="act('manualSave')"/></view>
+          </view>
+          <view class="row foot">
+            <button class="secondary grow" @click="act('hide')">取消</button>
+            <button class="primary grow" data-go="manualSave" @click="act('manualSave')">确定</button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='check'" class="column">
+          <text class="heading">{{s.edit.slot}}　{{s.edit.name}}</text>
+          <text class="label" :class="s.edit.style">{{s.edit.why}}</text>
+          <view class="formline"><text class="muted">原始码</text><input id="raw" class="input" v-model="s.edit.raw" :maxlength="-1"/></view>
+          <picker v-if="s.edit.allow" :range="types" :value="s.edit.manual" @change="s.edit.manual=Number($event.detail.value)">
+            <view class="input"><text>实物类型　{{types[s.edit.manual]}}</text></view>
+          </picker>
+          <view v-if="s.edit.i>0" class="row fields">
+            <view class="field"><text class="muted">预警 ℃</text><input class="input" type="digit" v-model="s.edit.warn"/></view>
+            <view class="field"><text class="muted">报警 ℃</text><input class="input" type="digit" v-model="s.edit.alarm"/></view>
+          </view>
+          <view class="formline"><text class="muted">备注</text><input class="input" v-model="s.edit.note" :maxlength="-1"/></view>
+          <button v-if="s.edit.i==0 && s.edit.status!=1" class="plain" @click="act('noHost')">不绑定采集器</button>
+          <view class="row foot">
+            <button data-go="fixPhoto" class="primary grow" @click="shoot(s.edit.i,false)">补扫</button>
+            <view data-go="fixAlbum" class="tool" aria-label="相册补扫" @click="shoot(s.edit.i,true)"><image class="icon" :src="icon('album')"/></view>
+            <button data-go="apply" class="secondary grow" @click="act('apply')">保存</button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='settings'" class="column">
+          <text class="heading">自定义点位</text>
+          <view class="row fields">
+            <view class="field"><text class="muted">调试人</text><input class="input" v-model="s.operator"/></view>
+            <view class="field"><text class="muted">首寄存器</text><input class="input" type="number" v-model="s.base"/></view>
+          </view>
+          <view class="row fields">
+            <view class="field"><text class="muted">柜型</text><input id="cabinet_type" class="input" v-model="s.cabinet_type"/></view>
+            <view class="field"><text class="muted">通信地址</text><input id="comm_addr" class="input" v-model="s.comm_addr"/></view>
+          </view>
+          <view class="formline"><text class="muted">电压等级</text><input id="voltage_level" class="input" v-model="s.voltage_level"/></view>
+          <view v-for="c in s.flat" :key="c.i" class="row line tunePoint" :data-go="'tune:'+c.i" @click="tune(c)">
+            <text class="label grow">{{c.slot}}　{{c.name}}</text><text class="muted">{{c.type}}</text>
+            <image class="icon" :src="icon('edit')"/>
+          </view>
+          <button class="primary after" data-go="configSave" @click="act('saveSettings')">完成</button>
+        </view>
+        <view v-else-if="s.modal=='tune'" class="column">
+          <text class="heading">{{s.edit.slot}}</text>
+          <view class="row fields">
+            <view class="field"><text class="muted">部位</text><input class="input" v-model="s.edit.label"/></view>
+            <view class="field"><text class="muted">相别</text><input class="input" v-model="s.edit.phase"/></view>
+          </view>
+          <view class="row fields">
+            <view class="field"><text class="muted">允许类型</text>
+              <picker :range="optionalTypes" :value="s.edit.type" @change="s.edit.type=Number($event.detail.value)">
+                <view class="input"><text>{{optionalTypes[s.edit.type]}}</text></view>
+              </picker>
+            </view>
+            <view class="field"><text class="muted">地址偏移</text><input class="input" v-model="s.edit.offset"/></view>
+          </view>
+          <button class="primary after" data-go="tuned" @click="act('saveTune')">保存</button>
+        </view>
+        <view v-else-if="s.modal=='swap'" class="column">
+          <text class="heading">互换位置</text>
+          <view class="row fields">
+            <picker class="grow" :range="s.slotNames" :value="s.swap1" @change="s.swap1=Number($event.detail.value)">
+              <view class="input"><text>{{s.slotNames[s.swap1]}}</text></view>
+            </picker>
+            <text class="large">↔</text>
+            <picker class="grow" :range="s.slotNames" :value="s.swap2" @change="s.swap2=Number($event.detail.value)">
+              <view class="input"><text>{{s.slotNames[s.swap2]}}</text></view>
+            </picker>
+          </view>
+          <button class="primary" data-go="exchange" @click="act('exchange')">互换</button>
+        </view>
+        <view v-else-if="s.modal=='failure'" class="column">
+          <view class="row space">
+            <text class="heading">{{s.failure.cabinet}}　{{s.failure.destination}}</text>
+            <button class="plain" data-go="failureClose" @click="act('hide')">关闭</button>
+          </view>
+          <text v-if="s.failure.project" class="muted clip">{{s.failure.project}} · {{s.failure.room}}</text>
+          <image class="failurePhoto" mode="aspectFit" :src="'/'+s.failure.file"/>
+          <text class="label miss">{{s.failure.message}}</text>
+          <view v-if="s.failedCount>1" class="row space">
+            <button class="plain" :disabled="s.failIndex==0" @click="act('failure',s.failIndex-1)">上一张</button>
+            <text>{{s.failIndex+1}} / {{s.failedCount}}</text>
+            <button class="plain" :disabled="s.failIndex+1==s.failedCount" @click="act('failure',s.failIndex+1)">下一张</button>
+          </view>
+          <button v-if="s.failure.retake" class="primary cameraButton after" data-go="retake" @click="act('retake',s.failure.pass)"><image class="scanIcon" src="/static/qr-day.svg"/><text>重扫</text></button>
+          <view class="row foot">
+            <button class="secondary grow" data-go="savePhoto" @click="act('savePhoto')">另存原图</button>
+            <button class="grow" :class="s.failure.retake?'secondary':'primary'" data-go="retry" @click="act('retry')">重新识别</button>
+          </view>
+          <button class="plain bad" data-go="clearFailure" @click="act('clearFailure')">清除此图</button>
+        </view>
+        <view v-else-if="s.modal=='clearFailure'" class="column">
+          <text class="heading">清除这张未识别照片？</text>
+          <view class="row foot">
+            <button class="secondary grow" @click="act('failure',s.failIndex)">取消</button>
+            <button class="plain bad grow" data-go="clearConfirmed" @click="act('clearConfirmed')">确认清除</button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='preview'" class="center">
+          <image class="preview" mode="aspectFit" :src="'/'+s.image"/>
+          <view class="row foot">
+            <button class="secondary" data-go="savePhoto" @click="act('savePhoto')">另存原图</button>
+            <button class="plain" @click="act('hide')">关闭</button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='importCatalog'" class="column">
+          <text class="heading">更新同编号配置？</text>
+          <text class="label">{{s.updateCounts}}</text>
+          <view class="row foot">
+            <button class="secondary grow" data-go="cancel" @click="act('hide')">取消</button>
+            <button class="primary grow" data-go="install" @click="act('install')">确认更新</button>
+          </view>
+        </view>
+        <view v-else-if="s.modal=='export'" class="column">
+          <text class="heading">{{s.batch?s.form.room+' · 整站点表':'单柜点表'}}</text>
+          <view class="row space line" v-for="(name,i) in formats" :key="name" :data-go="'write:'+i" @click="act('write',i)">
+            <text class="label">{{name}}</text><image class="icon" :src="icon('export')"/>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="notice" v-if="s.notice!=''"><text class="notice-text">{{s.notice}}</text></view>
+  </view>
+</template>
+<script setup lang="uts">
+import {onMounted,computed} from 'vue'
+import {createStation,types,optionalTypes} from './station.uts'
+const {s,start,act,shoot,tune,check,changePlan,exchange,toggle,choose}=createStation()
+const locations=[{key:'project',title:'项目'},{key:'room',title:'配电室'},{key:'cabinet',title:'柜号'}]
+function selectCount(group:any){
+  if(group.variants.length==1){changePlan(group.variants[0].index);return}
+  s.variantGroup=group
+  s.modal='variants'
+}
+function clearBelow(field:string){
+  if(field=='project')s.edit.room=''
+  if(field!='cabinet')s.edit.cabinet=''
+  s.edit.name=''
+}
+const formats=['Excel　.xlsx','CSV　.csv','JSON　.json']
+const pageTitle=computed(()=>{
+  if(s.screen=='verify')return s.draftTitle
+  if(s.screen=='ledger')return '配对台账'
+  if(s.screen=='details')return s.record.cabinet+' · 点表'
+  if(s.screen=='done')return s.record.cabinet+' '+s.record.name
+  return ''
+})
+const icon=(name:string):string=>'/static/'+name+(s.dark?'':'-day')+'.svg'
+let suppress=false
+function tapCell(c:any){if(!suppress)check(c)}
+function hold(c:any){
+  if(c.status<0)return
+  s.selection=c.i;s.drag=c.i
+  suppress=true
+}
+function drop(e:any){
+  if(s.drag<0)return
+  const from=s.drag
+  s.drag=-1
+  const point=e.changedTouches[0]
+  const query=uni.createSelectorQuery()
+  query.selectAll('.cell').boundingClientRect((boxes:any)=>{
+    for(let j=0;j<boxes.length;j++){
+      const box=boxes[j]
+      if(point.clientX>=box.left&&point.clientX<box.right&&point.clientY>=box.top&&point.clientY<box.bottom){
+        if(s.flat[j].status>=0 && j+1!=from)exchange(from,j+1)
+        break
+      }
+    }
+  })
+  query.exec()
+  setTimeout(()=>{suppress=false},260)
+}
+onMounted(()=>{start()})
+</script>
+<style src="./style.css"></style>
