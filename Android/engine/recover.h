@@ -142,7 +142,7 @@ static Finder measured_finder(const struct quirc_capstone *c) {
     return (Finder){finder_center(c),perimeter*.25+1};
 }
 static int match_finders(const Finder *f,uint8_t *used,int i,int j,
-                         struct quirc_code *q,struct quirc_data *d,struct quirc_grid *arg_grid_worker_output_borrow_ptr_quircGrid_match_x) {
+                         struct quirc_code *q,struct quirc_data *d,struct quirc_grid *parameter_grid_workerThread_borrowed_structQuircGrid_ptr_output_match_x) {
     if (fabs(f[i].width-f[j].width)>.2*fmax(f[i].width,f[j].width)) return 0;
     Point a=f[i].center,b=f[j].center;
     Point u={b.x-a.x,b.y-a.y},v={-u.y,u.x};
@@ -167,29 +167,29 @@ static int match_finders(const Finder *f,uint8_t *used,int i,int j,
             double dist=hypot(third.x-f[k].center.x,third.y-f[k].center.y);
             if (dist<closest) {closest=dist;found=k;}
         }
-        if (arg_grid_worker_output_borrow_ptr_quircGrid_match_x && found<0) continue;
+        if (parameter_grid_workerThread_borrowed_structQuircGrid_ptr_output_match_x && found<0) continue;
         if (found>=0) third=f[found].center;
         /* Use the same BL, TL, TR order for fitting and reporting. The
            third centre may be estimated only when decoding a device. */
-        const Point local_grid_worker_points_own_arr3_Point_centres_px[3] = {a, b, third};
-        const int local_grid_worker_ids_own_arr3_int_caps_x[3] = {i, j, found};
-        static const unsigned local_grid_worker_order_own_arr3x3_uint_roles_x[3][3] = {{0, 2, 1}, {2, 0, 1}, {1, 0, 2}};
-        const unsigned *local_grid_worker_map_borrow_ptrConst_uint_order_x = local_grid_worker_order_own_arr3x3_uint_roles_x[t];
+        const Point local_grid_workerThread_owned_structPoint_array3_points_centres_px[3] = {a, b, third};
+        const int local_grid_workerThread_owned_int_array3_ids_caps_x[3] = {i, j, found};
+        static const unsigned local_grid_workerThread_owned_unsignedInt_array3x3_order_roles_x[3][3] = {{0, 2, 1}, {2, 0, 1}, {1, 0, 2}};
+        const unsigned *local_grid_workerThread_borrowed_unsignedInt_ptrConst_map_order_x = local_grid_workerThread_owned_unsignedInt_array3x3_order_roles_x[t];
         Point points[3];
-        for (int local_grid_worker_index_own_val_int_k_x = 0; local_grid_worker_index_own_val_int_k_x < 3;
-             local_grid_worker_index_own_val_int_k_x++)
-            points[local_grid_worker_index_own_val_int_k_x] = local_grid_worker_points_own_arr3_Point_centres_px
-                [local_grid_worker_map_borrow_ptrConst_uint_order_x[local_grid_worker_index_own_val_int_k_x]];
+        for (int local_grid_workerThread_owned_int_value_index_k_x = 0; local_grid_workerThread_owned_int_value_index_k_x < 3;
+             local_grid_workerThread_owned_int_value_index_k_x++)
+            points[local_grid_workerThread_owned_int_value_index_k_x] = local_grid_workerThread_owned_structPoint_array3_points_centres_px
+                [local_grid_workerThread_borrowed_unsignedInt_ptrConst_map_order_x[local_grid_workerThread_owned_int_value_index_k_x]];
         ModuleGrid initial = module_grid(points, n);
         if (fit_score(&initial, work, n) <= 0 || !recover(points, n, work, q, d))
             continue;
-        if (arg_grid_worker_output_borrow_ptr_quircGrid_match_x) {
-            for (int local_grid_worker_index_own_val_int_k_x = 0; local_grid_worker_index_own_val_int_k_x < 3;
-                 local_grid_worker_index_own_val_int_k_x++)
-                arg_grid_worker_output_borrow_ptr_quircGrid_match_x->caps[local_grid_worker_index_own_val_int_k_x] =
-                    local_grid_worker_ids_own_arr3_int_caps_x
-                        [local_grid_worker_map_borrow_ptrConst_uint_order_x[local_grid_worker_index_own_val_int_k_x]];
-            arg_grid_worker_output_borrow_ptr_quircGrid_match_x->grid_size = n;
+        if (parameter_grid_workerThread_borrowed_structQuircGrid_ptr_output_match_x) {
+            for (int local_grid_workerThread_owned_int_value_index_k_x = 0; local_grid_workerThread_owned_int_value_index_k_x < 3;
+                 local_grid_workerThread_owned_int_value_index_k_x++)
+                parameter_grid_workerThread_borrowed_structQuircGrid_ptr_output_match_x->caps[local_grid_workerThread_owned_int_value_index_k_x] =
+                    local_grid_workerThread_owned_int_array3_ids_caps_x
+                        [local_grid_workerThread_borrowed_unsignedInt_ptrConst_map_order_x[local_grid_workerThread_owned_int_value_index_k_x]];
+            parameter_grid_workerThread_borrowed_structQuircGrid_ptr_output_match_x->grid_size = n;
         }
         used[i] = used[j] = 1;
         if (found >= 0)

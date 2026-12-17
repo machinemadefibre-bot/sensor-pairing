@@ -27,20 +27,20 @@ char *label_read(const wchar_t *path){
 
 static int command(int n,wchar_t **v,bool print,Job *job){
     Config c={0};
-    char local_cli_caller_input_own_arr_char_cabinet_x[CODE_LIMIT+1];
-    char local_cli_caller_input_own_arr_char_payload_x[CODE_LIMIT+1];
+    char local_cli_callerThread_owned_char_array_input_cabinet_x[CODE_LIMIT+1];
+    char local_cli_callerThread_owned_char_array_input_payload_x[CODE_LIMIT+1];
     if(n>=4 && !_wcsicmp(v[2],L"--cabinet")){
         if(_wcsicmp(v[1],L"marks") && _wcsicmp(v[1],L"plate"))return 2;
         if(!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,v[3],-1,
-            local_cli_caller_input_own_arr_char_cabinet_x,sizeof local_cli_caller_input_own_arr_char_cabinet_x,NULL,NULL))return 4;
-        c.member_job_caller_input_borrow_ptrConst_char_cabinet_x=local_cli_caller_input_own_arr_char_cabinet_x;
+            local_cli_callerThread_owned_char_array_input_cabinet_x,sizeof local_cli_callerThread_owned_char_array_input_cabinet_x,NULL,NULL))return 4;
+        c.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=local_cli_callerThread_owned_char_array_input_cabinet_x;
         v[3]=v[1];
         v+=2;
         n-=2;
         if(n>=4 && !_wcsicmp(v[2],L"--payload")){
             if(!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,v[3],-1,
-                local_cli_caller_input_own_arr_char_payload_x,sizeof local_cli_caller_input_own_arr_char_payload_x,NULL,NULL))return 4;
-            c.member_job_caller_input_borrow_ptrConst_char_payload_x=local_cli_caller_input_own_arr_char_payload_x;
+                local_cli_callerThread_owned_char_array_input_payload_x,sizeof local_cli_callerThread_owned_char_array_input_payload_x,NULL,NULL))return 4;
+            c.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=local_cli_callerThread_owned_char_array_input_payload_x;
             v[3]=v[1];
             v+=2;
             n-=2;

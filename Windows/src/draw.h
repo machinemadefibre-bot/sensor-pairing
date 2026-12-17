@@ -12,7 +12,7 @@ typedef struct {
     double scale,cx,cy;
     FILE *vector;
     bool failed;
-    bool member_draw_caller_flag_x_val_bool_alpha_x;
+    bool member_draw_callerThread_x_bool_value_flag_alpha_x;
 } Page;
 size_t pages(const Job *job);
 bool draw_page(Page *p, const Job *job, size_t page, int scale, bool print);

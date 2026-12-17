@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <limits.h>
 #include "../engine/binding.h"
-void verify(int pass,int physical,int plan,int slot,int expected,int present,int valid,int type,int arg_check_caller_position_own_val_int_same_x) {
+void verify(int pass,int physical,int plan,int slot,int expected,int present,int valid,int type,int parameter_check_callerThread_owned_int_value_position_same_x) {
     unsigned bit=corner_flag(physical);
     assert(bit==(physical==0?1u:physical==1?2u:physical==2?4u:physical==3?8u:0u));
     assert((bit&~15u)==0 && (!bit || (bit&(bit-1u))==0));
@@ -30,8 +30,8 @@ void verify(int pass,int physical,int plan,int slot,int expected,int present,int
         assert((unsigned)plan*4*LINE_BATCH<=UINT_MAX);
         assert((unsigned)plan<=UINT_MAX/(4*LINE_BATCH));
     }
-    int ambiguous=distinct_observation(present,valid,type,arg_check_caller_position_own_val_int_same_x);
-    assert(!ambiguous==(!present || (!valid && type && arg_check_caller_position_own_val_int_same_x)));
+    int ambiguous=distinct_observation(present,valid,type,parameter_check_callerThread_owned_int_value_position_same_x);
+    assert(!ambiguous==(!present || (!valid && type && parameter_check_callerThread_owned_int_value_position_same_x)));
     if(present && valid)assert(ambiguous);
     int s=decision(slot,expected,present,valid,type);
     assert((s==ACCEPT)==(expected>=0 && present && valid && type && type==expected));

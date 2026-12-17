@@ -14,14 +14,14 @@ typedef struct {int ink,margin;} LabelSize;
 static inline LabelSize label_size(bool anchor){
     return anchor?(LabelSize){18,4}:(LabelSize){10,2};
 }
-static inline double unit_label_caller_size_x_fnVal_double_caption_mm(const char *arg_label_caller_input_borrow_ptrConst_char_caption_x){
-    double local_label_caller_length_x_val_double_width_em=0;
-    for(;*arg_label_caller_input_borrow_ptrConst_char_caption_x;arg_label_caller_input_borrow_ptrConst_char_caption_x++){
-        unsigned char c=(unsigned char)*arg_label_caller_input_borrow_ptrConst_char_caption_x;
-        if(c<128)local_label_caller_length_x_val_double_width_em+=.72;
-        else if(c>=192)local_label_caller_length_x_val_double_width_em+=1;
+static inline double internal_label_callerThread_x_double_function_size_caption_mm(const char *parameter_label_callerThread_borrowed_char_ptrConst_input_caption_x){
+    double local_label_callerThread_x_double_value_length_width_em=0;
+    for(;*parameter_label_callerThread_borrowed_char_ptrConst_input_caption_x;parameter_label_callerThread_borrowed_char_ptrConst_input_caption_x++){
+        unsigned char c=(unsigned char)*parameter_label_callerThread_borrowed_char_ptrConst_input_caption_x;
+        if(c<128)local_label_callerThread_x_double_value_length_width_em+=.72;
+        else if(c>=192)local_label_callerThread_x_double_value_length_width_em+=1;
     }
-    return local_label_caller_length_x_val_double_width_em<=10?2.05:local_label_caller_length_x_val_double_width_em>17?1.25:21/local_label_caller_length_x_val_double_width_em;
+    return local_label_callerThread_x_double_value_length_width_em<=10?2.05:local_label_callerThread_x_double_value_length_width_em>17?1.25:21/local_label_callerThread_x_double_value_length_width_em;
 }
 static inline int cut_size(LabelSize size){
     return size.ink+2*size.margin;
@@ -55,17 +55,17 @@ typedef struct {
 typedef struct {
     int mode, pattern, type;
     bool gw, quality;
-    const char *member_job_caller_input_borrow_ptrConst_char_cabinet_x;
-    const char *member_job_caller_input_borrow_ptrConst_char_payload_x;
+    const char *member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x;
+    const char *member_job_callerThread_borrowed_char_ptrConst_input_payload_x;
 } Config;
 
 typedef struct {
     Config cfg;
     Code *codes;
-    char *member_job_caller_caption_own_ptr_char_cabinet_x;
+    char *member_job_callerThread_owned_char_ptr_caption_cabinet_x;
     size_t count;
     size_t errorLine;
-    wchar_t *member_job_caller_caption_own_arrPtr_wchar_positions_x[ROWS*PHASES];
+    wchar_t *member_job_callerThread_owned_wcharT_arrayPtr_caption_positions_x[ROWS*PHASES];
 } Job;
 static inline size_t qr_count(const Job *job){
     if(job->cfg.mode!=PLATE)return job->count;
@@ -87,7 +87,7 @@ static inline bool second_pass(int pattern){
 }
 int start_engine(void);
 void end_engine(void);
-bool qr_make(unsigned char *dst, const char *text, bool quality,bool arg_qr_caller_flag_x_val_bool_marker_x);
+bool qr_make(unsigned char *dst, const char *text, bool quality,bool parameter_qr_callerThread_x_bool_value_flag_marker_x);
 void release_job(Job *job);
 const wchar_t *make_job(Job *job, Config cfg, char *input);
 static inline int cell(const unsigned char *qr, int x,int y){

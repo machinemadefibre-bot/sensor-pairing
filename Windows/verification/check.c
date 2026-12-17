@@ -7,11 +7,11 @@ void *__real_malloc(size_t);
 void *__real_calloc(size_t,size_t);
 static int fail_alloc;
 extern char *(*__real___imp__strdup)(const char *);
-static char *file_check_caller_copy_transfer_fnPtr_char_duplicate_x(const char *arg_check_caller_input_borrow_ptrConst_char_source_x){
+static char *internal_check_callerThread_transferred_char_functionPtr_copy_duplicate_x(const char *parameter_check_callerThread_borrowed_char_ptrConst_input_source_x){
     if(fail_alloc==3){fail_alloc=0;return NULL;}
-    return __real___imp__strdup(arg_check_caller_input_borrow_ptrConst_char_source_x);
+    return __real___imp__strdup(parameter_check_callerThread_borrowed_char_ptrConst_input_source_x);
 }
-char *(*__wrap___imp__strdup)(const char *)=file_check_caller_copy_transfer_fnPtr_char_duplicate_x;
+char *(*__wrap___imp__strdup)(const char *)=internal_check_callerThread_transferred_char_functionPtr_copy_duplicate_x;
 void *__wrap_malloc(size_t n){
     if(fail_alloc==1){fail_alloc=0;return NULL;}
     return __real_malloc(n);
@@ -57,21 +57,21 @@ int main(void){
     char skip[]="-";assert(make_job(&j,(Config){.mode=DEVICE},skip));release_job(&j);
     char capacity[CODE_LIMIT+2];memset(capacity,'A',sizeof capacity-1);capacity[sizeof capacity-1]=0;
     assert(make_job(&j,(Config){.mode=DEVICE},capacity));release_job(&j);
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_cabinet_x=capacity},marks));
+    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=capacity},marks));
     release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_cabinet_x="A:01"},marks));
+    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="A:01"},marks));
     assert(!strcmp(j.codes[2].text,"V1:BR:A:01"));
     release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_cabinet_x=""},marks));
+    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=""},marks));
     assert(!strcmp(j.codes[2].text,anchors[2]));
     release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_cabinet_x="柜:1",.member_job_caller_input_borrow_ptrConst_char_payload_x=":A:B"},marks));
+    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="柜:1",.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=":A:B"},marks));
     assert(!strcmp(j.codes[1].text,"V2:TR:5:柜:1:A:B") && j.codes[1].bits[0]==29);
     release_job(&j);
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_payload_x="X"},marks));
+    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_payload_x="X"},marks));
     release_job(&j);
     fail_alloc=3;
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_caller_input_borrow_ptrConst_char_cabinet_x="A",.member_job_caller_input_borrow_ptrConst_char_payload_x=""},marks));
+    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="A",.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=""},marks));
     assert(!fail_alloc);
     release_job(&j);
     capacity[2400]=0;assert(make_job(&j,(Config){.mode=DEVICE},capacity));release_job(&j);

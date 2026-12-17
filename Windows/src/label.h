@@ -11,8 +11,8 @@ __declspec(dllexport) void label_free(char *text);
 /* Build consumes a mutable NUL-terminated UTF-8 buffer, retaining no pointer to it.
  * On failure returns a static message. Negative slots denote a second tray. */
 __declspec(dllexport) const wchar_t *label_build(int mode,int pattern,int type,int gw,int quality,char *utf8);
-__declspec(dllexport) const wchar_t *label_build_cabinet(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *arg_label_caller_input_borrow_ptrConst_char_cabinet_x);
-__declspec(dllexport) const wchar_t *label_build_payload(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *arg_label_caller_input_borrow_ptrConst_char_cabinet_x,const char *arg_label_caller_input_borrow_ptrConst_char_payload_x);
+__declspec(dllexport) const wchar_t *label_build_cabinet(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x);
+__declspec(dllexport) const wchar_t *label_build_payload(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_payload_x);
 __declspec(dllexport) int label_slots(int pattern);
 __declspec(dllexport) int label_count(void);
 __declspec(dllexport) int label_dimensions(int anchor,int *margin,int *cut);
@@ -26,4 +26,4 @@ __declspec(dllexport) const unsigned char *label_preview(int page,int *width,int
 __declspec(dllexport) const unsigned char *label_stickers(int page,int *width,int *height);
 __declspec(dllexport) int label_save(const wchar_t *path,int format,int index);
 
-__declspec(dllexport) int label_save_list(const wchar_t *arg_output_caller_input_borrow_ptrConst_wchar_path_x,const char *arg_output_caller_input_borrow_ptrConst_char_list_x);
+__declspec(dllexport) int label_save_list(const wchar_t *parameter_output_callerThread_borrowed_wcharT_ptrConst_input_path_x,const char *parameter_output_callerThread_borrowed_char_ptrConst_input_list_x);

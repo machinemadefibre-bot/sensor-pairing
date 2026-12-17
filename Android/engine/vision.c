@@ -29,10 +29,10 @@ static Matrix project;
 static char code[QUIRC_MAX_PAYLOAD+1];
 static int ambiguity;
 static double label_radius;
-static Point file_tray_worker_geometry_own_arr4_Point_vertices_px[4];
-static int file_tray_worker_state_own_val_int_closeUp_x;
-static int file_tray_worker_version_own_val_int_protocol_x;
-static char file_tray_worker_identity_own_arr_char_door_x[QUIRC_MAX_PAYLOAD+1];
+static Point internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[4];
+static int internal_tray_workerThread_owned_int_value_state_closeUp_x;
+static int internal_tray_workerThread_owned_int_value_version_protocol_x;
+static char internal_tray_workerThread_owned_char_array_identity_door_x[QUIRC_MAX_PAYLOAD+1];
 /* Positions in the full, unrotated source frame. The matching radius
    is a quarter diagonal of the decoded symbol, excluding quiet zones. */
 typedef struct {double x,y,radius;} Detection;
@@ -45,8 +45,8 @@ void release_photo(void) {
     qr = NULL;
     width = height = loaded = capacity = qw = qh = calibrated = 0;
     source_x = source_y = 0;
-    file_tray_worker_version_own_val_int_protocol_x=0;
-    *file_tray_worker_identity_own_arr_char_door_x=0;
+    internal_tray_workerThread_owned_int_value_version_protocol_x=0;
+    *internal_tray_workerThread_owned_char_array_identity_door_x=0;
 }
 uint8_t *frame(unsigned w, unsigned rows) {
     release_photo();
@@ -142,7 +142,7 @@ static int read_code(const struct quirc_code *q,const struct quirc_data *d,Point
                             (double)q->corners[0].y-q->corners[2].y);
     p->x=p->y=0;
     for (int j=0;j<4;j++) {
-        file_tray_worker_geometry_own_arr4_Point_vertices_px[j]=(Point){q->corners[j].x,q->corners[j].y};
+        internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[j]=(Point){q->corners[j].x,q->corners[j].y};
         p->x += q->corners[j].x * 0.25;
         p->y += q->corners[j].y * 0.25;
     }
@@ -167,60 +167,60 @@ int set_marker(int i,double x,double y) {
 }
 /* Four outer QR vertices and three independent finder centres per symbol.
    Point order is TL TR BR BL, then TL TR BL. Distances exclude quiet zone. */
-static Point file_tray_worker_geometry_own_arr4x7_Point_observedLandmarks_px[4][7];
-static int file_tray_worker_size_own_arr4_int_modules_x[4];
+static Point internal_tray_workerThread_owned_structPoint_array4x7_geometry_observedLandmarks_px[4][7];
+static int internal_tray_workerThread_owned_int_array4_size_modules_x[4];
 static const char *
-file_tray_worker_payload_borrow_fnPtrConst_char_doorTail_x(const char *arg_tray_worker_input_borrow_ptrConst_char_text_x) {
-    return (!strncmp(arg_tray_worker_input_borrow_ptrConst_char_text_x, "V1:", 3) ||
-            !strncmp(arg_tray_worker_input_borrow_ptrConst_char_text_x, "V2:", 3)) &&
-                   strlen(arg_tray_worker_input_borrow_ptrConst_char_text_x) > 6 &&
-                   arg_tray_worker_input_borrow_ptrConst_char_text_x[5] == ':'
-               ? arg_tray_worker_input_borrow_ptrConst_char_text_x + 6
+internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(const char *parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) {
+    return (!strncmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x, "V1:", 3) ||
+            !strncmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x, "V2:", 3)) &&
+                   strlen(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) > 6 &&
+                   parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x[5] == ':'
+               ? parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x + 6
                : NULL;
 }
-int cabinet_version(void) { return calibrated ? file_tray_worker_version_own_val_int_protocol_x : 0; }
-const char *cabinet_id(void) { return calibrated ? file_tray_worker_identity_own_arr_char_door_x : ""; }
+int cabinet_version(void) { return calibrated ? internal_tray_workerThread_owned_int_value_version_protocol_x : 0; }
+const char *cabinet_id(void) { return calibrated ? internal_tray_workerThread_owned_char_array_identity_door_x : ""; }
 
-static int file_tray_worker_index_x_fnVal_int_doorIndex_x(const char *arg_tray_worker_input_borrow_ptrConst_char_text_x) {
-    if (!file_tray_worker_payload_borrow_fnPtrConst_char_doorTail_x(arg_tray_worker_input_borrow_ptrConst_char_text_x))
+static int internal_tray_workerThread_x_int_function_index_doorIndex_x(const char *parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) {
+    if (!internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x))
         return -2;
-    for (int local_tray_worker_index_own_val_int_mark_x = 0; local_tray_worker_index_own_val_int_mark_x < 4;
-         local_tray_worker_index_own_val_int_mark_x++)
-        if (!strncmp(markers[local_tray_worker_index_own_val_int_mark_x], "MOLD|12P_V1|", 12) &&
-            !memcmp(arg_tray_worker_input_borrow_ptrConst_char_text_x + 3, markers[local_tray_worker_index_own_val_int_mark_x] + 12,
+    for (int local_tray_workerThread_owned_int_value_index_mark_x = 0; local_tray_workerThread_owned_int_value_index_mark_x < 4;
+         local_tray_workerThread_owned_int_value_index_mark_x++)
+        if (!strncmp(markers[local_tray_workerThread_owned_int_value_index_mark_x], "MOLD|12P_V1|", 12) &&
+            !memcmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x + 3, markers[local_tray_workerThread_owned_int_value_index_mark_x] + 12,
                     2))
-            return local_tray_worker_index_own_val_int_mark_x;
+            return local_tray_workerThread_owned_int_value_index_mark_x;
     return -2;
 }
 
-static void file_tray_worker_capture_x_fn_void_landmarks_x(int arg_tray_worker_index_own_val_int_labelId_x,
-                                                           const struct quirc_grid *arg_tray_worker_grid_borrow_ptrConst_quircGrid_grid_x,
-                                                           unsigned arg_tray_worker_origin_own_val_uint_left_px,
-                                                           unsigned arg_tray_worker_origin_own_val_uint_top_px,
-                                                           double arg_tray_worker_scale_own_val_double_scale_x) {
-    file_tray_worker_size_own_arr4_int_modules_x[arg_tray_worker_index_own_val_int_labelId_x] =
-        arg_tray_worker_grid_borrow_ptrConst_quircGrid_grid_x->grid_size;
-    for (int local_tray_worker_index_own_val_int_ix_x = 0; local_tray_worker_index_own_val_int_ix_x < 7;
-         local_tray_worker_index_own_val_int_ix_x++) {
-        Point local_tray_worker_position_own_val_Point_item_px;
-        if (local_tray_worker_index_own_val_int_ix_x < 4)
-            local_tray_worker_position_own_val_Point_item_px =
-                file_tray_worker_geometry_own_arr4_Point_vertices_px[local_tray_worker_index_own_val_int_ix_x];
+static void internal_tray_workerThread_x_void_function_capture_landmarks_x(int parameter_tray_workerThread_owned_int_value_index_labelId_x,
+                                                           const struct quirc_grid *parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x,
+                                                           unsigned parameter_tray_workerThread_owned_unsignedInt_value_origin_left_px,
+                                                           unsigned parameter_tray_workerThread_owned_unsignedInt_value_origin_top_px,
+                                                           double parameter_tray_workerThread_owned_double_value_scale_scale_x) {
+    internal_tray_workerThread_owned_int_array4_size_modules_x[parameter_tray_workerThread_owned_int_value_index_labelId_x] =
+        parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x->grid_size;
+    for (int local_tray_workerThread_owned_int_value_index_ix_x = 0; local_tray_workerThread_owned_int_value_index_ix_x < 7;
+         local_tray_workerThread_owned_int_value_index_ix_x++) {
+        Point local_tray_workerThread_owned_structPoint_value_position_item_px;
+        if (local_tray_workerThread_owned_int_value_index_ix_x < 4)
+            local_tray_workerThread_owned_structPoint_value_position_item_px =
+                internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[local_tray_workerThread_owned_int_value_index_ix_x];
         else
-            local_tray_worker_position_own_val_Point_item_px =
-                finder_center(&qr->capstones[arg_tray_worker_grid_borrow_ptrConst_quircGrid_grid_x
-                                                 ->caps[(local_tray_worker_index_own_val_int_ix_x - 3) % 3]]);
-        file_tray_worker_geometry_own_arr4x7_Point_observedLandmarks_px
-            [arg_tray_worker_index_own_val_int_labelId_x][local_tray_worker_index_own_val_int_ix_x] =
-                (Point){arg_tray_worker_origin_own_val_uint_left_px +
-                            arg_tray_worker_scale_own_val_double_scale_x * local_tray_worker_position_own_val_Point_item_px.x,
-                        arg_tray_worker_origin_own_val_uint_top_px +
-                            arg_tray_worker_scale_own_val_double_scale_x * local_tray_worker_position_own_val_Point_item_px.y};
+            local_tray_workerThread_owned_structPoint_value_position_item_px =
+                finder_center(&qr->capstones[parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x
+                                                 ->caps[(local_tray_workerThread_owned_int_value_index_ix_x - 3) % 3]]);
+        internal_tray_workerThread_owned_structPoint_array4x7_geometry_observedLandmarks_px
+            [parameter_tray_workerThread_owned_int_value_index_labelId_x][local_tray_workerThread_owned_int_value_index_ix_x] =
+                (Point){parameter_tray_workerThread_owned_unsignedInt_value_origin_left_px +
+                            parameter_tray_workerThread_owned_double_value_scale_scale_x * local_tray_workerThread_owned_structPoint_value_position_item_px.x,
+                        parameter_tray_workerThread_owned_unsignedInt_value_origin_top_px +
+                            parameter_tray_workerThread_owned_double_value_scale_scale_x * local_tray_workerThread_owned_structPoint_value_position_item_px.y};
     }
 }
 
 static int anchor(const char *s) {
-    if (s[0]=='V' && s[1]>='0' && s[1]<='9' && s[1+strspn(s+1,"0123456789")]==':') return file_tray_worker_index_x_fnVal_int_doorIndex_x(s);
+    if (s[0]=='V' && s[1]>='0' && s[1]<='9' && s[1+strspn(s+1,"0123456789")]==':') return internal_tray_workerThread_x_int_function_index_doorIndex_x(s);
     for (int i=0;i<4;i++) {
         const char *a=markers[i], *b=s;
         while (*a && (*a==*b || (*a=='|' && *b==':'))) {a++;b++;}
@@ -273,62 +273,62 @@ static void extract(uint8_t *dest, unsigned ox, unsigned oy, double step) {
         if (end<qw) memset(row+end,255,qw-end);
     }
 }
-static void file_tray_worker_accept_x_fn_void_recordMark_x(
-    const struct quirc_grid *arg_tray_worker_input_borrow_ptrConst_quircGrid_grid_x,
-    Point arg_tray_worker_center_own_val_Point_p_px, unsigned *arg_tray_worker_seen_borrow_ptr_uint_seen_x,
-    unsigned arg_tray_worker_offset_own_val_uint_ox_px, unsigned arg_tray_worker_offset_own_val_uint_oy_px,
-    double arg_tray_worker_scale_own_val_double_k_x) {
-    int local_tray_worker_index_own_val_int_id_x = anchor(code);
-    if (local_tray_worker_index_own_val_int_id_x == -1)
+static void internal_tray_workerThread_x_void_function_accept_recordMark_x(
+    const struct quirc_grid *parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_input_grid_x,
+    Point parameter_tray_workerThread_owned_structPoint_value_center_p_px, unsigned *parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x,
+    unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
+    double parameter_tray_workerThread_owned_double_value_scale_k_x) {
+    int local_tray_workerThread_owned_int_value_index_id_x = anchor(code);
+    if (local_tray_workerThread_owned_int_value_index_id_x == -1)
         return;
-    unsigned local_tray_worker_bit_own_val_uint_flag_x = corner_flag(local_tray_worker_index_own_val_int_id_x);
-    const char *local_tray_worker_id_borrow_ptrConst_char_tailId_x =
-        file_tray_worker_payload_borrow_fnPtrConst_char_doorTail_x(code);
-    if (!local_tray_worker_id_borrow_ptrConst_char_tailId_x)
-        local_tray_worker_id_borrow_ptrConst_char_tailId_x = "";
-    int local_tray_worker_version_own_val_int_protocol_x = *local_tray_worker_id_borrow_ptrConst_char_tailId_x ? code[1] - '0' : 0;
-    if (local_tray_worker_bit_own_val_uint_flag_x && count &&
-        (file_tray_worker_version_own_val_int_protocol_x != local_tray_worker_version_own_val_int_protocol_x ||
-         strcmp(file_tray_worker_identity_own_arr_char_door_x, local_tray_worker_id_borrow_ptrConst_char_tailId_x))) {
+    unsigned local_tray_workerThread_owned_unsignedInt_value_bit_flag_x = corner_flag(local_tray_workerThread_owned_int_value_index_id_x);
+    const char *local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x =
+        internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code);
+    if (!local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x)
+        local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x = "";
+    int local_tray_workerThread_owned_int_value_version_protocol_x = *local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x ? code[1] - '0' : 0;
+    if (local_tray_workerThread_owned_unsignedInt_value_bit_flag_x && count &&
+        (internal_tray_workerThread_owned_int_value_version_protocol_x != local_tray_workerThread_owned_int_value_version_protocol_x ||
+         strcmp(internal_tray_workerThread_owned_char_array_identity_door_x, local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x))) {
         fatal = -2;
         issue = -4;
         return;
     }
     if (!count) {
-        file_tray_worker_version_own_val_int_protocol_x = local_tray_worker_version_own_val_int_protocol_x;
-        strcpy(file_tray_worker_identity_own_arr_char_door_x, local_tray_worker_id_borrow_ptrConst_char_tailId_x);
+        internal_tray_workerThread_owned_int_value_version_protocol_x = local_tray_workerThread_owned_int_value_version_protocol_x;
+        strcpy(internal_tray_workerThread_owned_char_array_identity_door_x, local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x);
     }
-    if (!local_tray_worker_bit_own_val_uint_flag_x ||
-        (*arg_tray_worker_seen_borrow_ptr_uint_seen_x & local_tray_worker_bit_own_val_uint_flag_x)) {
+    if (!local_tray_workerThread_owned_unsignedInt_value_bit_flag_x ||
+        (*parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x & local_tray_workerThread_owned_unsignedInt_value_bit_flag_x)) {
         fatal = -2;
-        issue = local_tray_worker_index_own_val_int_id_x;
+        issue = local_tray_workerThread_owned_int_value_index_id_x;
         return;
     }
-    *arg_tray_worker_seen_borrow_ptr_uint_seen_x |= local_tray_worker_bit_own_val_uint_flag_x;
-    arg_tray_worker_center_own_val_Point_p_px.x =
-        arg_tray_worker_center_own_val_Point_p_px.x * arg_tray_worker_scale_own_val_double_k_x +
-        arg_tray_worker_offset_own_val_uint_ox_px;
-    arg_tray_worker_center_own_val_Point_p_px.y =
-        arg_tray_worker_center_own_val_Point_p_px.y * arg_tray_worker_scale_own_val_double_k_x +
-        arg_tray_worker_offset_own_val_uint_oy_px;
-    if (count & local_tray_worker_bit_own_val_uint_flag_x) {
-        if (hypot(arg_tray_worker_center_own_val_Point_p_px.x - corner[local_tray_worker_index_own_val_int_id_x].x,
-                  arg_tray_worker_center_own_val_Point_p_px.y - corner[local_tray_worker_index_own_val_int_id_x].y) >
+    *parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x |= local_tray_workerThread_owned_unsignedInt_value_bit_flag_x;
+    parameter_tray_workerThread_owned_structPoint_value_center_p_px.x =
+        parameter_tray_workerThread_owned_structPoint_value_center_p_px.x * parameter_tray_workerThread_owned_double_value_scale_k_x +
+        parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px;
+    parameter_tray_workerThread_owned_structPoint_value_center_p_px.y =
+        parameter_tray_workerThread_owned_structPoint_value_center_p_px.y * parameter_tray_workerThread_owned_double_value_scale_k_x +
+        parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px;
+    if (count & local_tray_workerThread_owned_unsignedInt_value_bit_flag_x) {
+        if (hypot(parameter_tray_workerThread_owned_structPoint_value_center_p_px.x - corner[local_tray_workerThread_owned_int_value_index_id_x].x,
+                  parameter_tray_workerThread_owned_structPoint_value_center_p_px.y - corner[local_tray_workerThread_owned_int_value_index_id_x].y) >
             fmax(width, height) * 0.01) {
             fatal = -2;
-            issue = local_tray_worker_index_own_val_int_id_x;
+            issue = local_tray_workerThread_owned_int_value_index_id_x;
         }
     } else {
-        corner[local_tray_worker_index_own_val_int_id_x] = arg_tray_worker_center_own_val_Point_p_px;
-        if (*file_tray_worker_identity_own_arr_char_door_x)
-            file_tray_worker_capture_x_fn_void_landmarks_x(
-                local_tray_worker_index_own_val_int_id_x, arg_tray_worker_input_borrow_ptrConst_quircGrid_grid_x,
-                arg_tray_worker_offset_own_val_uint_ox_px, arg_tray_worker_offset_own_val_uint_oy_px,
-                arg_tray_worker_scale_own_val_double_k_x);
-        markers_seen[local_tray_worker_index_own_val_int_id_x] =
-            (Detection){arg_tray_worker_center_own_val_Point_p_px.x, arg_tray_worker_center_own_val_Point_p_px.y,
-                        label_radius * arg_tray_worker_scale_own_val_double_k_x};
-        count |= local_tray_worker_bit_own_val_uint_flag_x;
+        corner[local_tray_workerThread_owned_int_value_index_id_x] = parameter_tray_workerThread_owned_structPoint_value_center_p_px;
+        if (*internal_tray_workerThread_owned_char_array_identity_door_x)
+            internal_tray_workerThread_x_void_function_capture_landmarks_x(
+                local_tray_workerThread_owned_int_value_index_id_x, parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_input_grid_x,
+                parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
+                parameter_tray_workerThread_owned_double_value_scale_k_x);
+        markers_seen[local_tray_workerThread_owned_int_value_index_id_x] =
+            (Detection){parameter_tray_workerThread_owned_structPoint_value_center_p_px.x, parameter_tray_workerThread_owned_structPoint_value_center_p_px.y,
+                        label_radius * parameter_tray_workerThread_owned_double_value_scale_k_x};
+        count |= local_tray_workerThread_owned_unsignedInt_value_bit_flag_x;
     }
 }
 static void scan_markers(uint8_t *buf, enum filter attempt, unsigned ox, unsigned oy, double k) {
@@ -339,49 +339,49 @@ static void scan_markers(uint8_t *buf, enum filter attempt, unsigned ox, unsigne
         quirc_end_binary(qr);
     }
     unsigned seen = 0;
-    uint8_t local_tray_worker_mask_own_arr_u8_taken_x[QUIRC_MAX_CAPSTONES] = {0};
+    uint8_t local_tray_workerThread_owned_uint8T_array_mask_taken_x[QUIRC_MAX_CAPSTONES] = {0};
     for (int i = 0; i < quirc_count(qr); i++) {
         Point p;
         if (!decode(i, &p, attempt == ORIGINAL ? buf : work))
             continue;
-        for (int local_tray_worker_index_own_val_int_z_x = 0; local_tray_worker_index_own_val_int_z_x < 3;
-             local_tray_worker_index_own_val_int_z_x++)
-            local_tray_worker_mask_own_arr_u8_taken_x[qr->grids[i].caps[local_tray_worker_index_own_val_int_z_x]] = 1;
-        file_tray_worker_accept_x_fn_void_recordMark_x(&qr->grids[i], p, &seen, ox, oy, k);
+        for (int local_tray_workerThread_owned_int_value_index_z_x = 0; local_tray_workerThread_owned_int_value_index_z_x < 3;
+             local_tray_workerThread_owned_int_value_index_z_x++)
+            local_tray_workerThread_owned_uint8T_array_mask_taken_x[qr->grids[i].caps[local_tray_workerThread_owned_int_value_index_z_x]] = 1;
+        internal_tray_workerThread_x_void_function_accept_recordMark_x(&qr->grids[i], p, &seen, ox, oy, k);
         if (fatal)
             return;
     }
-    /* Retry unused, actually detected finders only in local_tray_worker_index_own_val_int_a_x local crop.
+    /* Retry unused, actually detected finders only in local_tray_workerThread_owned_int_value_index_a_x local crop.
        A fitted QR must decode and pass the same identity checks. */
     if (qr->finder_span || attempt != LOCAL)
         return;
-    Finder local_tray_worker_geometry_own_arr_Finder_rims_x[QUIRC_MAX_CAPSTONES];
-    for (int local_tray_worker_index_own_val_int_a_x = 0; local_tray_worker_index_own_val_int_a_x < qr->num_capstones;
-         local_tray_worker_index_own_val_int_a_x++)
-        if (!local_tray_worker_mask_own_arr_u8_taken_x[local_tray_worker_index_own_val_int_a_x])
-            local_tray_worker_geometry_own_arr_Finder_rims_x[local_tray_worker_index_own_val_int_a_x] =
-                measured_finder(&qr->capstones[local_tray_worker_index_own_val_int_a_x]);
-    for (int local_tray_worker_index_own_val_int_a_x = 0; local_tray_worker_index_own_val_int_a_x < qr->num_capstones;
-         local_tray_worker_index_own_val_int_a_x++) {
-        for (int local_tray_worker_index_own_val_int_b_x = 0;
-             local_tray_worker_index_own_val_int_b_x < qr->num_capstones &&
-             !local_tray_worker_mask_own_arr_u8_taken_x[local_tray_worker_index_own_val_int_a_x];
-             local_tray_worker_index_own_val_int_b_x++) {
-            if (local_tray_worker_index_own_val_int_a_x == local_tray_worker_index_own_val_int_b_x ||
-                local_tray_worker_mask_own_arr_u8_taken_x[local_tray_worker_index_own_val_int_b_x])
+    Finder local_tray_workerThread_owned_structFinder_array_geometry_rims_x[QUIRC_MAX_CAPSTONES];
+    for (int local_tray_workerThread_owned_int_value_index_a_x = 0; local_tray_workerThread_owned_int_value_index_a_x < qr->num_capstones;
+         local_tray_workerThread_owned_int_value_index_a_x++)
+        if (!local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_a_x])
+            local_tray_workerThread_owned_structFinder_array_geometry_rims_x[local_tray_workerThread_owned_int_value_index_a_x] =
+                measured_finder(&qr->capstones[local_tray_workerThread_owned_int_value_index_a_x]);
+    for (int local_tray_workerThread_owned_int_value_index_a_x = 0; local_tray_workerThread_owned_int_value_index_a_x < qr->num_capstones;
+         local_tray_workerThread_owned_int_value_index_a_x++) {
+        for (int local_tray_workerThread_owned_int_value_index_b_x = 0;
+             local_tray_workerThread_owned_int_value_index_b_x < qr->num_capstones &&
+             !local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_a_x];
+             local_tray_workerThread_owned_int_value_index_b_x++) {
+            if (local_tray_workerThread_owned_int_value_index_a_x == local_tray_workerThread_owned_int_value_index_b_x ||
+                local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_b_x])
                 continue;
-            struct quirc_code local_tray_worker_qr_own_val_quircCode_symbol_x;
-            struct quirc_data local_tray_worker_qr_own_val_quircData_details_x;
-            struct quirc_grid local_tray_worker_grid_own_val_quircGrid_candidate_x;
-            Point local_tray_worker_center_own_val_Point_location_px;
-            if (match_finders(local_tray_worker_geometry_own_arr_Finder_rims_x, local_tray_worker_mask_own_arr_u8_taken_x,
-                              local_tray_worker_index_own_val_int_a_x, local_tray_worker_index_own_val_int_b_x,
-                              &local_tray_worker_qr_own_val_quircCode_symbol_x, &local_tray_worker_qr_own_val_quircData_details_x,
-                              &local_tray_worker_grid_own_val_quircGrid_candidate_x) &&
-                read_code(&local_tray_worker_qr_own_val_quircCode_symbol_x, &local_tray_worker_qr_own_val_quircData_details_x,
-                          &local_tray_worker_center_own_val_Point_location_px)) {
-                file_tray_worker_accept_x_fn_void_recordMark_x(&local_tray_worker_grid_own_val_quircGrid_candidate_x,
-                                                               local_tray_worker_center_own_val_Point_location_px, &seen, ox, oy,
+            struct quirc_code local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x;
+            struct quirc_data local_tray_workerThread_owned_structQuircData_value_qr_details_x;
+            struct quirc_grid local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x;
+            Point local_tray_workerThread_owned_structPoint_value_center_location_px;
+            if (match_finders(local_tray_workerThread_owned_structFinder_array_geometry_rims_x, local_tray_workerThread_owned_uint8T_array_mask_taken_x,
+                              local_tray_workerThread_owned_int_value_index_a_x, local_tray_workerThread_owned_int_value_index_b_x,
+                              &local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x, &local_tray_workerThread_owned_structQuircData_value_qr_details_x,
+                              &local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x) &&
+                read_code(&local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x, &local_tray_workerThread_owned_structQuircData_value_qr_details_x,
+                          &local_tray_workerThread_owned_structPoint_value_center_location_px)) {
+                internal_tray_workerThread_x_void_function_accept_recordMark_x(&local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x,
+                                                               local_tray_workerThread_owned_structPoint_value_center_location_px, &seen, ox, oy,
                                                                k);
                 if (fatal)
                     return;
@@ -430,17 +430,17 @@ static int calibrate(void) {
     Matrix a, b;
     /* With three identities the affine completion seeds the local axes only.
        It is never added to count, detections or landmark correspondences. */
-    Point local_tray_worker_position_own_arr4_Point_seed_px[4];
-    memcpy(local_tray_worker_position_own_arr4_Point_seed_px, corner, sizeof local_tray_worker_position_own_arr4_Point_seed_px);
+    Point local_tray_workerThread_owned_structPoint_array4_position_seed_px[4];
+    memcpy(local_tray_workerThread_owned_structPoint_array4_position_seed_px, corner, sizeof local_tray_workerThread_owned_structPoint_array4_position_seed_px);
     if (count != 15) {
-        int local_tray_worker_index_own_val_int_missing_x = __builtin_ctz(15u ^ count);
-        Point local_tray_worker_position_own_val_Point_rowDelta_px = minus(
-            corner[local_tray_worker_index_own_val_int_missing_x ^ 1], corner[local_tray_worker_index_own_val_int_missing_x ^ 2]);
-        local_tray_worker_position_own_arr4_Point_seed_px[local_tray_worker_index_own_val_int_missing_x] = (Point){
-            corner[local_tray_worker_index_own_val_int_missing_x ^ 3].x + local_tray_worker_position_own_val_Point_rowDelta_px.x,
-            corner[local_tray_worker_index_own_val_int_missing_x ^ 3].y + local_tray_worker_position_own_val_Point_rowDelta_px.y};
+        int local_tray_workerThread_owned_int_value_index_missing_x = __builtin_ctz(15u ^ count);
+        Point local_tray_workerThread_owned_structPoint_value_position_rowDelta_px = minus(
+            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 1], corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 2]);
+        local_tray_workerThread_owned_structPoint_array4_position_seed_px[local_tray_workerThread_owned_int_value_index_missing_x] = (Point){
+            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 3].x + local_tray_workerThread_owned_structPoint_value_position_rowDelta_px.x,
+            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 3].y + local_tray_workerThread_owned_structPoint_value_position_rowDelta_px.y};
     }
-    if (!square_to(metric, a) || !square_to(local_tray_worker_position_own_arr4_Point_seed_px, b))
+    if (!square_to(metric, a) || !square_to(local_tray_workerThread_owned_structPoint_array4_position_seed_px, b))
         return 0;
     /* B * adj(A). The common scale cancels at homogeneous division. */
     for (int i=0;i<3;i++) for (int j=0;j<3;j++) {
@@ -466,47 +466,47 @@ static inline Point map(double x, double y) {
 /* Preserve weak finder rims before bilinear magnification. Apply the
    symmetric four-neighbour Laplacian in sensor pixels, never in mm.
    The numerator ranges from -1018 to 2042 before clipping. */
-static inline int file_roi_worker_luma_x_fnVal_int_edge_x(const uint8_t *arg_roi_worker_src_borrow_ptrConst_u8_p_px) {
-    int local_roi_worker_luma_own_val_int_v_x =
-        (8*arg_roi_worker_src_borrow_ptrConst_u8_p_px[0]
-         - arg_roi_worker_src_borrow_ptrConst_u8_p_px[-1] - arg_roi_worker_src_borrow_ptrConst_u8_p_px[1]
-         - arg_roi_worker_src_borrow_ptrConst_u8_p_px[-(int)width] - arg_roi_worker_src_borrow_ptrConst_u8_p_px[width]+2)/4;
-    return local_roi_worker_luma_own_val_int_v_x<0 ? 0 :
-           local_roi_worker_luma_own_val_int_v_x>255 ? 255 : local_roi_worker_luma_own_val_int_v_x;
+static inline int internal_roi_workerThread_x_int_function_luma_edge_x(const uint8_t *parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px) {
+    int local_roi_workerThread_owned_int_value_luma_v_x =
+        (8*parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[0]
+         - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[-1] - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[1]
+         - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[-(int)width] - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[width]+2)/4;
+    return local_roi_workerThread_owned_int_value_luma_v_x<0 ? 0 :
+           local_roi_workerThread_owned_int_value_luma_v_x>255 ? 255 : local_roi_workerThread_owned_int_value_luma_v_x;
 }
 
-static inline uint8_t file_roi_worker_luma_x_fnVal_u8_detail_x(Point arg_roi_worker_pos_own_val_Point_p_px) {
-    double local_roi_worker_pos_own_val_double_x_px=arg_roi_worker_pos_own_val_Point_p_px.x-source_x;
-    double local_roi_worker_pos_own_val_double_y_px=arg_roi_worker_pos_own_val_Point_p_px.y-source_y;
-    if (!(local_roi_worker_pos_own_val_double_x_px>=1 && local_roi_worker_pos_own_val_double_x_px<width-2. &&
-          local_roi_worker_pos_own_val_double_y_px>=1 && local_roi_worker_pos_own_val_double_y_px<height-2.))
-        return sample(local_roi_worker_pos_own_val_double_x_px,local_roi_worker_pos_own_val_double_y_px);
-    const uint8_t *local_roi_worker_src_borrow_ptrConst_u8_p_px=gray+(unsigned)local_roi_worker_pos_own_val_double_x_px
-        +width*(unsigned)local_roi_worker_pos_own_val_double_y_px;
-    local_roi_worker_pos_own_val_double_x_px-=(unsigned)local_roi_worker_pos_own_val_double_x_px;
-    local_roi_worker_pos_own_val_double_y_px-=(unsigned)local_roi_worker_pos_own_val_double_y_px;
-    double local_roi_worker_luma_own_arr2_double_row_x[2];
-    for (unsigned local_roi_worker_idx_own_val_uint_i_x=0;local_roi_worker_idx_own_val_uint_i_x<2;local_roi_worker_idx_own_val_uint_i_x++) {
-        const uint8_t *local_roi_worker_src_borrow_ptrConst_u8_row_px=
-            local_roi_worker_src_borrow_ptrConst_u8_p_px+width*local_roi_worker_idx_own_val_uint_i_x;
-        int local_roi_worker_luma_own_val_int_a_x=file_roi_worker_luma_x_fnVal_int_edge_x(local_roi_worker_src_borrow_ptrConst_u8_row_px);
-        int local_roi_worker_luma_own_val_int_b_x=file_roi_worker_luma_x_fnVal_int_edge_x(local_roi_worker_src_borrow_ptrConst_u8_row_px+1);
-        local_roi_worker_luma_own_arr2_double_row_x[local_roi_worker_idx_own_val_uint_i_x]=local_roi_worker_luma_own_val_int_a_x+
-            local_roi_worker_pos_own_val_double_x_px*(local_roi_worker_luma_own_val_int_b_x-local_roi_worker_luma_own_val_int_a_x);
+static inline uint8_t internal_roi_workerThread_x_uint8T_function_luma_detail_x(Point parameter_roi_workerThread_owned_structPoint_value_position_p_px) {
+    double local_roi_workerThread_owned_double_value_position_x_px=parameter_roi_workerThread_owned_structPoint_value_position_p_px.x-source_x;
+    double local_roi_workerThread_owned_double_value_position_y_px=parameter_roi_workerThread_owned_structPoint_value_position_p_px.y-source_y;
+    if (!(local_roi_workerThread_owned_double_value_position_x_px>=1 && local_roi_workerThread_owned_double_value_position_x_px<width-2. &&
+          local_roi_workerThread_owned_double_value_position_y_px>=1 && local_roi_workerThread_owned_double_value_position_y_px<height-2.))
+        return sample(local_roi_workerThread_owned_double_value_position_x_px,local_roi_workerThread_owned_double_value_position_y_px);
+    const uint8_t *local_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px=gray+(unsigned)local_roi_workerThread_owned_double_value_position_x_px
+        +width*(unsigned)local_roi_workerThread_owned_double_value_position_y_px;
+    local_roi_workerThread_owned_double_value_position_x_px-=(unsigned)local_roi_workerThread_owned_double_value_position_x_px;
+    local_roi_workerThread_owned_double_value_position_y_px-=(unsigned)local_roi_workerThread_owned_double_value_position_y_px;
+    double local_roi_workerThread_owned_double_array2_luma_row_x[2];
+    for (unsigned local_roi_workerThread_owned_unsignedInt_value_index_i_x=0;local_roi_workerThread_owned_unsignedInt_value_index_i_x<2;local_roi_workerThread_owned_unsignedInt_value_index_i_x++) {
+        const uint8_t *local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px=
+            local_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px+width*local_roi_workerThread_owned_unsignedInt_value_index_i_x;
+        int local_roi_workerThread_owned_int_value_luma_a_x=internal_roi_workerThread_x_int_function_luma_edge_x(local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px);
+        int local_roi_workerThread_owned_int_value_luma_b_x=internal_roi_workerThread_x_int_function_luma_edge_x(local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px+1);
+        local_roi_workerThread_owned_double_array2_luma_row_x[local_roi_workerThread_owned_unsignedInt_value_index_i_x]=local_roi_workerThread_owned_int_value_luma_a_x+
+            local_roi_workerThread_owned_double_value_position_x_px*(local_roi_workerThread_owned_int_value_luma_b_x-local_roi_workerThread_owned_int_value_luma_a_x);
     }
-    return (uint8_t)(local_roi_worker_luma_own_arr2_double_row_x[0]+local_roi_worker_pos_own_val_double_y_px*
-        (local_roi_worker_luma_own_arr2_double_row_x[1]-local_roi_worker_luma_own_arr2_double_row_x[0])+.5);
+    return (uint8_t)(local_roi_workerThread_owned_double_array2_luma_row_x[0]+local_roi_workerThread_owned_double_value_position_y_px*
+        (local_roi_workerThread_owned_double_array2_luma_row_x[1]-local_roi_workerThread_owned_double_array2_luma_row_x[0])+.5);
 }
 
 /* Project each scanline directly into an 8-bit gray ROI. */
-static inline void file_roi_worker_project_x_fn_void_rectify_x(uint8_t *dest,double cx,double cy,double density,int arg_roi_worker_mode_own_val_int_detail_x) {
+static inline void internal_roi_workerThread_x_void_function_project_rectify_x(uint8_t *dest,double cx,double cy,double density,int parameter_roi_workerThread_owned_int_value_mode_detail_x) {
     double u[MAX_SAMPLING_SIDE];
     for (int x=0;x<qw;x++) u[x]=cx+(x-qw*0.5)/density;
     for (int y=0;y<qh;y++) {
         double v=cy+(y-qh*0.5)/density;
         int x=0;
 #ifdef __wasm_simd128__
-        if (!arg_roi_worker_mode_own_val_int_detail_x) for (;x+2<=qw;x+=2) {
+        if (!parameter_roi_workerThread_owned_int_value_mode_detail_x) for (;x+2<=qw;x+=2) {
             v128_t col=wasm_v128_load(u+x);
             v128_t z=affine2(project[2],col,v);
             /* Map either signed zero to NaN. Ordered comparisons in
@@ -523,12 +523,12 @@ static inline void file_roi_worker_project_x_fn_void_rectify_x(uint8_t *dest,dou
 #endif
         for (;x<qw;x++) {
             Point p=map(u[x],v);
-            dest[y*qw+x]=arg_roi_worker_mode_own_val_int_detail_x ? file_roi_worker_luma_x_fnVal_u8_detail_x(p) : sample(p.x-source_x,p.y-source_y);
+            dest[y*qw+x]=parameter_roi_workerThread_owned_int_value_mode_detail_x ? internal_roi_workerThread_x_uint8T_function_luma_detail_x(p) : sample(p.x-source_x,p.y-source_y);
         }
     }
 }
 static void rectify(uint8_t *dest,double cx,double cy,double density) {
-    file_roi_worker_project_x_fn_void_rectify_x(dest,cx,cy,density,0);
+    internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,0);
 }
 int focus(void) {
     if (!gray || loaded!=height) return 0;
@@ -557,8 +557,8 @@ int locate_step(unsigned pass) {
     if (!pass) {
         count=fatal=calibrated=0;
         issue=-1;
-        file_tray_worker_version_own_val_int_protocol_x=0;
-        *file_tray_worker_identity_own_arr_char_door_x=0;
+        internal_tray_workerThread_owned_int_value_version_protocol_x=0;
+        *internal_tray_workerThread_owned_char_array_identity_door_x=0;
     }
     unsigned first=width>1750 || height>1750 ? 0 : 4;
     if (!gray || loaded!=height || pass>=sizeof checks/sizeof *checks-first) return -3;
@@ -568,14 +568,14 @@ int locate_step(unsigned pass) {
     if (!fatal && i+1<sizeof checks/sizeof *checks) return 0;
     qr->finder_span=0;
     if (fatal) return fatal;
-    if (*file_tray_worker_identity_own_arr_char_door_x && __builtin_popcount(count)<3) {
-        file_tray_worker_search_x_fn_void_searchNeighbours_x();
+    if (*internal_tray_workerThread_owned_char_array_identity_door_x && __builtin_popcount(count)<3) {
+        internal_tray_workerThread_x_void_function_search_searchNeighbours_x();
         if(fatal) return fatal;
     }
-    int local_tray_worker_status_own_val_int_resultFit_x=file_tray_worker_status_x_fnVal_int_calibrateTray_x();
+    int local_tray_workerThread_owned_int_value_state_resultFit_x=internal_tray_workerThread_x_int_function_state_calibrateTray_x();
     if(fatal) return fatal;
-    if(local_tray_worker_status_own_val_int_resultFit_x<0) return -1;
-    calibrated=local_tray_worker_status_own_val_int_resultFit_x;
+    if(local_tray_workerThread_owned_int_value_state_resultFit_x<0) return -1;
+    calibrated=local_tray_workerThread_owned_int_value_state_resultFit_x;
     if(!calibrated)issue=-3;
     return calibrated?1:-2;
 }
@@ -589,20 +589,20 @@ static char payload[QUIRC_MAX_PAYLOAD+1];
 static Point prior_center;
 static double prior_radius;
 static int unresolved;
-static int file_roi_worker_flag_own_val_int_extraFinders_x;
+static int internal_roi_workerThread_owned_int_value_flag_extraFinders_x;
 
 /* All successful observations must refer to a single label. Keep centres in
    common coordinates (mm for slots, source pixels for a close-up). */
 static void observe(Point p,int *seen,double scale,double half_w,double half_h,
-                    double arg_roi_worker_offset_own_val_double_phase_px) {
-    int local_tray_worker_status_own_val_int_identified_x = anchor(code);
-    if (local_tray_worker_status_own_val_int_identified_x != -1 &&
-        !(file_tray_worker_state_own_val_int_closeUp_x && local_tray_worker_status_own_val_int_identified_x >= 0 &&
-          file_tray_worker_payload_borrow_fnPtrConst_char_doorTail_x(code)))
+                    double parameter_roi_workerThread_owned_double_value_offset_phase_px) {
+    int local_tray_workerThread_owned_int_value_state_identified_x = anchor(code);
+    if (local_tray_workerThread_owned_int_value_state_identified_x != -1 &&
+        !(internal_tray_workerThread_owned_int_value_state_closeUp_x && local_tray_workerThread_owned_int_value_state_identified_x >= 0 &&
+          internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code)))
         return;
     Detection hit={p.x*scale,p.y*scale,label_radius*scale};
-    p.x=(p.x+arg_roi_worker_offset_own_val_double_phase_px-qw*0.5)*scale;
-    p.y=(p.y+arg_roi_worker_offset_own_val_double_phase_px-qh*0.5)*scale;
+    p.x=(p.x+parameter_roi_workerThread_owned_double_value_offset_phase_px-qw*0.5)*scale;
+    p.y=(p.y+parameter_roi_workerThread_owned_double_value_offset_phase_px-qh*0.5)*scale;
     /* The additional border is decoding context, never assignable area. */
     if (!(fabs(p.x)<half_w && fabs(p.y)<half_h)) return;
     double distance=hypot(p.x-prior_center.x,p.y-prior_center.y);
@@ -619,7 +619,7 @@ static void observe(Point p,int *seen,double scale,double half_w,double half_h,
     strcpy(payload,code);
 }
 static void read_area(uint8_t *buf, enum filter kind, double scale, double half_w, double half_h,
-                     double arg_roi_worker_offset_own_val_double_phase_px) {
+                     double parameter_roi_workerThread_owned_double_value_offset_phase_px) {
     if (kind!=ORIGINAL) {
         local_filter(buf,20,kind);
         quirc_end_binary(qr);
@@ -633,12 +633,12 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
         Point p;
         if (!decode(i,&p,kind==ORIGINAL?buf:work)) {unresolved=1;continue;}
         for (int j=0;j<3;j++) used[qr->grids[i].caps[j]]=1;
-        observe(p,&seen,scale,half_w,half_h,arg_roi_worker_offset_own_val_double_phase_px);
+        observe(p,&seen,scale,half_w,half_h,parameter_roi_workerThread_owned_double_value_offset_phase_px);
         if (ambiguity) return;
     }
     /* A single QR has three finder patterns. Extra candidates warrant
        an independent detail check even if a first code was readable. */
-    if (qr->num_capstones>3) file_roi_worker_flag_own_val_int_extraFinders_x=1;
+    if (qr->num_capstones>3) internal_roi_workerThread_owned_int_value_flag_extraFinders_x=1;
     /* A recovered symbol participates in the same per-pass conflict
        checks. Never reuse the finders of a decoded symbol. */
     Finder finders[QUIRC_MAX_CAPSTONES];
@@ -651,7 +651,7 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
             struct quirc_data d;
             Point p;
             if (match_finders(finders,used,i,j,&q,&d,NULL) && read_code(&q,&d,&p)) {
-                observe(p,&seen,scale,half_w,half_h,arg_roi_worker_offset_own_val_double_phase_px);
+                observe(p,&seen,scale,half_w,half_h,parameter_roi_workerThread_owned_double_value_offset_phase_px);
                 if (ambiguity) return;
             }
         }
@@ -659,7 +659,7 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
 }
 static void start_area(void) {
     payload[0]=ambiguity=unresolved=0;
-    file_roi_worker_flag_own_val_int_extraFinders_x=0;
+    internal_roi_workerThread_owned_int_value_flag_extraFinders_x=0;
 }
 static const double pitches[]={8.,16.,12.};
 const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
@@ -667,7 +667,7 @@ const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
     if (!(ww>0 && hh>0 && isfinite(ww) && isfinite(hh))) return NULL;
     double half_w=ww*0.5,half_h=hh*0.5;
     ww*=1.15; hh*=1.15;
-    file_tray_worker_state_own_val_int_closeUp_x=0;
+    internal_tray_workerThread_owned_int_value_state_closeUp_x=0;
     start_area();
     /* A dim second label can be visible only in the detail passes. Every
        active slot needs all scales until a conflict is established. */
@@ -681,34 +681,34 @@ const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
         /* Always keep the raw observations. Recover weak edges in source
            pixels and retry unread grids midway between samples. The shift
            stays inside the original sampling band and is undone in observe. */
-        for (int local_roi_worker_mode_own_val_int_detail_x=0;
-             local_roi_worker_mode_own_val_int_detail_x<3 && !ambiguity;
-             local_roi_worker_mode_own_val_int_detail_x++) {
-            if (local_roi_worker_mode_own_val_int_detail_x && *payload &&
-                (a!=2 || local_roi_worker_mode_own_val_int_detail_x!=1 || !file_roi_worker_flag_own_val_int_extraFinders_x))
+        for (int local_roi_workerThread_owned_int_value_mode_detail_x=0;
+             local_roi_workerThread_owned_int_value_mode_detail_x<3 && !ambiguity;
+             local_roi_workerThread_owned_int_value_mode_detail_x++) {
+            if (local_roi_workerThread_owned_int_value_mode_detail_x && *payload &&
+                (a!=2 || local_roi_workerThread_owned_int_value_mode_detail_x!=1 || !internal_roi_workerThread_owned_int_value_flag_extraFinders_x))
                 break;
-            double local_roi_worker_offset_own_val_double_phase_px=local_roi_worker_mode_own_val_int_detail_x==2 ? .5 : 0;
-            if (local_roi_worker_mode_own_val_int_detail_x==1)
-                file_roi_worker_project_x_fn_void_rectify_x(dest,cx,cy,density,1);
+            double local_roi_workerThread_owned_double_value_offset_phase_px=local_roi_workerThread_owned_int_value_mode_detail_x==2 ? .5 : 0;
+            if (local_roi_workerThread_owned_int_value_mode_detail_x==1)
+                internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,1);
             else
-                rectify(dest,cx+local_roi_worker_offset_own_val_double_phase_px/density,
-                        cy+local_roi_worker_offset_own_val_double_phase_px/density,density);
-            if (!local_roi_worker_mode_own_val_int_detail_x || !*payload) {
-                if (local_roi_worker_mode_own_val_int_detail_x) quirc_begin(qr,NULL,NULL);
-                read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                rectify(dest,cx+local_roi_workerThread_owned_double_value_offset_phase_px/density,
+                        cy+local_roi_workerThread_owned_double_value_offset_phase_px/density,density);
+            if (!local_roi_workerThread_owned_int_value_mode_detail_x || !*payload) {
+                if (local_roi_workerThread_owned_int_value_mode_detail_x) quirc_begin(qr,NULL,NULL);
+                read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
                 /* At the coarsest density a full 41-pixel window spans several
                    modules. A second, faint symbol can survive only without bias. */
                 if (!ambiguity)
-                    read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                    read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
                 if (!ambiguity && !a)
-                    read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                    read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
             }
             /* At the intermediate density check both detail scales, even if the first
                produced a payload. Keep all observations in physical units. */
             if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
                 uint8_t *detail=quirc_begin(qr,NULL,NULL);
                 local_filter(detail,(int)lround(density*j/5),SHARPEN);
-                read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_worker_offset_own_val_double_phase_px);
+                read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
             }
         }
     }
@@ -725,7 +725,7 @@ const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
 int single_step(unsigned a) {
     const int sides[]={1280,2100,MAX_SAMPLING_SIDE};
     if (!gray || loaded!=height || a>=sizeof sides/sizeof *sides) return -3;
-    if (!a) {file_tray_worker_state_own_val_int_closeUp_x=1;start_area();}
+    if (!a) {internal_tray_workerThread_owned_int_value_state_closeUp_x=1;start_area();}
     double k=fmax(1,fmax(width,height)/sides[a]);
     int w=width/k,rows=height/k;
     int last=k==1 || a==2;

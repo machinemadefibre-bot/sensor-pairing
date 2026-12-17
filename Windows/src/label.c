@@ -29,16 +29,16 @@ const wchar_t *label_build(int mode,int pattern,int type,int gw,int quality,char
     return label_build_cabinet(mode,pattern,type,gw,quality,utf8,NULL);
 }
 
-const wchar_t *label_build_cabinet(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *arg_label_caller_input_borrow_ptrConst_char_cabinet_x){
-    return label_build_payload(mode,pattern,type,gw,quality,utf8,arg_label_caller_input_borrow_ptrConst_char_cabinet_x,NULL);
+const wchar_t *label_build_cabinet(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x){
+    return label_build_payload(mode,pattern,type,gw,quality,utf8,parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x,NULL);
 }
 
-const wchar_t *label_build_payload(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *arg_label_caller_input_borrow_ptrConst_char_cabinet_x,const char *arg_label_caller_input_borrow_ptrConst_char_payload_x){
+const wchar_t *label_build_payload(int mode,int pattern,int type,int gw,int quality,char *utf8,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x,const char *parameter_label_callerThread_borrowed_char_ptrConst_input_payload_x){
     release_page(&image);
     release_job(&job);
     if(!utf8 || (unsigned)mode>MARKS || (mode==PLATE && (unsigned)pattern>=LAYOUTS) ||
        (mode==DEVICE && (unsigned)type>=6))return L"请检查制码参数";
-    Config cfg={mode,pattern,type,gw && !second_pass(pattern),quality,arg_label_caller_input_borrow_ptrConst_char_cabinet_x,arg_label_caller_input_borrow_ptrConst_char_payload_x};
+    Config cfg={mode,pattern,type,gw && !second_pass(pattern),quality,parameter_label_callerThread_borrowed_char_ptrConst_input_cabinet_x,parameter_label_callerThread_borrowed_char_ptrConst_input_payload_x};
     const wchar_t *error=make_job(&job,cfg,utf8);
     if(error)release_job(&job);
     return error;

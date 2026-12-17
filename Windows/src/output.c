@@ -74,7 +74,7 @@ int format_of(const wchar_t *ext){
     }
     return -1;
 }
-static bool file_output_caller_write_x_fnVal_bool_atomic_x(const Job *job,const wchar_t *path,int format,size_t page,const char *arg_output_caller_input_borrow_ptrConst_char_list_x){
+static bool internal_output_callerThread_x_bool_function_write_atomic_x(const Job *job,const wchar_t *path,int format,size_t page,const char *parameter_output_callerThread_borrowed_char_ptrConst_input_list_x){
     size_t length=wcslen(path)+50;
     wchar_t *tmp=calloc(length,sizeof(*tmp));
     if(!tmp)return false;
@@ -85,7 +85,7 @@ static bool file_output_caller_write_x_fnVal_bool_atomic_x(const Job *job,const 
     FILE *f=fd>=0?_fdopen(fd,"wb"):NULL;
     bool ok=false;
     if(f){
-        ok=arg_output_caller_input_borrow_ptrConst_char_list_x?fputs(arg_output_caller_input_borrow_ptrConst_char_list_x,f)>=0:
+        ok=parameter_output_callerThread_borrowed_char_ptrConst_input_list_x?fputs(parameter_output_callerThread_borrowed_char_ptrConst_input_list_x,f)>=0:
             format==PDF?pdf_all(f,job):format==SVG?write_svg(f,job,page):write_png(f,job,page);
         if(fclose(f))ok=false;
         if(ok)ok=MoveFileExW(tmp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
@@ -97,9 +97,9 @@ static bool file_output_caller_write_x_fnVal_bool_atomic_x(const Job *job,const 
 }
 
 bool save_image(const Job *job,const wchar_t *path,int format,size_t page){
-    return file_output_caller_write_x_fnVal_bool_atomic_x(job,path,format,page,NULL);
+    return internal_output_callerThread_x_bool_function_write_atomic_x(job,path,format,page,NULL);
 }
-int label_save_list(const wchar_t *arg_output_caller_input_borrow_ptrConst_wchar_path_x,const char *arg_output_caller_input_borrow_ptrConst_char_list_x){
-    return arg_output_caller_input_borrow_ptrConst_wchar_path_x && arg_output_caller_input_borrow_ptrConst_char_list_x &&
-        file_output_caller_write_x_fnVal_bool_atomic_x(NULL,arg_output_caller_input_borrow_ptrConst_wchar_path_x,0,0,arg_output_caller_input_borrow_ptrConst_char_list_x);
+int label_save_list(const wchar_t *parameter_output_callerThread_borrowed_wcharT_ptrConst_input_path_x,const char *parameter_output_callerThread_borrowed_char_ptrConst_input_list_x){
+    return parameter_output_callerThread_borrowed_wcharT_ptrConst_input_path_x && parameter_output_callerThread_borrowed_char_ptrConst_input_list_x &&
+        internal_output_callerThread_x_bool_function_write_atomic_x(NULL,parameter_output_callerThread_borrowed_wcharT_ptrConst_input_path_x,0,0,parameter_output_callerThread_borrowed_char_ptrConst_input_list_x);
 }

@@ -1059,36 +1059,36 @@ struct neighbour_list {
     /* In a tray, adjacent symbols also form convincing squares. Keep all
        short arms and the nearest aligned finder on each axis, even when a
        dense QR puts it beyond the usual span. Close-ups use every pair. */
-static quirc_float_t file_grid_worker_limit_own_fnVal_quircFloat_arm_modules(
-    const struct neighbour_list *arg_grid_worker_axis_borrow_ptrConst_list_candidates_x,
-    unsigned arg_grid_worker_span_own_val_uint_prior_modules)
+static quirc_float_t internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(
+    const struct neighbour_list *parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x,
+    unsigned parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules)
 {
-    if (!arg_grid_worker_span_own_val_uint_prior_modules) return INFINITY;
-    quirc_float_t local_grid_worker_distance_own_val_quircFloat_nearest_modules = INFINITY;
-    for (int local_grid_worker_index_own_val_int_n_x=0;
-         local_grid_worker_index_own_val_int_n_x<arg_grid_worker_axis_borrow_ptrConst_list_candidates_x->count;
-         local_grid_worker_index_own_val_int_n_x++)
-        local_grid_worker_distance_own_val_quircFloat_nearest_modules = fmin(
-            local_grid_worker_distance_own_val_quircFloat_nearest_modules,
-            arg_grid_worker_axis_borrow_ptrConst_list_candidates_x->n[local_grid_worker_index_own_val_int_n_x].distance);
-    return fmax(local_grid_worker_distance_own_val_quircFloat_nearest_modules,arg_grid_worker_span_own_val_uint_prior_modules);
+    if (!parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules) return INFINITY;
+    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules = INFINITY;
+    for (int local_grid_workerThread_owned_int_value_index_n_x=0;
+         local_grid_workerThread_owned_int_value_index_n_x<parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x->count;
+         local_grid_workerThread_owned_int_value_index_n_x++)
+        local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules = fmin(
+            local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules,
+            parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x->n[local_grid_workerThread_owned_int_value_index_n_x].distance);
+    return fmax(local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules,parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules);
 }
 
 static void test_neighbours(struct quirc *q, int i,
 			    const struct neighbour_list *hlist,
 			    const struct neighbour_list *vlist)
 {
-    quirc_float_t local_grid_worker_distance_own_val_quircFloat_h_modules =
-        file_grid_worker_limit_own_fnVal_quircFloat_arm_modules(hlist,q->finder_span);
-    quirc_float_t local_grid_worker_distance_own_val_quircFloat_v_modules =
-        file_grid_worker_limit_own_fnVal_quircFloat_arm_modules(vlist,q->finder_span);
+    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_h_modules =
+        internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(hlist,q->finder_span);
+    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_v_modules =
+        internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(vlist,q->finder_span);
 	/* Test each possible grouping */
 	for (int j = 0; j < hlist->count; j++) {
 		const struct neighbour *hn = &hlist->n[j];
-		if (hn->distance > local_grid_worker_distance_own_val_quircFloat_h_modules) continue;
+		if (hn->distance > local_grid_workerThread_owned_quircFloat_value_distance_h_modules) continue;
 		for (int k = 0; k < vlist->count; k++) {
 			const struct neighbour *vn = &vlist->n[k];
-			if (vn->distance > local_grid_worker_distance_own_val_quircFloat_v_modules) continue;
+			if (vn->distance > local_grid_workerThread_owned_quircFloat_value_distance_v_modules) continue;
 			quirc_float_t squareness = fabs((quirc_float_t)1.0 - hn->distance / vn->distance);
 			if (squareness < (quirc_float_t)0.2)
 				record_qr_grid(q, hn->index, i, vn->index);

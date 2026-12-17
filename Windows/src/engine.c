@@ -39,13 +39,13 @@ int start_engine(void){
     return 0;
 }
 
-bool qr_make(unsigned char *dst,const char *text,bool quality,bool arg_qr_caller_flag_x_val_bool_marker_x){
+bool qr_make(unsigned char *dst,const char *text,bool quality,bool parameter_qr_callerThread_x_bool_value_flag_marker_x){
     size_t n=strlen(text);
     uint32_t size,offset;
     uint8_t *mem=m3_GetMemory(runtime,&size,0);
     if(!mem || n>CODE_LIMIT || size<buffer || n>size-buffer)return false;
     memcpy(mem+buffer,text,n);
-    if(m3_CallV(encoder,(uint32_t)n,(uint32_t)quality+2u*arg_qr_caller_flag_x_val_bool_marker_x) ||
+    if(m3_CallV(encoder,(uint32_t)n,(uint32_t)quality+2u*parameter_qr_callerThread_x_bool_value_flag_marker_x) ||
        m3_GetResultsV(encoder,&offset) || !offset)return false;
     mem=m3_GetMemory(runtime,&size,0);
     if(size<offset || size-offset<CODE_LIMIT)return false;
