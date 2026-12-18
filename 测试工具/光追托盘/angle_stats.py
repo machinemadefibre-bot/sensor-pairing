@@ -15,7 +15,7 @@ STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
 DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance distance_mm height energy lightX lightY lightZ lightAngle lightDistance irradiance scene_mode fill expected raw status unlocated'.split()
 FIELDS = ['device', 'axis', 'lo', 'hi', 'viewLo', 'viewHi', 'total', 'rounds', 'rate', *STATUS, 'unlocated',
           'adjusted','referenceRate','delta','support','supportRounds','referenceSupport',
-          'referenceRounds','strata','referenceLo','referenceHi','se']
+          'referenceRounds','strata','referenceLo','referenceHi','se','standardization']
 
 
 def angle(a, b):
@@ -292,8 +292,10 @@ def paired(pairs, ref):
     return info
 
 
-def comparisons(rows,axis):
+def comparisons(rows,axis,observed):
     layers = matched_layers(rows,axis)
+    common = [layer for layer in layers if len(layer)==observed]
+    layers = common or layers
     coverage = Counter(k for layer in layers for k in layer)
     ref = None if axis=='joint' or not coverage else min(coverage,key=lambda k:(-coverage[k],k))
     pairs = defaultdict(list)
@@ -303,11 +305,11 @@ def comparisons(rows,axis):
         baseline = layer[ref] if ref else [r for group in layer.values() for r in group]
         for group, values in layer.items():
             pairs[group].append((values,baseline))
-    return ref,pairs
+    return ref,pairs,'common' if common else 'matched'
 
 def curves(rows):
     rows = list(rows)
-    matches = {axis:comparisons(rows,axis) for axis in (*AXES,'joint')}
+
     groups = defaultdict(list)
     for row in rows:
         for axis in AXES:
@@ -316,12 +318,15 @@ def curves(rows):
             groups[axis,interval(axis,row[axis])].append(row)
         groups['joint',interval('pose',row['pose'])+interval('view',row['view'])].append(row)
     result = {axis:[] for axis in (*AXES,'joint')}
+    observed = Counter(axis for axis,bounds in groups)
+    matches = {axis:comparisons(rows,axis,count) for axis,count in observed.items()}
     for (axis,bounds), group in sorted(groups.items()):
-        ref,pairs = matches[axis]
+        ref,pairs,mode = matches[axis]
         counts = Counter(r['status'] for r in group)
         result[axis].append(dict(zip(('lo','hi','viewLo','viewHi'),bounds),
             total=len(group),rounds=len({r['seed'] for r in group}),
             rate=100*counts['correct']/len(group),unlocated=sum(r['unlocated'] for r in group),
+            standardization=mode if pairs[bounds] else 'none',
             **paired(pairs[bounds],ref),**{k:counts[k] for k in STATUS}))
     return result
 
