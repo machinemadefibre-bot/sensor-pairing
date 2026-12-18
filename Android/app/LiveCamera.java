@@ -39,6 +39,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private final ArrayDeque<byte[]> free=new ArrayDeque<>();
     private Camera lens;
     private int width,height,rotation;
+    private double focal;
     private boolean bright,queued,skipQueued,finishing;
     private Frame decoded;
     private File output;
@@ -251,6 +252,8 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             p.setPreviewFormat(ImageFormat.NV21);
             boolean light=focusAndLight(p);
             lens.setParameters(p);
+            double angle=lens.getParameters().getHorizontalViewAngle();
+            focal=angle>0 && angle<180 ? width/(2*Math.tan(Math.toRadians(angle)*.5)) : 0;
             if(light)ui(()->torch.setVisibility(VISIBLE));
             orient(display);
             lens.setPreviewCallbackWithBuffer((data,c)->submit(()->preview(data)));
@@ -346,7 +349,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         if(input==null){
             input=new Frame(data);
             input.anchored=!single && decoded!=null && decoded.motion.valid;
-            main.analyze(this,input.id,width,height,input.anchored?decoded.matches():"[]");
+            main.analyze(this,input.id,width,height,focal,input.anchored?decoded.matches():"[]");
         }else free.addLast(data);
         if(tracking)requestFrame();
     }

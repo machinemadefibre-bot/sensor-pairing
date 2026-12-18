@@ -63,6 +63,13 @@ export function createReader(module,forkSlots) {
     return {i,...symbol(ptr)}
   }
 
+  function setVolume(mold,width,height,focal=0){
+    const geometry=new Float64Array(C.memory.buffer,C.slot_volume(),55)
+    geometry.fill(0)
+    geometry.set([width,height,focal])
+    mold.roi.forEach(({x,y,width,height},i)=>geometry.set([x,y,width,height],3+4*i))
+  }
+
   function readSlots(mold,targets){
     return targets.map(target=>readSlot(mold,target))
   }
@@ -108,6 +115,7 @@ export function createReader(module,forkSlots) {
         if(pause)await pause()
         return {...symbol(ptr,markerCodec),size}
       }
+      setVolume(mold,width,height,source.focal)
       const anchors=lock?.anchors??[]
       const hints=new Map()
       for(const a of anchors){
@@ -161,10 +169,10 @@ export function createReader(module,forkSlots) {
     }finally{C.release_photo()}
   }
 
-  function scanLive(gray,width,height,mold,targets,pause,tag,lock){
-    return scan({gray,width,height},mold,targets,pause,lock)
+  function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal){
+    return scan({gray,width,height,focal},mold,targets,pause,lock)
   }
-  return {C,read,put,scan,scanLive,setMarkers,readSlots}
+  return {C,read,put,scan,scanLive,setVolume,setMarkers,readSlots}
 }
 
 /* The most recent reliable tray transform supplies coordinates, never

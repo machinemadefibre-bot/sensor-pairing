@@ -44,6 +44,7 @@ export function createSlotPool(module,targets){
   async function forkSlots(module,C,mold,targets,readSlots){
     const available=(await Promise.all(lanes)).filter(Boolean)
     if(!available.length)return null
+    const volume=new Float64Array(C.memory.buffer,C.slot_volume(),55).slice()
     const matrix=new Float64Array(C.memory.buffer,C.slot_matrix(),9).slice()
     const batch=new Array(targets.length),pending=[],local=[]
     targets.forEach((target,index)=>{
@@ -60,7 +61,7 @@ export function createSlotPool(module,targets){
       while(pending.length){
         const job=pending.pop(),{target,index,box}=job
         const part=crop(C,box)
-        const data=await send({mold,targets:[target],matrix,...part},[part.rows.buffer])
+        const data=await send({mold,targets:[target],matrix,volume,...part},[part.rows.buffer])
         const item=data?.[0]
         if(!Array.isArray(data) || data.length!==1 || item?.i!==target.i || typeof item.raw!=="string" ||
            !Number.isInteger(item.multiple)){

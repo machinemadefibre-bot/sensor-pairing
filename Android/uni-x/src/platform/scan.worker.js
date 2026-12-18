@@ -2,12 +2,12 @@ import {createReader,imageRows} from '../domain/scan.js'
 import {createSlotPool} from './slots.js'
 
 let live
-async function scan({module,blob,gray,width,height,mold,targets,lock}){
+async function scan({module,blob,gray,width,height,mold,targets,lock,focal}){
   if(gray){
     // The camera posts the next frame only after consuming this result.
     // Keep this worker and its slot workers for the full preview session.
     live??=createReader(module,targets ? createSlotPool(module,targets).forkSlots : null)
-    return live.scanLive(gray,width,height,mold,targets,undefined,undefined,lock)
+    return live.scanLive(gray,width,height,mold,targets,undefined,undefined,lock,focal)
   }
   if(blob){
     if(typeof createImageBitmap!=="function" || typeof OffscreenCanvas!=="function")return null

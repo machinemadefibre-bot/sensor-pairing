@@ -42,3 +42,5 @@ Android/validation/tray/*.txt
 *.class
 *.a
 *.pdb
+/测试工具/光追托盘/*/
+/Android/assets/pair*.wasm

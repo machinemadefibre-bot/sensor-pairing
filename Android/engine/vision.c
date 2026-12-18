@@ -685,6 +685,7 @@ static int internal_roi_workerThread_owned_int_value_flag_extraFinders_x;
 
 /* All successful observations must refer to a single label. Keep centres in
    common coordinates (mm for slots, source pixels for a close-up). */
+#include "volume.h"
 static void observe(Point p,int *seen,double scale,double half_w,double half_h,
                     double parameter_roi_workerThread_owned_double_value_offset_phase_px) {
     int local_tray_workerThread_owned_int_value_state_identified_x = anchor(code);
@@ -697,7 +698,7 @@ static void observe(Point p,int *seen,double scale,double half_w,double half_h,
     p.x=(p.x+parameter_roi_workerThread_owned_double_value_offset_phase_px-qw*0.5)*scale;
     p.y=(p.y+parameter_roi_workerThread_owned_double_value_offset_phase_px-qh*0.5)*scale;
     /* The additional border is decoding context, never assignable area. */
-    if (!(fabs(p.x)<half_w && fabs(p.y)<half_h)) return;
+    if (!internal_volume_workerThread_x_int_function_result_unique_x(p,half_w,half_h)) return;
     double distance=hypot(p.x-prior_center.x,p.y-prior_center.y);
     if (distinct_observation(*payload,*seen,!strcmp(payload,code),
                              distance<=fmin(prior_radius,label_radius*scale))) {
@@ -759,49 +760,61 @@ const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
     if (!calibrated || slot<0 || slot>12) return NULL;
     if (!(ww>0 && hh>0 && isfinite(ww) && isfinite(hh))) return NULL;
     double half_w=ww*0.5,half_h=hh*0.5;
-    ww*=1.15; hh*=1.15;
+    internal_volume_workerThread_x_void_function_result_extent_x(cx,cy,&ww,&hh);
     internal_tray_workerThread_owned_int_value_state_closeUp_x=0;
     start_area();
-    /* A dim second label can be visible only in the detail passes. Every
-       active slot needs all scales until a conflict is established. */
-    for (size_t a=0;a<sizeof pitches/sizeof *pitches && !ambiguity;a++) {
-        double density=fmin(pitches[a],MAX_SAMPLING_SIDE/fmax(ww,hh));
-        if (!(density>0)) return NULL;
-        int w=lround(ww*density), rows=lround(hh*density);
-        uint8_t *buf=prepare(w,rows,1);
-        if (!buf) return NULL;
-        uint8_t *dest=work;
-        /* Always keep the raw observations. Recover weak edges in source
-           pixels and retry unread grids midway between samples. The shift
-           stays inside the original sampling band and is undone in observe. */
-        for (int local_roi_workerThread_owned_int_value_mode_detail_x=0;
-             local_roi_workerThread_owned_int_value_mode_detail_x<3 && !ambiguity;
-             local_roi_workerThread_owned_int_value_mode_detail_x++) {
-            if (local_roi_workerThread_owned_int_value_mode_detail_x && *payload &&
-                (a!=2 || local_roi_workerThread_owned_int_value_mode_detail_x!=1 || !internal_roi_workerThread_owned_int_value_flag_extraFinders_x))
-                break;
-            double local_roi_workerThread_owned_double_value_offset_phase_px=local_roi_workerThread_owned_int_value_mode_detail_x==2 ? .5 : 0;
-            if (local_roi_workerThread_owned_int_value_mode_detail_x==1)
-                internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,1);
-            else
-                rectify(dest,cx+local_roi_workerThread_owned_double_value_offset_phase_px/density,
-                        cy+local_roi_workerThread_owned_double_value_offset_phase_px/density,density);
-            if (!local_roi_workerThread_owned_int_value_mode_detail_x || !*payload) {
-                if (local_roi_workerThread_owned_int_value_mode_detail_x) quirc_begin(qr,NULL,NULL);
-                read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
-                /* At the coarsest density a full 41-pixel window spans several
-                   modules. A second, faint symbol can survive only without bias. */
-                if (!ambiguity)
-                    read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
-                if (!ambiguity && !a)
-                    read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
-            }
-            /* At the intermediate density check both detail scales, even if the first
-               produced a payload. Keep all observations in physical units. */
-            if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
-                uint8_t *detail=quirc_begin(qr,NULL,NULL);
-                local_filter(detail,(int)lround(density*j/5),SHARPEN);
-                read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
+    /* The enclosing image changes histogram thresholds and finder
+       grouping. Recover missed labels on the original sampling window,
+       retaining the same ray and conflict tests in both passes. */
+    for (int local_volume_workerThread_owned_int_value_index_pass_x=0;
+         local_volume_workerThread_owned_int_value_index_pass_x<2 && !ambiguity && !*payload;
+         local_volume_workerThread_owned_int_value_index_pass_x++) {
+        if (local_volume_workerThread_owned_int_value_index_pass_x) {
+            if (ww==2.3*half_w && hh==2.3*half_h) break;
+            ww=2.3*half_w;
+            hh=2.3*half_h;
+        }
+        /* A dim second label can be visible only in the detail passes. Every
+           active slot needs all scales until a conflict is established. */
+        for (size_t a=0;a<sizeof pitches/sizeof *pitches && !ambiguity;a++) {
+            double density=fmin(pitches[a],MAX_SAMPLING_SIDE/fmax(ww,hh));
+            if (!(density>0)) return NULL;
+            int w=lround(ww*density), rows=lround(hh*density);
+            uint8_t *buf=prepare(w,rows,1);
+            if (!buf) return NULL;
+            uint8_t *dest=work;
+            /* Always keep the raw observations. Recover weak edges in source
+               pixels and retry unread grids midway between samples. The shift
+               stays inside the original sampling band and is undone in observe. */
+            for (int local_roi_workerThread_owned_int_value_mode_detail_x=0;
+                 local_roi_workerThread_owned_int_value_mode_detail_x<3 && !ambiguity;
+                 local_roi_workerThread_owned_int_value_mode_detail_x++) {
+                if (local_roi_workerThread_owned_int_value_mode_detail_x && *payload &&
+                    (a!=2 || local_roi_workerThread_owned_int_value_mode_detail_x!=1 || !internal_roi_workerThread_owned_int_value_flag_extraFinders_x))
+                    break;
+                double local_roi_workerThread_owned_double_value_offset_phase_px=local_roi_workerThread_owned_int_value_mode_detail_x==2 ? .5 : 0;
+                if (local_roi_workerThread_owned_int_value_mode_detail_x==1)
+                    internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,1);
+                else
+                    rectify(dest,cx+local_roi_workerThread_owned_double_value_offset_phase_px/density,
+                            cy+local_roi_workerThread_owned_double_value_offset_phase_px/density,density);
+                if (!local_roi_workerThread_owned_int_value_mode_detail_x || !*payload) {
+                    if (local_roi_workerThread_owned_int_value_mode_detail_x) quirc_begin(qr,NULL,NULL);
+                    read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
+                    /* At the coarsest density a full 41-pixel window spans several
+                       modules. A second, faint symbol can survive only without bias. */
+                    if (!ambiguity)
+                        read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
+                    if (!ambiguity && !a)
+                        read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
+                }
+                /* At the intermediate density check both detail scales, even if the first
+                   produced a payload. Keep all observations in physical units. */
+                if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
+                    uint8_t *detail=quirc_begin(qr,NULL,NULL);
+                    local_filter(detail,(int)lround(density*j/5),SHARPEN);
+                    read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px);
+                }
             }
         }
     }

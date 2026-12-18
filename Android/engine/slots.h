@@ -11,7 +11,7 @@ unsigned slot_width(void) { return width; }
 const unsigned *slot_band(double cx,double cy,double ww,double hh) {
     static unsigned band[4];
     double dx=0,dy=0;
-    ww*=1.15; hh*=1.15;
+    internal_volume_workerThread_x_void_function_result_extent_x(cx,cy,&ww,&hh);
     for (size_t a=0;a<sizeof pitches/sizeof *pitches;a++) {
         double d=fmin(pitches[a],MAX_SAMPLING_SIDE/fmax(ww,hh));
         if (!(d>0)) return NULL;

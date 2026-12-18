@@ -121,7 +121,7 @@ function liveCamera(host,module,reader,received){
       worker?.terminate()
       reply?.()
     }
-    function submit(gray,width,height,lock){
+    function submit(gray,width,height,lock,focal){
       return new Promise(resolve=>{
         reply=resolve
         const source=worker?{}:{module}
@@ -130,14 +130,14 @@ function liveCamera(host,module,reader,received){
           worker.onmessage=e=>reply(e.data)
           worker.onerror=worker.onmessageerror=e=>{e.preventDefault();reply()}
         }
-        worker.postMessage({...source,gray,width,height,mold,targets,lock},[gray.buffer])
+        worker.postMessage({...source,gray,width,height,mold,targets,lock,focal},[gray.buffer])
       }).catch(()=>null).finally(()=>{reply=null})
     }
     async function pause(){
       await new Promise(resolve=>setTimeout(resolve,0))
       if(signal.aborted)throw Error("识别已停止")
     }
-    window.liveFrame=async (request,id,width,height,matches=[])=>{
+    window.liveFrame=async (request,id,width,height,matches=[],focal=0)=>{
       if(request!==tag||signal.aborted||busy)return
       busy=true
       try{
@@ -145,7 +145,7 @@ function liveCamera(host,module,reader,received){
         if(signal.aborted)return
         const gray=new Uint8Array(bytes)
         const basis=lock&&{...lock,matches}
-        const result=background?await submit(gray,width,height,basis):await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis)
+        const result=background?await submit(gray,width,height,basis,focal):await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis,focal)
         if(signal.aborted)return
         if(!result){
           worker?.terminate()
