@@ -75,6 +75,33 @@ def render(args, cfg):
             emit(out, args.seed, args.frames, 'failed', detail=msg)
             raise SystemExit(msg)
 
+def camera_views(seed, frames, sampling, batch_seed, round_index):
+    if sampling == 'fixed':
+        views = [dict(theta=0, phi=0, fill=.95)]
+        for i in range(frames - 1):
+            views.append(dict(theta=30 * ((i + 1) / (frames - 1)) ** .5,
+                              phi=(i * 137.507764) % 360, fill=(.5, .725, .95)[(frames - 2 - i) % 3]))
+        return views
+
+    # Each six-shot block pairs adjacent 5° bins. Both halves have one
+    # draw per 10° band, with a fresh order and independent within-bin angles.
+    start = round_index * frames
+    sequence = seed if batch_seed is None else batch_seed
+    bins = []
+    for block in range(start // 6, (start + frames + 5) // 6):
+        rng = random.Random(f'camera-order-{sequence}-{block}')
+        first = [i + rng.randrange(2) for i in (0, 2, 4)]
+        second = [i ^ 1 for i in first]
+        rng.shuffle(first)
+        rng.shuffle(second)
+        bins.extend(first + second)
+    theta, phi, fill = [random.Random(f'camera-{seed}-{round_index}-{axis}')
+                        for axis in ('theta', 'phi', 'fill')]
+    return [dict(theta=5 * (i + theta.random()), phi=360 * phi.random(),
+                 fill=.5 + .45 * fill.random())
+            for i in bins[start % 6:start % 6 + frames]]
+
+
 def prepare(args):
     out = args.directory
     out.mkdir(parents=True)
@@ -96,20 +123,9 @@ def prepare(args):
     texts = (ROOT / '交付/制码工具/样张/12B.txt').read_text('utf-8-sig').splitlines()
     codes = [sticker(k, t, dims['device_qr']) for k, t in zip(SPEC['slot_roi_json'], texts, strict=True)]
     anchors = [sticker(k, f'V1:{k}:DEMO12', dims['anchor_qr']) for k in SPEC['corner_tags_json']]
-    views = [dict(theta=0, phi=0, fill=.95)]
-    for i in range(args.frames - 1):
-        views.append(dict(theta=30 * ((i + 1) / (args.frames - 1)) ** .5,
-                          phi=(i * 137.507764) % 360, fill=(.5, .725, .95)[(args.frames - 2 - i) % 3]))
-    if args.sampling == 'stratified':
-        def strata(axis, low, high):
-            rng = random.Random(f'camera-{args.seed}-{axis}')
-            values = [low + (high-low)*(i+rng.random())/args.frames for i in range(args.frames)]
-            rng.shuffle(values)
-            return values
-
-        views = [dict(theta=t, phi=p, fill=f) for t,p,f in zip(
-            strata('theta', 0, 30), strata('phi', 0, 360), strata('fill', .5, .95))]
-    config = dict(seed=args.seed, sampling=args.sampling, device_qr_mm=17, width=round(args.height * .75), height=args.height,
+    views = camera_views(args.seed, args.frames, args.sampling, args.batch_seed, args.round_index)
+    config = dict(seed=args.seed, sampling=args.sampling, batch_seed=args.batch_seed,
+                  round_index=args.round_index, device_qr_mm=17, width=round(args.height * .75), height=args.height,
                   samples=args.samples, output=str(out), views=views, codes=codes, anchors=anchors,
                   layout=str(layout), stl=str(TRAY / '01 打印件/12P_V1.stl'))
     file = out / 'config.json'
@@ -176,7 +192,9 @@ def replay(out, ready=None):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('directory', type=lambda x: Path(x).resolve())
-    p.add_argument('--sampling', choices=['fixed','stratified'], default='fixed')
+    p.add_argument('--sampling', choices=['fixed','stratified'], default='stratified')
+    p.add_argument('--batch-seed', type=int)
+    p.add_argument('--round-index', type=int, default=0)
     p.add_argument('--threads', type=int, default=0)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--height', type=int, default=4000)

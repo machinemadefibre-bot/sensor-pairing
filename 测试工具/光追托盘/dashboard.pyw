@@ -53,10 +53,11 @@ def status(row):
     return gpu.replace('NVIDIA GeForce ', '').replace(' Laptop GPU', '') or '等待'
 
 
-def run_round(batch, index, seed, threads, events):
+def run_round(batch, index, seed, batch_seed, events):
     directory = batch / index
     command = ['uv', 'run', 'run.py', directory, '--seed', str(seed), '--frames', '3',
-               '--samples', '4', '--threads', str(threads)]
+               '--samples', '4', '--threads', '1', '--sampling', 'stratified',
+               '--batch-seed', str(batch_seed), '--round-index', str(int(index)-1)]
     log = batch / f'{index}.log'
     try:
         with log.open('wb') as output, subprocess.Popen(
@@ -224,6 +225,7 @@ class Dashboard:
             messagebox.showerror('光追托盘', str(error))
             return
         self.batch = batch
+        self.batch_seed = random.randrange(2**31)
         self.canvas.yview_moveto(0)
         self.next_launch = 0
         self.total = int(value)
@@ -276,7 +278,7 @@ class Dashboard:
             for preview in self.previews[slot]:
                 preview.show(index, self.active[index])
             Thread(target=run_round, daemon=True, args=(self.batch, index, random.randrange(2**31),
-                   1, self.events)).start()
+                   self.batch_seed, self.events)).start()
         finished = self.launched - len(self.active)
         self.progress.configure(text=f'{finished} / {self.total}' + (f'  失败 {self.failed}' if self.failed else ''))
         if finished < self.total:

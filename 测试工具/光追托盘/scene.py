@@ -221,7 +221,7 @@ for k,view in enumerate(cfg["views"]):
                           corners=[project(v) for v in p["top"]],world_mm=[mm(v) for v in p["top"]],
                           base_mm=[mm(v) for v in p["bottom"]],height_mm=[10*(v.z-floor) for v in p["top"]],
                           normal=list(p["normal"]),top_normal_z=p["normal"].z,spin_rad=p["spin"]))
-    meta=dict(scene_mode="projected",device_qr_mm=size*10,gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
+    meta=dict(sampling=cfg.get("sampling","fixed"),batch_seed=cfg.get("batch_seed"),round_index=cfg.get("round_index",0),scene_mode="projected",device_qr_mm=size*10,gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
     samples=s.cycles.samples
     s.render.resolution_x,s.render.resolution_y=240,320
     s.cycles.samples=2
