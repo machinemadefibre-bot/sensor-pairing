@@ -169,6 +169,17 @@ static int resample_grid(int i,struct quirc_code *q,struct quirc_data *d,const u
     memcpy(g->c,saved,sizeof saved);
     return ok || decode_grid(q,d) || recover(point,q->size,src,q,d);
 }
+static int square_to(const Point v[4], Matrix m);
+/* The image of the centre is the intersection of the diagonals,
+   independent of the pose of the tray or the other labels. */
+static Point internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(Point parameter_grid_workerThread_owned_point_value_input_center_pixel) {
+    Matrix local_grid_workerThread_owned_matrix_value_result_projection_x;
+    if (!square_to(internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px,local_grid_workerThread_owned_matrix_value_result_projection_x))
+        return parameter_grid_workerThread_owned_point_value_input_center_pixel;
+    double local_grid_workerThread_owned_double_value_state_denominator_x=local_grid_workerThread_owned_matrix_value_result_projection_x[2][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[2][1]+2;
+    return (Point){(local_grid_workerThread_owned_matrix_value_result_projection_x[0][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[0][1]+2*local_grid_workerThread_owned_matrix_value_result_projection_x[0][2])/local_grid_workerThread_owned_double_value_state_denominator_x,
+                   (local_grid_workerThread_owned_matrix_value_result_projection_x[1][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[1][1]+2*local_grid_workerThread_owned_matrix_value_result_projection_x[1][2])/local_grid_workerThread_owned_double_value_state_denominator_x};
+}
 static int read_code(const struct quirc_code *q,const struct quirc_data *d,Point *p) {
     if (!d->payload_len) return 0;
     if (memchr(d->payload,0,d->payload_len)) {
@@ -321,6 +332,7 @@ static void internal_tray_workerThread_x_void_function_accept_recordMark_x(
     double parameter_tray_workerThread_owned_double_value_scale_k_x) {
     int local_tray_workerThread_owned_int_value_index_id_x = anchor(code);
     if (local_tray_workerThread_owned_int_value_index_id_x == -1) {
+        parameter_tray_workerThread_owned_structPoint_value_center_p_px=internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(parameter_tray_workerThread_owned_structPoint_value_center_p_px);
         internal_tray_workerThread_x_void_function_result_matchDevice_x((Detection){
             parameter_tray_workerThread_owned_structPoint_value_center_p_px.x*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px,
             parameter_tray_workerThread_owned_structPoint_value_center_p_px.y*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
@@ -609,6 +621,12 @@ int locate_step(unsigned pass) {
     unsigned first=width>1750 || height>1750 ? 0 : 4;
     if (!gray || loaded!=height || pass>=sizeof checks/sizeof *checks-first) return -3;
     unsigned i=first+pass;
+    /* Full-frame passes at native resolution with the same filter
+       read identical pixels. Skip only exact repeats. */
+    if (checks[i].tile<0 && width<=checks[i].side && height<=checks[i].side)
+        for (unsigned j=first;j<i;j++)
+            if (checks[j].tile<0 && checks[i].kind==checks[j].kind &&
+                width<=checks[j].side && height<=checks[j].side) return 0;
     qr->finder_span=40;
     find(checks[i].kind,checks[i].side,checks[i].tile);
     if (!fatal && i+1<sizeof checks/sizeof *checks) return 0;
@@ -617,6 +635,18 @@ int locate_step(unsigned pass) {
     if (*internal_tray_workerThread_owned_char_array_identity_door_x && __builtin_popcount(count)<3) {
         internal_tray_workerThread_x_void_function_search_searchNeighbours_x();
         if(fatal) return fatal;
+    }
+    /* Subpixel finder edges on small frames can merge in a binary scan.
+       Retry at twice the sampling density, mapping observations back
+       to the original frame before the usual calibration checks. */
+    if (__builtin_popcount(count)<3 && width<=MAX_SAMPLING_SIDE/2 && height<=MAX_SAMPLING_SIDE/2) {
+        uint8_t *local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel=prepare(width*2,height*2,1);
+        if (!local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel) return -3;
+        extract(work,0,0,.5);
+        qr->finder_span=40;
+        scan_markers(local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel,LOCAL,0,0,.5);
+        qr->finder_span=0;
+        if (fatal) return fatal;
     }
     int local_tray_workerThread_owned_int_value_state_resultFit_x=internal_tray_workerThread_x_int_function_state_calibrateTray_x();
     if(fatal) return fatal;
@@ -662,6 +692,7 @@ static void observe(Point p,int *seen,double scale,double half_w,double half_h,
         !(internal_tray_workerThread_owned_int_value_state_closeUp_x && local_tray_workerThread_owned_int_value_state_identified_x >= 0 &&
           internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code)))
         return;
+    p=internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(p);
     Detection hit={p.x*scale,p.y*scale,label_radius*scale};
     p.x=(p.x+parameter_roi_workerThread_owned_double_value_offset_phase_px-qw*0.5)*scale;
     p.y=(p.y+parameter_roi_workerThread_owned_double_value_offset_phase_px-qh*0.5)*scale;
