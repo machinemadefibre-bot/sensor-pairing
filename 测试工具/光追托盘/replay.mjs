@@ -19,14 +19,14 @@ const totals = {correct:0,miss:0,wrongCode:0,wrongSlot:0,multiple:0}
 const frames = []
 for (const [index] of config.views.entries()) {
   const file = String(index).padStart(4,'0')
-  const meta = json(path.join(dir,file+'.json'))
-  const {width,height,focal_px,theta,phi,fill,slots} = meta
-  const gray = Buffer.alloc(width*height)
+  const gray = Buffer.alloc(config.width*config.height)
   for (let off=0;off<gray.length;) {
     const n = fs.readSync(0,gray,off,gray.length-off)
     if (!n) throw Error('图像数据不完整')
     off+=n
   }
+  const meta = json(path.join(dir,file+'.json'))
+  const {width,height,focal_px,theta,phi,fill,slots} = meta
   const start = performance.now()
   const {batch,mask,rc,issue,cabinetId} = await reader.scanLive(gray,width,height,mold,targets,undefined,undefined,undefined,focal_px)
   const ms = performance.now()-start
@@ -39,9 +39,8 @@ for (const [index] of config.views.entries()) {
     return {slot,expected,raw,status}
   })
   frames.push({file,graySha256:digest(gray),theta,phi,fill,ms,rc,mask,issue,cabinetId,results})
-  console.log(file,rc,mask,ms.toFixed(1),results.filter(x=>x.status!=='correct').map(x=>x.slot+'='+x.status).join(' '))
+  console.log(JSON.stringify({totals,ms,rc,mask}))
 }
-const report = {version:json(path.join(src,'manifest.json')).versionName,wasmSha256:digest(wasm),
+const report = {seed:config.seed,version:json(path.join(src,'manifest.json')).versionName,wasmSha256:digest(wasm),
   totals,located:frames.filter(f=>f.rc===1).length,meanMs:frames.reduce((s,f)=>s+f.ms,0)/frames.length,frames}
 fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2))
-console.log(report.version,totals,report.meanMs.toFixed(1)+' ms')

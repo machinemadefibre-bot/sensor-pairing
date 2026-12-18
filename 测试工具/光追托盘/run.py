@@ -3,6 +3,9 @@
 # dependencies = ["pillow==13.0.0", "qrcode==8.2"]
 # ///
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+from time import monotonic
 import json
 import os
 import shutil
@@ -18,9 +21,57 @@ TRAY = ROOT / '交付/托盘'
 SPEC = json.loads((ROOT / 'Android/uni-x/src/domain/defaults.json').read_text('utf8'))['t_mold_spec'][0]
 
 
+state = dict(gpu='', renderFrame=0, scanFrame=0, rendered=0, scanned=0)
+lock = Lock()
+
+
+def emit(out, seed, frames, stage, frame=0, detail='', **values):
+    with lock:
+        state.update(values)
+        row = json.dumps(dict(seed=seed, frames=frames, stage=stage, frame=frame,
+                              detail=detail, time=monotonic(), **state))
+        temp = out / 'status.tmp'
+        temp.write_text(row, 'utf8')
+        temp.replace(out / 'status.json')
+        with (out / 'events.jsonl').open('a', encoding='utf8') as log:
+            print(row, file=log)
+        print('EVENT', row, flush=True)
+
+
+def render(args, cfg):
+    cmd = [args.blender, '-b', '--factory-startup', '--python-exit-code', '1',
+           '-t', str(args.threads), '-P', HERE / 'scene.py', '--', cfg]
+    out = args.directory
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+        with (out / 'render.log').open('wb', buffering=0) as log:
+            for line in proc.stdout:
+                log.write(line)
+                if not line.startswith(b'STAGE '):
+                    continue
+                _, stage, payload = line.decode().strip().split(maxsplit=2)
+                if stage == 'gpu':
+                    emit(out, args.seed, args.frames, stage, detail=payload, gpu=payload)
+                    continue
+                number, _, detail = payload.partition(' ')
+                frame = int(number)
+                updates = {}
+                if stage == 'render':
+                    updates = dict(renderFrame=frame)
+                if stage == 'ready':
+                    updates = dict(renderFrame=0, rendered=frame)
+                emit(out, args.seed, args.frames, stage, frame,
+                     detail or f'{frame}/{args.frames}', **updates)
+                if stage == 'ready':
+                    yield frame
+        if proc.wait() or state['rendered'] != args.frames:
+            msg = f"Blender exit {proc.returncode} - {out / 'render.log'}"
+            emit(out, args.seed, args.frames, 'failed', detail=msg)
+            raise SystemExit(msg)
+
 def prepare(args):
     out = args.directory
     out.mkdir(parents=True)
+    emit(out, args.seed, args.frames, 'prepare')
     layout = TRAY / 'layout.json'
     dims = json.loads(layout.read_text('utf8'))
 
@@ -50,23 +101,39 @@ def prepare(args):
     return file
 
 
-def replay(out):
+def replay(out, ready=None):
     config = json.loads((out / 'config.json').read_text('utf8'))
-    with subprocess.Popen(['node', HERE / 'replay.mjs', out], stdin=subprocess.PIPE) as proc:
-        with proc.stdin:
-            for i in range(len(config['views'])):
-                with Image.open(out / f'{i:04}.png') as im:
-                    assert im.size == (config['width'], config['height'])
-                    proc.stdin.write(im.convert('L').tobytes())
-                    im.thumbnail((720, 960))
-                    im.convert('RGB').save(out / f'{i:04}-preview.jpg', quality=94)
+    count = len(config['views'])
+    cmd = ['node', HERE / 'replay.mjs', out]
+
+    def scan(frame):
+        detail = f'{frame}/{count}'
+        emit(out, config['seed'], count, 'scan', frame, detail, scanFrame=frame)
+        with Image.open(out / f'{frame-1:04}.png') as im:
+            assert im.size == (config['width'], config['height'])
+            proc.stdin.write(im.convert('L').tobytes())
+            proc.stdin.flush()
+            im.thumbnail((720, 960))
+            im.convert('RGB').save(out / f'{frame-1:04}-preview.jpg', quality=94)
+        result = json.loads(proc.stdout.readline())
+        emit(out, config['seed'], count, 'scan', frame, detail, scanFrame=0, scanned=frame, **result)
+
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        with proc.stdin, ThreadPoolExecutor(max_workers=1) as cpu:
+            jobs = [cpu.submit(scan, frame) for frame in (ready or range(1, count+1))]
+            for job in jobs:
+                job.result()
         if proc.wait():
             raise SystemExit(proc.returncode)
+    report = json.loads((out / 'report.json').read_text('utf8'))
+    emit(out, config['seed'], count, 'done', count, f'{count}/{count}',
+         totals=report['totals'], meanMs=report['meanMs'], located=report['located'])
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('directory', type=lambda x: Path(x).resolve())
+    p.add_argument('--threads', type=int, default=0)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--height', type=int, default=4000)
     p.add_argument('--frames', type=int, default=9)
@@ -80,6 +147,6 @@ if __name__ == '__main__':
         cfg = prepare(args)
         if args.prepare:
             raise SystemExit()
-        subprocess.run([args.blender, '-b', '--factory-startup', '--python-exit-code', '1',
-                        '-P', HERE / 'scene.py', '--', cfg], check=True)
-    replay(args.directory)
+        replay(args.directory, render(args, cfg))
+    else:
+        replay(args.directory)

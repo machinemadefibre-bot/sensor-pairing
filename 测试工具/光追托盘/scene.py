@@ -15,6 +15,27 @@ s=bpy.context.scene
 s.gravity.z=-981
 s.render.fps=60
 s.render.engine="CYCLES"
+
+def select_gpu():
+    prefs=bpy.context.preferences.addons["cycles"].preferences
+    found=[]
+    for backend in ("OPTIX","CUDA"):
+        devices=prefs.get_devices_for_type(backend)
+        for gpu in devices:
+            if gpu.type!=backend:
+                continue
+            found.append(f"{backend} {gpu.name}")
+            if "RTX 5060" not in gpu.name:
+                continue
+            prefs.compute_device_type=backend
+            for device in prefs.devices:
+                device.use=device.type==backend and device.id==gpu.id
+            s.cycles.device="GPU"
+            print("STAGE gpu",backend,gpu.name,flush=True)
+            return dict(backend=backend,name=gpu.name)
+    raise RuntimeError(f"Cycles found no RTX 5060 via OptiX or CUDA. Available devices: {found}")
+
+gpu=select_gpu()
 s.cycles.samples=cfg.get("samples",8)
 s.cycles.use_denoising=False
 s.cycles.max_bounces=3
@@ -80,14 +101,26 @@ for key,code in zip(("TL","TR","BR","BL"),cfg["anchors"],strict=True):
 
 parts=[]
 size=layout["device_qr"]["outer_mm"]/10
+# Two pentagonal frusta sharing the wider ring. All lengths in cm.
+rings=[(-1.8,1.76),(0,1.92),(1.8,1.76)]
+vertices=[]
+for z,edge in rings:
+    radius=edge/(2*math.sin(math.pi/5))
+    for j in range(5):
+        a=math.tau*(j+.5)/5
+        vertices.append((radius*math.cos(a),radius*math.sin(a),z))
+faces=[]
+for base in (0,5):
+    for j in range(5):
+        a,b=base+j,base+(j+1)%5
+        faces.append((a,b,b+5,a+5))
+faces.extend([(4,3,2,1,0),(10,11,12,13,14)])
 for i,(slot,code) in enumerate(zip(layout["slots"],cfg["codes"],strict=True)):
-    bpy.ops.mesh.primitive_cube_add(size=2)
-    obj=bpy.context.object
-    for v in obj.data.vertices:
-        if v.co.z>0:
-            v.co.x*=.90
-            v.co.y*=.90
-    obj.data.update()
+    mesh=bpy.data.meshes.new(code["slot"])
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(code["slot"],mesh)
+    s.collection.objects.link(obj)
     paint(obj,rng.choice([(.15,.17,.18),(.52,.54,.55),(.33,.32,.28)]))
     face=rng.choice(list(obj.data.polygons))
     n=face.normal.copy()
@@ -139,6 +172,7 @@ def visibility(p):
                 hits+=1
     return nz,hits
 
+print("STAGE drop 0 0/13",flush=True)
 pending=parts[:]
 while pending:
     s.frame_set(1)
@@ -146,11 +180,14 @@ while pending:
         obj=p["obj"]
         p["attempts"]+=1
         gw=p["index"]==0
-        obj.location=center(p["slot"],Z+rng.uniform(2,3))
-        obj.location.x+=rng.uniform(-1.4,1.4)
-        obj.location.y+=rng.uniform(-.04,.04) if gw else rng.uniform(-.65,.65)
-        angles=[rng.randrange(4)*math.pi/2+rng.uniform(-.22,.22) for _ in range(2)]
-        obj.rotation_euler=(*angles,rng.randrange(4)*math.pi/2+rng.uniform(-.04,.04) if gw else rng.uniform(0,math.tau))
+        obj.location=center(p["slot"],Z+rng.uniform(2.5,3.5))
+        obj.location.x+=rng.uniform(-.8,.8)
+        obj.location.y+=rng.uniform(-.04,.04) if gw else rng.uniform(-.34,.34)
+        yaw=rng.uniform(-.016,.016) if gw else rng.uniform(-.45,.45)
+        tilt=rng.uniform(-.11,.11)
+        roll=rng.randrange(5)*math.tau/5+rng.uniform(-.08,.08)
+        orientation=Euler((0,math.pi/2+tilt,yaw+rng.randrange(2)*math.pi)).to_matrix()
+        obj.rotation_euler=(orientation @ Matrix.Rotation(roll,3,"Z")).to_euler()
     bpy.context.view_layer.update()
     for f in range(2,76):
         s.frame_set(f)
@@ -176,15 +213,19 @@ while pending:
         bpy.ops.rigidbody.object_remove()
         obj.matrix_world=p["pose"]
         pending.remove(p)
+    print(f"STAGE drop 0 {len(parts)-len(pending)}/{len(parts)}",flush=True)
     if pending:
         s.rigidbody_world.point_cache.frame_end=251+pending[0]["attempts"]
 
 bpy.context.view_layer.update()
 for p in parts:
     assert visibility(p)[1]==81 and zenith_clear(p)
-bpy.ops.object.light_add(type="AREA",location=(-16,12,42))
+lighting=random.Random(f'light-{cfg["seed"]}')
+azimuth=lighting.uniform(0,math.tau)
+radius=lighting.uniform(8,36)
+bpy.ops.object.light_add(type="AREA",location=(radius*math.cos(azimuth),radius*math.sin(azimuth),lighting.uniform(32,58)))
 lamp=bpy.context.object
-lamp.data.energy=4800
+lamp.data.energy=lighting.uniform(2400,7200)
 lamp.data.size=30
 lamp.rotation_euler=(-lamp.location).to_track_quat("-Z","Y").to_euler()
 bpy.ops.object.camera_add()
@@ -201,6 +242,7 @@ def truth(name,code,obj):
     pts=corners(obj)
     return dict(slot=name,text=code["text"],corners=[project(v) for v in pts],world_mm=[mm(v) for v in pts])
 
+vertices_part=vertices
 vertices=np.empty(len(tray.data.vertices)*3,dtype=np.float32)
 tray.data.vertices.foreach_get("co",vertices)
 points=vertices.reshape(-1,3).astype(float)@np.array(tray.matrix_world.to_3x3()).T+np.array(tray.location)
@@ -238,6 +280,7 @@ def frame_board(axis,target,fill):
     return distance,ratio
 
 for k,view in enumerate(cfg["views"]):
+    print("STAGE render",k+1,flush=True)
     theta,phi=map(math.radians,(view["theta"],view["phi"]))
     axis=Vector((math.sin(theta)*math.cos(phi),math.sin(theta)*math.sin(phi),math.cos(theta)))
     target=Vector((0,0,Z))
@@ -248,7 +291,8 @@ for k,view in enumerate(cfg["views"]):
         row=truth(p["code"]["slot"],p["code"],p["label"])
         row.update(face=p["face"],redrops=p["attempts"]-1,zenith_clear_corners=8,top_clear_rays=p["hits"],top_normal_z=p["nz"],motion_mm=p["motion"]*10,pose_cm=[list(r) for r in p["pose"]])
         slots.append(row)
-    meta=dict(actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],zenith_eyes_mm=[mm(v) for v in zenith],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
+    meta=dict(gpu=gpu,light=dict(position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_vertices_mm=[mm(v) for v in vertices_part],part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],zenith_eyes_mm=[mm(v) for v in zenith],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
     bpy.ops.render.render()
     bpy.data.images["Render Result"].save_render(str(out/f"{k:04d}.png"))
     (out/f"{k:04d}.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),"utf-8")
+    print("STAGE ready",k+1,flush=True)
