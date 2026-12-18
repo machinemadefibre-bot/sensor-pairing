@@ -13,7 +13,9 @@ SLOTS = ['GW'] + [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
 LIMIT = dict(pose=90, view=30, incidence=180)
 STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
 DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance distance_mm height energy lightX lightY lightZ lightAngle lightDistance irradiance scene_mode fill expected raw status unlocated'.split()
-FIELDS = ['device', 'axis', 'lo', 'hi', 'viewLo', 'viewHi', 'total', 'rounds', 'rate', *STATUS, 'unlocated']
+FIELDS = ['device', 'axis', 'lo', 'hi', 'viewLo', 'viewHi', 'total', 'rounds', 'rate', *STATUS, 'unlocated',
+          'adjusted','referenceRate','delta','support','supportRounds','referenceSupport',
+          'referenceRounds','strata','referenceLo','referenceHi','se']
 
 
 def angle(a, b):
@@ -213,7 +215,99 @@ def interval(axis, value):
     return start, start+5
 
 
+def matched_layers(rows, axis):
+    # Only compare observed groups within coarsened strata. Never use outcomes
+    # to select the reference interval or the variables defining a stratum.
+    layers = defaultdict(lambda: defaultdict(list))
+    targets = ('pose','view') if axis=='joint' else (axis,)
+    for r in rows:
+        if any(r.get(k) is None for k in (*LIMIT,'energy','height','distance',*targets)):
+            continue
+        controls = dict(pose=int(r['pose']//10), incidence=int(r['incidence']//10),
+                        view=interval('view',r['view']), distance=interval('distance',r['distance']),
+                        height=interval('height',r['height']),energy=interval('energy',r['energy']))
+        for name in targets:
+            controls.pop(name,None)
+        if axis!='irradiance':
+            # Surface-to-light angle changes with orientation. Match lamp elevation
+            # instead for orientation contrasts. Irradiance uses the lamp geometry itself.
+            key, step = ('lightZ',150) if 'pose' in targets or axis=='incidence' else ('lightAngle',45)
+            if r.get(key) is None or r.get('lightDistance') is None:
+                continue
+            controls['lamp'] = (int(r[key]//step),int(r['lightDistance']//250))
+        slot = r['slot']
+        zone = 'GW' if slot=='GW' else 'middle' if slot.startswith('B') else 'outer'
+        stratum = (zone,r['device'],r.get('sampling'),r.get('scene_mode'),r.get('wasmSha256'),
+                   *controls.values())
+        group = tuple(v for k in targets for v in interval(k,r[k]))
+        layers[stratum][group].append(r)
+    return [layer for layer in layers.values() if len(layer)>1]
+
+
+def seed_rates(rows):
+    by_seed = defaultdict(list)
+    for r in rows:
+        by_seed[r['seed']].append(r['status']=='correct')
+    return {seed:sum(values)/len(values) for seed,values in by_seed.items()}
+
+
+def paired(pairs, ref):
+    # Each shared stratum has the same weight on both sides. The jackknife
+    # removes the same seed across all its slots, frames and affected strata.
+    info = dict(adjusted=None,referenceRate=None,delta=None,se=None,strata=len(pairs),
+                referenceLo=ref[0] if ref else None,referenceHi=ref[1] if ref else None,
+                support=0,supportRounds=0,referenceSupport=0,referenceRounds=0)
+    if not pairs:
+        return info
+    left, right = set(), set()
+    a = b = 0
+    removed = Counter()
+    changes = Counter()
+    for group, baseline in pairs:
+        x, y = seed_rates(group), seed_rates(baseline)
+        left.update(x)
+        right.update(y)
+        info['support'] += len(group)
+        info['referenceSupport'] += len(baseline)
+        u, v = sum(x.values())/len(x), sum(y.values())/len(y)
+        a += u
+        b += v
+        for seed in x.keys() | y.keys():
+            if (seed in x and len(x)==1) or (seed in y and len(y)==1):
+                removed[seed] += 1
+                changes[seed] -= u-v
+            else:
+                if seed in x:
+                    changes[seed] += (u-x[seed])/(len(x)-1)
+                if seed in y:
+                    changes[seed] -= (v-y[seed])/(len(y)-1)
+    n = len(pairs)
+    info.update(adjusted=100*a/n,referenceRate=100*b/n,delta=100*(a-b)/n,
+                supportRounds=len(left),referenceRounds=len(right))
+    seeds = left | right
+    if min(len(left),len(right))>1 and all(removed[s]<n for s in seeds):
+        estimates = [100*(a-b+changes[s])/(n-removed[s]) for s in seeds]
+        mean = sum(estimates)/len(seeds)
+        info['se'] = math.sqrt((len(seeds)-1)/len(seeds)*sum((z-mean)**2 for z in estimates))
+    return info
+
+
+def comparisons(rows,axis):
+    layers = matched_layers(rows,axis)
+    coverage = Counter(k for layer in layers for k in layer)
+    ref = None if axis=='joint' or not coverage else min(coverage,key=lambda k:(-coverage[k],k))
+    pairs = defaultdict(list)
+    for layer in layers:
+        if ref and ref not in layer:
+            continue
+        baseline = layer[ref] if ref else [r for group in layer.values() for r in group]
+        for group, values in layer.items():
+            pairs[group].append((values,baseline))
+    return ref,pairs
+
 def curves(rows):
+    rows = list(rows)
+    matches = {axis:comparisons(rows,axis) for axis in (*AXES,'joint')}
     groups = defaultdict(list)
     for row in rows:
         for axis in AXES:
@@ -223,11 +317,12 @@ def curves(rows):
         groups['joint',interval('pose',row['pose'])+interval('view',row['view'])].append(row)
     result = {axis:[] for axis in (*AXES,'joint')}
     for (axis,bounds), group in sorted(groups.items()):
+        ref,pairs = matches[axis]
         counts = Counter(r['status'] for r in group)
         result[axis].append(dict(zip(('lo','hi','viewLo','viewHi'),bounds),
             total=len(group),rounds=len({r['seed'] for r in group}),
             rate=100*counts['correct']/len(group),unlocated=sum(r['unlocated'] for r in group),
-            **{k:counts[k] for k in STATUS}))
+            **paired(pairs[bounds],ref),**{k:counts[k] for k in STATUS}))
     return result
 
 
