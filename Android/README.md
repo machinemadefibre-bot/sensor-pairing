@@ -1,6 +1,6 @@
 # 传感器配对 · Android 工程
 
-**1.6.0（23）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。点数在本次取景中累计，全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
+**1.6.1（24）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
@@ -37,7 +37,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 [LiveCamera.java](app/LiveCamera.java) 在原生视图中打开相机并以 `SurfaceView` 显示预览。优先选择后摄，根据整盘或单码的目标比例选择可用预览尺寸，将 NV21 缓冲交给相机线程。WebView 的本地资源桥只公开当前帧的亮度平面。相册导入仍通过系统文件选择器读取。
 
-1. [station.uts](uni-x/src/pages/pair/station.uts) 中的 `shoot` 记录项目、配电室、柜号、模板、目标与盘次，再用 `Host.capture(single, tag)` 请求取景。实时扫码只在当前取景会话有效时处理结果。
+1. [station.uts](uni-x/src/pages/pair/station.uts) 中的 `shoot` 记录项目、配电室、柜号、模板、目标与盘次，再用 `Host.capture(one, tag, slots)` 请求取景。`one` 标识单码模式，`slots` 按本盘物理槽位标记启用位置。实时扫码只在当前取景会话有效时处理结果。
 2. [Main.java](app/Main.java) 通知页面 `liveFrame(tag, id, width, height, matches)`。[web.js](uni-x/src/platform/web.js) 从本机路径 `/live/<id>` 获取灰度数据。`matches` 中的每个 `[slot, x, y]` 均来自 [CodeTrack.java](app/CodeTrack.java) 对本帧实际图案的连续匹配。角标 TL、TR、BR、BL 用 −1 至 −4，设备用逻辑点位索引，GW 为 0。
 3. 带号角标和旧版无号标准角标初定位都至少实读三个不同方位。旧版无号角标需要先选柜。定位成功后，[tray.js](uni-x/src/domain/tray.js) 中的 `liveTray` 按本次取景、柜体、盘次和点位累积有效原码，用盘面毫米坐标保存实测位置。暂时看不见的点仍可随画面投影显示。同槽出现多码，或已读点随后读到不同原码，均保留为冲突，交由核验处理。
 4. 仍有缺槽时，`ready` 允许点 **核验**。当本盘所需点位都有效且已确认盘次，`done` 直接采纳当前累计快照。手动核验和单码补扫仍检查新的预览帧，单码还须连续两次得到相同目标与原码。宿主按令牌与帧号返回接收的 JPEG，页面取出同一编号的累计结果。仅保存这一帧，取景期间所有画面不会拼成合成图。
@@ -45,7 +45,13 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 切换、退出、重扫和失败原图的处理由 [recovery.js](uni-x/src/domain/recovery.js) 配合宿主令牌与点位快照完成。已配对柜在台账中独立保留。扫码结果和装柜进度各自存储，新配对不自动增加安装进度。
 
-实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption)` 返回原生相机。第五个参数在取景时显示已判定的柜号或当前异常。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
+实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption, scanned)` 返回原生相机。`caption` 显示已判定的柜号或当前异常，`scanned` 更新托盘小图。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
+
+### 取景进度小图
+
+整盘取景时，[LiveCamera.java](app/LiveCamera.java) 在底部黑边右侧绘制四角、采集器和三列四排的托盘小图。单码取景不绘制。`slots` 和 `scanned` 的第 0 位对应 GW，第 1 至 12 位按 A1、B1、C1 至 A4、B4、C4 排列。第二盘按实际摆放的第一排或前两排显示。`scanned` 的第 13 至 16 位依次对应 TL、TR、BR、BL。传入 −1 表示不更新。
+
+初次定位前，角标方块只反映当前画面。定位后按本盘累计有效读数上色。绿色代表已读，浅色轮廓代表待扫，深灰代表未启用。画面失去跟踪时，实时绿点可以暂时消失，小图仍保留累计进度。发生同槽冲突时移除该槽的绿色。小图只显示进度，不参与槽位判定，也不生成定位点。
 
 ## 角标离开画面后如何续扫
 

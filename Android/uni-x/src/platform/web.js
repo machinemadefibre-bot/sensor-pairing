@@ -151,12 +151,12 @@ function liveCamera(host,module,reader,received){
           worker?.terminate()
           background=false
           lock=null
-          host.liveResult(tag,id,"[]",targets?"track":"next","")
+          host.liveResult(tag,id,"[]",targets?"track":"next","",-1)
           return
         }
         if(result.error)throw Error(result.error)
         const decision=judge(result,width,height,matches)
-        const {points,action,caption=""}=decision
+        const {points,action,caption="",scanned=-1}=decision
         lock=decision.lock
         if(decision.clear)recent.clear()
         // A tap can race with the next preview callback. Keep results by
@@ -165,12 +165,13 @@ function liveCamera(host,module,reader,received){
           recent.set(id,decision.snapshot??result)
           if(recent.size>2)recent.delete(recent.keys().next().value)
         }
-        host.liveResult(tag,id,JSON.stringify(points),action,caption)
+        host.liveResult(tag,id,JSON.stringify(points),action,caption,scanned)
       }catch{
-        if(!signal.aborted)host.liveResult(tag,id,"[]","stop","")
+        if(!signal.aborted)host.liveResult(tag,id,"[]","stop","",-1)
       }finally{busy=false}
     }
-    host.capture(!targets,tag)
+    const slots=targets?.reduce((mask,{j})=>mask|(1<<j),0)??0
+    host.capture(!targets,tag,slots)
   }
 }
 

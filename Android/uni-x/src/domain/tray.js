@@ -21,10 +21,10 @@ function markers(frame){
 
 export function liveTray(targets,first,identify,accept){
   const devices=new Map(),corners=new Map()
-  let basis,identity,lock,gap=false,changed=!first
+  let basis,identity,lock,gap=false,changed=!first,scanned=0
   return (frame,width,height,matches=[])=>{
     const {rc,tracked,matrix,cabinetId,cabinetVersion}=frame
-    const reject=caption=>({points:[],action:"next",caption,clear:true})
+    const reject=caption=>({points:[],action:"next",caption,clear:true,scanned})
     // A weak frame may bridge a short gap only while the camera keeps a
     // real patch from a known slot or marker in continuous view.
     const visible=matches.some(([i])=>i<0?corners.has(i):devices.get(i)?.world)
@@ -32,7 +32,9 @@ export function liveTray(targets,first,identify,accept){
     if(rc===-1){
       if(!visible)lock=null
       gap=true
-      return {lock,points:markers(frame),action:"track",caption:basis||!frame.mask?"":"需至少三个角"}
+      // Before localization the visible corners are only a preview.
+      return {lock,points:markers(frame),action:"track",scanned:basis?scanned:frame.mask<<13,
+        caption:basis||!frame.mask?"":"需至少三个角"}
     }
     lock=null
     gap=false
@@ -92,9 +94,14 @@ export function liveTray(targets,first,identify,accept){
     }
     const anchors=[],batch=[]
     let complete=true
+    // Physical slots 0..12 include GW. Corner IDs -1..-4 map to bits
+    // 13..16. Rebuild from accepted observations so conflicts can unlight.
+    scanned=0
+    for(const i of corners.keys())scanned|=1<<(12-i)
     for(const {i} of targets){
       const p=devices.get(i)
       if(p?.world){
+        scanned|=1<<p.j
         const point=measured.get(i)
         if(point)points.push([...point,true,i,true])
         else show(i,p.world)
@@ -104,7 +111,7 @@ export function liveTray(targets,first,identify,accept){
     }
     const action=!changed?"swap":complete?"done":"ready"
     lock={matrix,cabinetId,cabinetVersion,anchors}
-    return {action,caption:label,points,lock,
+    return {action,caption:label,points,lock,scanned,
       snapshot:{...basis,batch,sharp:frame.sharp,size:frame.size}}
   }
 }

@@ -26,7 +26,9 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private final Button torch,review;
     private final TextView caption;
     private final DisplayManager displays;
-    private int reviewId;
+    private final Paint trayPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int slots;
+    private int reviewId,scanned;
     private final HandlerThread thread=new HandlerThread("Preview");
     private final Handler camera;
     private volatile boolean closed;
@@ -154,9 +156,10 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         button.setOnClickListener(click);
         return button;
     }
-    LiveCamera(Main main,String tag,boolean single){
+    LiveCamera(Main main,String tag,boolean single,int slots){
         super(main);
         this.main=main;this.tag=tag;this.single=single;
+        this.slots=slots | (15<<13);
         thread.start();camera=new Handler(thread.getLooper());
         displays=main.getSystemService(DisplayManager.class);
         setOrientation(VERTICAL);setKeepScreenOn(true);setClickable(true);
@@ -173,7 +176,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         FrameLayout.LayoutParams title=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER);
         title.leftMargin=title.rightMargin=dp(84);
         top.addView(caption,title);
-        caption("");
+        caption("",0);
         addView(top,-1,dp(56));
         area=new FrameLayout(main);
         area.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fit());
@@ -187,7 +190,9 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         addView(area,new LayoutParams(-1,0,1));
         review=control("核验",v->tap(reviewId));
         review.setTextColor(GREEN);review.setVisibility(INVISIBLE);
-        addView(review,-1,dp(56));
+        LayoutParams button=new LayoutParams(single?LayoutParams.MATCH_PARENT:LayoutParams.WRAP_CONTENT,dp(56));
+        button.gravity=Gravity.CENTER_HORIZONTAL;
+        addView(review,button);
     }
 
     private interface Work {void run()throws IOException,JSONException;}
@@ -350,11 +355,15 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         return frame!=null && id.equals(Integer.toString(frame.id))?
             new ByteArrayInputStream(frame.data,0,width*height):null;
     }
-    private void caption(String label){
+    private void caption(String label,int progress){
         String text=tag.startsWith("second-")?(label.isEmpty()?"第二盘":"第二盘 · "+label):label;
         if(!TextUtils.equals(caption.getText(),text))caption.setText(text);
+        if(!single && progress>=0 && progress!=scanned){
+            scanned=progress;
+            invalidate();
+        }
     }
-    void result(int id,String points,String action,String label){
+    void result(int id,String points,String action,String label,int progress){
         submit(()->{
             if(input==null || input.id!=id)return;
             if("stop".equals(action)){fail(null);return;}
@@ -364,7 +373,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             if(!complete && input.lost){
                 free.addLast(input.data);free.addLast(decoded.data);input=decoded=null;
                 ui(()->{
-                    caption("");overlay.setPoints(new float[0]);
+                    caption("",progress);overlay.setPoints(new float[0]);
                     reviewId=0;review.setVisibility(INVISIBLE);
                 });
                 requestFrame();
@@ -373,14 +382,14 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             if("track".equals(action) && decoded!=null && decoded.motion.valid){
                 free.addLast(input.data);input=null;
                 decoded.ready=false;
-                ui(()->{caption(label);review.setVisibility(INVISIBLE);});
+                ui(()->{caption(label,progress);review.setVisibility(INVISIBLE);});
                 requestFrame();
                 return;
             }
             input.positions(points,decoded);
             if(decoded!=null)free.addLast(decoded.data);
             decoded=input;input=null;
-            ui(()->caption(label));
+            ui(()->caption(label,progress));
             // The tray was complete at capture time. Later occlusion cannot
             // invalidate successful reads made in earlier registered frames.
             if(complete){accept(decoded);return;}
@@ -437,6 +446,39 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             if(!saved && output!=null)output.delete();
         });
         thread.quitSafely();
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas){
+        super.dispatchDraw(canvas);
+        if(!single)drawTray(canvas);
+    }
+    // Stay in the black area below the fitted preview and right of the button.
+    private void drawTray(Canvas canvas){
+        int right=getWidth()-dp(16),bottom=getHeight()-dp(8);
+        int available=bottom-area.getTop()-box.getBottom()-dp(4);
+        float scale=Math.min(Math.min(available,dp(128))/340f,(right-review.getRight()-dp(8))/260f);
+        if(scale<=0)return;
+        canvas.save();
+        canvas.translate(right-260*scale,bottom-340*scale);
+        canvas.scale(scale,scale);
+        trayPaint.setStyle(Paint.Style.STROKE);
+        trayPaint.setColor(0xff505653);
+        trayPaint.setStrokeWidth(Math.max(1/scale,3));
+        canvas.drawRoundRect(1,1,259,339,12,12,trayPaint);
+        trayPaint.setStrokeWidth(Math.max(dp(1)/scale,4));
+        cell(canvas,0,130,29,70,26);
+        for(int i=0;i<12;i++)cell(canvas,i+1,44+86*(i%3),83+65*(i/3),62,40);
+        cell(canvas,13,21,21,22,22);
+        cell(canvas,14,239,21,22,22);
+        cell(canvas,15,239,319,22,22);
+        cell(canvas,16,21,319,22,22);
+        canvas.restore();
+    }
+    private void cell(Canvas canvas,int i,float x,float y,float w,float h){
+        boolean used=(slots&(1<<i))!=0,read=(scanned&(1<<i))!=0;
+        trayPaint.setStyle(used && !read?Paint.Style.STROKE:Paint.Style.FILL);
+        trayPaint.setColor(!used?0xff363b39:read?GREEN:0xffd5dbd8);
+        canvas.drawRoundRect(x-w/2,y-h/2,x+w/2,y+h/2,5,5,trayPaint);
     }
 
     private final class Overlay extends View {

@@ -27,6 +27,7 @@ public final class Main extends Activity {
     private AtomicFile data;
     private DatabaseFile database;
     private boolean single, loaded, resumed, granted;
+    private int slots;
     private String pendingPhoto, photoTag, pendingNotice, cancelled;
     private Intent pending;
     private int pendingRequest;
@@ -140,7 +141,7 @@ public final class Main extends Activity {
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
         } else {
-            live=new LiveCamera(this,photoTag,single);
+            live=new LiveCamera(this,photoTag,single,slots);
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             browser.clearFocus();
             getWindow().getInsetsController().hide(WindowInsets.Type.ime());
@@ -196,12 +197,12 @@ public final class Main extends Activity {
             String ext=MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
             saveAs(getApplicationInfo().loadLabel(getPackageManager())+"-原图-"+file.substring(0,8)+"."+(ext==null?"bin":ext),type,file);
         }
-        @JavascriptInterface public void capture(boolean one,String tag){
-            runOnUiThread(()->{photoTag=tag;single=one;camera();});
+        @JavascriptInterface public void capture(boolean one,String tag,int enabled){
+            runOnUiThread(()->{photoTag=tag;single=one;slots=enabled;camera();});
         }
-        @JavascriptInterface public void liveResult(String tag,int id,String points,String action,String label){
+        @JavascriptInterface public void liveResult(String tag,int id,String points,String action,String label,int scanned){
             LiveCamera session=live;
-            if(session!=null && session.tag.equals(tag))session.result(id,points,action,label);
+            if(session!=null && session.tag.equals(tag))session.result(id,points,action,label,scanned);
         }
         @JavascriptInterface public void choose(boolean text,String tag) {
             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(text?"*/*":"image/*");
