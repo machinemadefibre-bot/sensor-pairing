@@ -115,13 +115,13 @@ function liveCamera(host,module,reader,received){
     const abort=new AbortController(),{signal}=abort
     const recent=new Map()
     current={tag,abort,recent}
-    let worker,reply,busy=false
+    let worker,reply,busy=false,lock=null
     let background=typeof Worker==="function"
     signal.onabort=()=>{
       worker?.terminate()
       reply?.()
     }
-    function submit(gray,width,height){
+    function submit(gray,width,height,lock){
       return new Promise(resolve=>{
         reply=resolve
         const source=worker?{}:{module}
@@ -130,34 +130,39 @@ function liveCamera(host,module,reader,received){
           worker.onmessage=e=>reply(e.data)
           worker.onerror=worker.onmessageerror=e=>{e.preventDefault();reply()}
         }
-        worker.postMessage({...source,gray,width,height,mold,targets},[gray.buffer])
+        worker.postMessage({...source,gray,width,height,mold,targets,lock},[gray.buffer])
       }).catch(()=>null).finally(()=>{reply=null})
     }
     async function pause(){
       await new Promise(resolve=>setTimeout(resolve,0))
       if(signal.aborted)throw Error("识别已停止")
     }
-    window.liveFrame=async (request,id,width,height)=>{
+    window.liveFrame=async (request,id,width,height,matches=[])=>{
       if(request!==tag||signal.aborted||busy)return
       busy=true
       try{
         const bytes=await fetch('/live/'+id,{signal}).then(r=>r.arrayBuffer())
         if(signal.aborted)return
         const gray=new Uint8Array(bytes)
-        const result=background?await submit(gray,width,height):await reader.scanLive(gray,width,height,mold,targets,pause)
+        const basis=lock&&{...lock,matches}
+        const result=background?await submit(gray,width,height,basis):await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis)
         if(signal.aborted)return
         if(!result){
           worker?.terminate()
           background=false
-          host.liveResult(tag,id,"[]","next","")
+          lock=null
+          host.liveResult(tag,id,"[]",targets?"track":"next","")
           return
         }
         if(result.error)throw Error(result.error)
-        const {points,action,caption=""}=judge(result)
+        const decision=judge(result,width,height,matches)
+        const {points,action,caption=""}=decision
+        lock=decision.lock
+        if(decision.clear)recent.clear()
         // A tap can race with the next preview callback. Keep results by
         // frame ID until the host returns the exact archived frame.
         if(action==="done"||action==="ready"||action==="swap"){
-          recent.set(id,result)
+          recent.set(id,decision.snapshot??result)
           if(recent.size>2)recent.delete(recent.keys().next().value)
         }
         host.liveResult(tag,id,JSON.stringify(points),action,caption)

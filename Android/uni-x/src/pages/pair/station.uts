@@ -4,6 +4,7 @@ import {connect} from '../../platform/web.js'
 // #endif
 
 import {scanFailure,shotContext,sameShot,referenced} from '../../domain/recovery.js'
+import {liveTray} from '../../domain/tray.js'
 import {typeNames,cabinetFromCode,isDoorMarker,doorIdentity} from '../../domain/catalog.js'
 export const types = typeNames
 export const optionalTypes = ["停用",...types.slice(1,5)]
@@ -349,41 +350,19 @@ export function createStation():any {
     return target
   }
   function liveJudge(request:any,targets:any):any{
-    let previous="",lastCabinet=""
-    // Compare labels at the same physical locations, before any corrections
-    // or swaps. A missing label or lost corner cannot prove a tray change.
-    const first=d.firstTray??d.points.map((p:any)=>p?.mode=="整盘"?p.raw:"")
-    return (result:any)=>{
-      const key=request.key,points:any[]=[...(result.corners||[])]
+    const first=d.pass?(d.firstTray??d.points.map((p:any)=>p?.mode=="整盘"?p.raw:"")):null
+    const tray=targets&&liveTray(targets,first,(frame:any)=>{
+      const {form,error}=destination("all",frame)
+      return error?{error}:{key:cabinetKey(form),label:form.cabinet}
+    },(i:number,raw:string)=>assignCode(i,raw,0,0)&&core.status(i)==0)
+    let previous=""
+    return (result:any,width:number,height:number,matches:any[])=>{
       if(request.tag!==db.request?.tag||!sameShot(request,d,activeRevision))return {points:[],action:"stop"}
-      const prior=previous,priorCabinet=lastCabinet
-      previous="";lastCabinet=""
+      if(tray)return tray(result,width,height,matches)
+      const key=request.key,points:any[]=[],prior=previous
+      previous=""
       let action="next",caption=""
-      if(targets){
-        if(result.rc==-1)return {points,action,caption:points.length?"需至少三个角":""}
-        const {form,error}=destination(key,result)
-        if(error)return {points:[],action,caption:error.replace("定位失败 · ","")}
-        caption=form.cabinet
-        lastCabinet=JSON.stringify([cabinetKey(form),result.cabinetVersion,result.cabinetId])
-        // Apply the complete frame to the rule engine before displaying any
-        // device. Never mix observations or change the persisted draft here.
-        const items=targets.map((t:any)=>result.batch.find((item:any)=>item.i==t.i))
-        const assigned=items.every((p:any)=>p&&assignCode(p.i,p.raw,0,p.multiple))
-        if(assigned){
-          // A decoded label that needs review must still match the current
-          // preview. Only labels that passed the rules get a green dot.
-          for(const p of items)if(p.point)points.push(core.status(p.i)==0?p.point:[...p.point,false])
-          if(items.some((p:any)=>p.raw&&!p.point))return {points,action,caption}
-          const changed=!d.pass||items.some((p:any,n:number)=>{
-            const before=first[targets[n].j]
-            return before&&p.raw&&!p.multiple&&p.raw!==before
-          })
-          if(!changed||items.every((p:any)=>core.status(p.i)<=1)){
-            previous=JSON.stringify([lastCabinet,...items.map((p:any)=>p.raw)])
-            if(!changed)return {points,action:previous===prior?"swap":"next",caption}
-          }else if(d.cabinet||lastCabinet===priorCabinet)action="ready"
-        }
-      }else if(result.raw&&result.point&&!result.multiple){
+      if(result.raw&&result.point&&!result.multiple){
         const {form,error}=destination(key,result)
         if(error)return {points:[],action,caption:error}
         let status=0
@@ -470,6 +449,9 @@ export function createStation():any {
     db.failed.unshift(a)
     const ready=matchesTag&&sameShot(a,d,activeRevision)
     if(!ready)a.message="扫码任务已变更"
+    // The archived frame alone need not contain the whole tray. Keep the
+    // accepted readings with the pending write until the draft is durable.
+    if(ready&&a.key=="all"&&live?.batch)a.tray=live
     if(!persist(file,a.tag||"")||s.scanning)return
     if(ready)await runScan(a,live)
     else openFailure(0)
@@ -480,7 +462,7 @@ export function createStation():any {
     let stage="读图"
     try{
       const targets=scanTargets(key)
-      const result=live||await bridge.scan(file,active.plans[d.mode].mold,targets)
+      const result=live||a.tray||await bridge.scan(file,active.plans[d.mode].mold,targets)
       a.size=result.size
       const {form,error:why}=sameShot(a,d,activeRevision)?destination(key,result):{form:null,error:"扫码任务已变更"}
       if(why){a.message=why;if(persist()){restore();openFailure(db.failed.indexOf(a))};return}

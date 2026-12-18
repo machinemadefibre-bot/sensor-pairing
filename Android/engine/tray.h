@@ -388,7 +388,8 @@ static void internal_tray_workerThread_x_void_function_refine_revisit_x(int para
 }
 
 static int internal_tray_workerThread_x_int_function_state_calibrateTray_x(void) {
-    if (!*internal_tray_workerThread_owned_char_array_identity_door_x)
+    if (!*internal_tray_workerThread_owned_char_array_identity_door_x &&
+        (count == 15 || strncmp(markers[0],"MOLD|12P_V1|",12)))
         return count == 15 ? calibrate() : -1;
     if (__builtin_popcount(count) < 3)
         return -1;

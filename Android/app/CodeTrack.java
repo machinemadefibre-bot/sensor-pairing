@@ -5,7 +5,7 @@ package cn.kevinho.thermopair;
 final class CodeTrack {
     private static final int HALF=5, N=(HALF*2+1)*(HALF*2+1);
     private final int w,h,step,cx,cy;
-    private final byte[] source;
+    private final byte[] pattern;
     private final int[] sample=new int[N];
     private final double energy;
     private final float x,y;
@@ -13,7 +13,7 @@ final class CodeTrack {
     private boolean visible=true,first=true;
 
     CodeTrack(byte[] source,int w,int h,float x,float y,float radius){
-        this.source=source;this.x=x;this.y=y;this.w=w;this.h=h;
+        this.x=x;this.y=y;this.w=w;this.h=h;
         cx=Math.round(x);cy=Math.round(y);
         step=Math.max(1,Math.round(radius/HALF));
         visible=inside(cx,cy);
@@ -25,7 +25,16 @@ final class CodeTrack {
         // Remove the mean so a change in exposure does not shift the dot.
         for(int i=0;i<N;i++)sample[i]=N*sample[i]-sum;
         energy=(double)N*sq-(double)sum*sum;
+        // Tracks can outlive their original callback buffer. Keep just the
+        // dense samples used for identity checks, never the full NV21 frame.
+        int margin=HALF*step-1,stride=Math.max(1,margin/16);
+        int side=2*margin/stride+1;
+        pattern=new byte[side*side];
+        k=0;
+        if(visible)for(int j=-margin;j<=margin;j+=stride)for(int i=-margin;i<=margin;i+=stride)
+            pattern[k++]=(byte)value(source,(cy+j)*w+cx+i);
     }
+    void predict(float u,float v){dx=Math.round(u-x);dy=Math.round(v-y);}
     private boolean inside(int u,int v){
         int margin=HALF*step;
         return u>=margin && u+margin<w-1 && v>=margin && v+margin<h-1;
@@ -58,13 +67,14 @@ final class CodeTrack {
         int ox=a<0?-1:1,oy=b<0?-w:w;
         a=Math.abs(a);b=Math.abs(b);
         int margin=HALF*step-1,stride=Math.max(1,margin/16);
-        int from=cy*w+cx,to=v*w+u;
+        int to=v*w+u;
         double meanA=0,meanB=0,balance=0,horizontal=0,vertical=0;
         int n=0;
         for(int pass=0;pass<2;pass++){
+            int index=0;
             for(int j=-margin;j<=margin;j+=stride)for(int i=-margin;i<=margin;i+=stride){
                 int k=j*w+i,p=to+k;
-                double old=value(source,from+k);
+                double old=pattern[index++]&255;
                 double now=(1-b)*((1-a)*value(frame,p)+a*value(frame,p+ox))+
                     b*((1-a)*value(frame,p+oy)+a*value(frame,p+ox+oy));
                 if(pass==0){meanA+=old;meanB+=now;n++;}

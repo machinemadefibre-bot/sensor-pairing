@@ -41,31 +41,108 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private Frame decoded;
     private File output;
 
+    private static final class Mark {
+        int slot;
+        float x,y,radius,u,v,sentX,sentY;
+        boolean lit,observed;
+        CodeTrack track;
+    }
+    // Fit the small change in pose between two previews from verified
+    // symbols. A projected dot never votes for its own position.
+    private static final class Motion {
+        double a=1,b,dx,dy;
+        boolean valid;
+        float mapX(float x,float y){return (float)(a*x-b*y+dx);}
+        float mapY(float x,float y){return (float)(b*x+a*y+dy);}
+        void fit(Mark[] marks,boolean sinceSent){
+            double sx=0,sy=0,su=0,sv=0,spread=0,dot=0,cross=0;
+            int n=0;
+            for(Mark m:marks)if(m.lit && m.track!=null){
+                double x=sinceSent?m.sentX:m.x,y=sinceSent?m.sentY:m.y;
+                sx+=x;sy+=y;su+=m.u;sv+=m.v;n++;
+                spread+=x*x+y*y;
+                dot+=x*m.u+y*m.v;
+                cross+=x*m.v-y*m.u;
+            }
+            valid=n>0;
+            if(!valid)return;
+            double d=spread*n-sx*sx-sy*sy;
+            if(n>1 && d>0){
+                a=(dot*n-sx*su-sy*sv)/d;
+                b=(cross*n-sx*sv+sy*su)/d;
+            }
+            dx=(su-a*sx+b*sy)/n;dy=(sv-b*sx-a*sy)/n;
+            for(Mark m:marks)if(m.lit && m.track!=null){
+                float x=sinceSent?m.sentX:m.x,y=sinceSent?m.sentY:m.y;
+                if(Math.hypot(mapX(x,y)-m.u,mapY(x,y)-m.v)>m.radius)valid=false;
+            }
+        }
+    }
     private final class Frame {
         final int id=sequence.incrementAndGet();
         final byte[] data;
-        CodeTrack[] codes;
-        boolean[] lit;
-        boolean ready,confirm,matched,swap;
+        final Motion motion=new Motion();
+        Mark[] marks;
+        boolean ready,confirm,matched,swap,anchored,lost;
         Frame(byte[] data){this.data=data;}
-        void positions(String json)throws JSONException{
+        void positions(String json,Frame prior)throws JSONException{
             JSONArray list=new JSONArray(json);
-            codes=new CodeTrack[list.length()];
-            lit=new boolean[codes.length];
-            for(int i=0;i<codes.length;i++){
+            marks=new Mark[list.length()];
+            Motion advance=new Motion();
+            if(anchored && !lost)advance.fit(prior.marks,true);
+            for(int i=0;i<marks.length;i++){
                 JSONArray p=list.getJSONArray(i);
-                codes[i]=new CodeTrack(data,width,height,(float)p.getDouble(0),
-                    (float)p.getDouble(1),(float)p.getDouble(2));
-                lit[i]=p.optBoolean(3,true);
+                Mark m=marks[i]=new Mark();
+                m.x=(float)p.getDouble(0);m.y=(float)p.getDouble(1);
+                m.radius=(float)p.getDouble(2);
+                m.lit=p.optBoolean(3,true);
+                m.slot=p.optInt(4,-1);
+                m.observed=p.optBoolean(5,true);
+                if(m.observed){
+                    m.track=new CodeTrack(data,width,height,m.x,m.y,m.radius);
+                    if(advance.valid)m.track.predict(advance.mapX(m.x,m.y),advance.mapY(m.x,m.y));
+                }else if(advance.valid && m.lit){
+                    // A remembered slot can keep a continuous track. Never
+                    // build a new template from an estimated position.
+                    for(Mark old:prior.marks)if(old.slot==m.slot && old.lit && old.track!=null &&
+                            Math.hypot(old.sentX-m.x,old.sentY-m.y)<=m.radius){
+                        m.track=old.track;m.x=old.sentX;m.y=old.sentY;
+                        break;
+                    }
+                }
             }
         }
+        String matches(){
+            StringBuilder out=new StringBuilder("[");
+            for(Mark m:marks)if(m.lit && m.track!=null){
+                m.sentX=m.u;m.sentY=m.v;
+                if(out.length()>1)out.append(',');
+                out.append('[').append(m.slot).append(',').append(m.u).append(',').append(m.v).append(']');
+            }
+            return out.append(']').toString();
+        }
         float[] dots(byte[] preview){
-            float[] points=new float[codes.length*2];
+            float[] points=new float[marks.length*2];
+            if(preview!=null){
+                boolean live=false,intact=true;
+                for(Mark m:marks){
+                    if(m.track!=null && m.track.locate(preview,points,0)){
+                        m.u=points[0];m.v=points[1];live=true;
+                    }else{
+                        m.track=null;
+                        if(m.observed)intact=false;
+                    }
+                }
+                motion.fit(marks,false);
+                matched=live && intact && (single || motion.valid);
+            }
             int n=0;
-            matched=codes.length>0;
-            for(int i=0;i<codes.length;i++){
-                if(!codes[i].locate(preview,points,n))matched=false;
-                else if(lit[i])n+=2;
+            for(Mark m:marks)if(m.lit){
+                if(preview==null){points[n++]=m.x;points[n++]=m.y;}
+                else if(m.track!=null){points[n++]=m.u;points[n++]=m.v;}
+                else if(!single && motion.valid){
+                    points[n++]=motion.mapX(m.x,m.y);points[n++]=motion.mapY(m.x,m.y);
+                }
             }
             return n==points.length?points:Arrays.copyOf(points,n);
         }
@@ -247,6 +324,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         boolean tracking=false;
         if(decoded!=null){
             float[] points=decoded.dots(data);
+            if(input!=null && input.anchored && !decoded.motion.valid)input.lost=true;
             if(decoded.confirm && decoded.matched){accept(decoded);return;}
             decoded.confirm=false;
             decoded.ready&=decoded.matched;
@@ -262,7 +340,8 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         }
         if(input==null){
             input=new Frame(data);
-            main.analyze(this,input.id,width,height);
+            input.anchored=!single && decoded!=null && decoded.motion.valid;
+            main.analyze(this,input.id,width,height,input.anchored?decoded.matches():"[]");
         }else free.addLast(data);
         if(tracking)requestFrame();
     }
@@ -281,10 +360,30 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             if("stop".equals(action)){fail(null);return;}
             // A manual selection owns its frame until the fresh preview arrives.
             if(decoded!=null && decoded.confirm){free.addLast(input.data);input=null;return;}
+            boolean complete=!single && "done".equals(action);
+            if(!complete && input.lost){
+                free.addLast(input.data);free.addLast(decoded.data);input=decoded=null;
+                ui(()->{
+                    caption("");overlay.setPoints(new float[0]);
+                    reviewId=0;review.setVisibility(INVISIBLE);
+                });
+                requestFrame();
+                return;
+            }
+            if("track".equals(action) && decoded!=null && decoded.motion.valid){
+                free.addLast(input.data);input=null;
+                decoded.ready=false;
+                ui(()->{caption(label);review.setVisibility(INVISIBLE);});
+                requestFrame();
+                return;
+            }
+            input.positions(points,decoded);
             if(decoded!=null)free.addLast(decoded.data);
             decoded=input;input=null;
-            decoded.positions(points);
             ui(()->caption(label));
+            // The tray was complete at capture time. Later occlusion cannot
+            // invalidate successful reads made in earlier registered frames.
+            if(complete){accept(decoded);return;}
             decoded.swap="swap".equals(action);
             decoded.ready=decoded.swap || "ready".equals(action);
             decoded.confirm="done".equals(action);

@@ -87,7 +87,7 @@ export function createReader(module,forkSlots) {
     }
   }
 
-  async function scan(source,mold,targets,pause){
+  async function scan(source,mold,targets,pause,lock){
     const {width,height}=source
     const size=width+" × "+height
     async function runSteps(step){
@@ -108,7 +108,40 @@ export function createReader(module,forkSlots) {
         if(pause)await pause()
         return {...symbol(ptr,markerCodec),size}
       }
-      const sharp=C.focus(),rc=pause ? await runSteps(C.locate_step) : C.locate()
+      const anchors=lock?.anchors??[]
+      const hints=new Map()
+      for(const a of anchors){
+        // Repeated IDs are legal. Only a physical camera track may
+        // distinguish them, never the payload alone.
+        if(anchors.some(b=>a!==b&&a.raw===b.raw))continue
+        if(put(a.raw)&&C.slot_hint(hints.size))hints.set(a,hints.size)
+      }
+      const sharp=C.focus()
+      let rc=pause ? await runSteps(C.locate_step) : C.locate()
+      const mask=C.corner_mask(),observations=mold.corners.map((_,i)=>point(i))
+      const corners=observations.filter(Boolean)
+      let tracked=false,matrix
+      if(rc===-1&&lock){
+        if(mask&&(read(C.observed_cabinet(),markerCodec)!==lock.cabinetId||C.observed_version()!==lock.cabinetVersion))
+          return {sharp,rc:-2,batch:[],corners,size,mask,issue:-4}
+        const tracks=new Map((lock.matches??[]).map(([i,x,y])=>[i,[x,y]]))
+        const pairs=[]
+        mold.corners.forEach(({x,y},i)=>{
+          const hit=observations[i]??tracks.get(-1-i)
+          if(hit)pairs.push({world:[x,y,Math.SQRT1_2*10],point:hit,corner:true})
+        })
+        for(const a of anchors){
+          const p=hints.has(a)&&C.slot_match(hints.get(a))
+          const hit=p?Array.from(new Float64Array(C.memory.buffer,p,3)):tracks.get(a.i)
+          if(hit)pairs.push({world:a.world,point:hit})
+        }
+        const fitted=continueTray(lock.matrix,pairs)
+        if(fitted){
+          new Float64Array(C.memory.buffer,C.slot_matrix(),9).set(fitted)
+          if(C.slot_resume()){tracked=true;rc=1}
+        }
+      }
+      if(rc===1&&source.gray)matrix=Array.from(new Float64Array(C.memory.buffer,C.slot_matrix(),9))
       let batch=[]
       if(rc===1){
         if(pause){
@@ -122,14 +155,71 @@ export function createReader(module,forkSlots) {
         }
       }
       if(pause)await pause()
-      const corners=mold.corners.map((_,i)=>point(i)).filter(Boolean)
-      return {sharp,rc,batch,corners,size,cabinetId:read(C.cabinet_id(),markerCodec),
-        cabinetVersion:C.cabinet_version(),mask:C.corner_mask(),issue:C.corner_issue()}
+      return {sharp,rc,batch,corners,size,matrix,tracked,mask,issue:C.corner_issue(),
+        cabinetId:tracked?lock.cabinetId:read(C.cabinet_id(),markerCodec),
+        cabinetVersion:tracked?lock.cabinetVersion:C.cabinet_version()}
     }finally{C.release_photo()}
   }
 
-  function scanLive(gray,width,height,mold,targets,pause){
-    return scan({gray,width,height},mold,targets,pause)
+  function scanLive(gray,width,height,mold,targets,pause,tag,lock){
+    return scan({gray,width,height},mold,targets,pause,lock)
   }
   return {C,read,put,scan,scanLive,setMarkers,readSlots}
+}
+
+/* The most recent reliable tray transform supplies coordinates, never
+   correspondences. Only freshly decoded identities and camera-verified
+   patches vote. Fit motion in image space to preserve existing perspective. */
+function continueTray(matrix,pairs){
+  function project(x,y){
+    const z=matrix[6]*x+matrix[7]*y+matrix[8]
+    return [(matrix[0]*x+matrix[1]*y+matrix[2])/z,(matrix[3]*x+matrix[4]*y+matrix[5])/z]
+  }
+  const points=pairs.map(({world:[x,y,r],point:[u,v],corner})=>{
+    const [a,b]=project(x,y),[c,d]=project(x+r,y)
+    return {a,b,u,v,corner,r:Math.hypot(a-c,b-d)}
+  })
+  // A similarity has two free coordinates per point. Two matches alone
+  // can always be fit exactly, including a swapped pair.
+  function fit(set){
+    let a=0,b=0,u=0,v=0
+    for(const p of set){a+=p.a;b+=p.b;u+=p.u;v+=p.v}
+    a/=set.length;b/=set.length;u/=set.length;v/=set.length
+    let dot=0,cross=0,norm=0
+    for(const p of set){
+      const x=p.a-a,y=p.b-b
+      dot+=x*(p.u-u)+y*(p.v-v)
+      cross+=x*(p.v-v)-y*(p.u-u)
+      norm+=x*x+y*y
+    }
+    const c=dot/norm,s=cross/norm
+    return {c,s,x:u-c*a+s*b,y:v-s*a-c*b}
+  }
+  function agrees({c,s,x,y},p){
+    return Math.hypot(c*p.a-s*p.b+x-p.u,s*p.a+c*p.b+y-p.v)<=1+p.r*Math.hypot(c,s)
+  }
+  let best=[],ambiguous=false
+  for(const p of points)for(const q of points){
+    if(p===q)continue
+    const dx=q.a-p.a,dy=q.b-p.b
+    const motion=fit([p,q])
+    const set=points.filter(t=>agrees(motion,t))
+    if(set.length<3||set.length<best.length||set.length*2<=points.length)continue
+    if(points.some(t=>t.corner&&!set.includes(t)))continue
+    // Require a third observation outside the uncertainty strip of the
+    // baseline. An almost straight row cannot distinguish a turned tray.
+    if(!set.some(t=>Math.abs(dx*(t.b-p.b)-dy*(t.a-p.a))>
+      Math.hypot(dx,dy)*(t.r+Math.max(p.r,q.r))))continue
+    if(set.length>best.length){best=set;ambiguous=false}
+    else if(set.some(t=>!best.includes(t)))ambiguous=true
+  }
+  if(!best.length||ambiguous)return null
+  const motion=fit(best)
+  if(!best.every(p=>agrees(motion,p)))return null
+  const {c,s,x,y}=motion,m=matrix.slice()
+  for(let j=0;j<3;j++){
+    m[j]=c*matrix[j]-s*matrix[j+3]+x*matrix[j+6]
+    m[j+3]=s*matrix[j]+c*matrix[j+3]+y*matrix[j+6]
+  }
+  return m.every(Number.isFinite)?m:null
 }

@@ -117,10 +117,10 @@ public final class Main extends Activity {
         if(isDestroyed() || !"".equals(file)&&!isPhoto(file))return;
         browser.evaluateJavascript("received("+JSONObject.quote(file)+","+JSONObject.quote(tag)+")",null);
     }
-    void analyze(LiveCamera session,int id,int width,int height){
+    void analyze(LiveCamera session,int id,int width,int height,String matches){
         runOnUiThread(()->{
             if(session==live)browser.evaluateJavascript("liveFrame("+JSONObject.quote(session.tag)+
-                ","+id+","+width+","+height+")",null);
+                ","+id+","+width+","+height+","+matches+")",null);
         });
     }
     void endLive(LiveCamera session,String file,int id,String error){

@@ -38,7 +38,48 @@ static char internal_tray_workerThread_owned_char_array_identity_door_x[QUIRC_MA
 typedef struct {double x,y,radius;} Detection;
 static Detection observed, markers_seen[4];
 
+/* Only the codes explicitly registered for this frame participate. A
+   second physical copy of the same payload makes it unusable as an
+   identity match, without affecting independent slot reads. */
+static char internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[13][QUIRC_MAX_PAYLOAD+1];
+static Detection internal_tray_workerThread_owned_detection_array13_result_center_pixel[13];
+static int internal_tray_workerThread_owned_int_value_count_reference_element;
+
+int slot_hint(int parameter_tray_workerThread_owned_int_value_index_slot_x) {
+    if ((unsigned)parameter_tray_workerThread_owned_int_value_index_slot_x>=13 ||
+        parameter_tray_workerThread_owned_int_value_index_slot_x!=internal_tray_workerThread_owned_int_value_count_reference_element || !*input()) return 0;
+    strcpy(internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[parameter_tray_workerThread_owned_int_value_index_slot_x],input());
+    internal_tray_workerThread_owned_detection_array13_result_center_pixel[parameter_tray_workerThread_owned_int_value_index_slot_x]=(Detection){0};
+    internal_tray_workerThread_owned_int_value_count_reference_element=parameter_tray_workerThread_owned_int_value_index_slot_x+1;
+    return 1;
+}
+
+const Detection *slot_match(int parameter_tray_workerThread_owned_int_value_index_slot_x) {
+    if ((unsigned)parameter_tray_workerThread_owned_int_value_index_slot_x>=(unsigned)internal_tray_workerThread_owned_int_value_count_reference_element) return NULL;
+    const Detection *local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel =
+        &internal_tray_workerThread_owned_detection_array13_result_center_pixel[parameter_tray_workerThread_owned_int_value_index_slot_x];
+    return local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel->radius>0 ?
+        local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel : NULL;
+}
+
+static void internal_tray_workerThread_x_void_function_result_matchDevice_x(Detection parameter_tray_workerThread_owned_detection_value_input_hit_pixel) {
+    for (int local_tray_workerThread_owned_int_value_index_slot_x=0;
+         local_tray_workerThread_owned_int_value_index_slot_x<internal_tray_workerThread_owned_int_value_count_reference_element;
+         local_tray_workerThread_owned_int_value_index_slot_x++) {
+        if (strcmp(code,internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[local_tray_workerThread_owned_int_value_index_slot_x])) continue;
+        Detection *local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel =
+            &internal_tray_workerThread_owned_detection_array13_result_center_pixel[local_tray_workerThread_owned_int_value_index_slot_x];
+        if (!local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius)
+            *local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel=parameter_tray_workerThread_owned_detection_value_input_hit_pixel;
+        else if (hypot(local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->x-parameter_tray_workerThread_owned_detection_value_input_hit_pixel.x,
+                       local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->y-parameter_tray_workerThread_owned_detection_value_input_hit_pixel.y)>
+                 fmin(local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius,parameter_tray_workerThread_owned_detection_value_input_hit_pixel.radius))
+            local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius=-1;
+    }
+}
+
 void release_photo(void) {
+    internal_tray_workerThread_owned_int_value_count_reference_element=0;
     free(gray); free(stripe); free(work);
     if (qr) quirc_destroy(qr);
     gray = stripe = work = NULL;
@@ -279,8 +320,13 @@ static void internal_tray_workerThread_x_void_function_accept_recordMark_x(
     unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
     double parameter_tray_workerThread_owned_double_value_scale_k_x) {
     int local_tray_workerThread_owned_int_value_index_id_x = anchor(code);
-    if (local_tray_workerThread_owned_int_value_index_id_x == -1)
+    if (local_tray_workerThread_owned_int_value_index_id_x == -1) {
+        internal_tray_workerThread_x_void_function_result_matchDevice_x((Detection){
+            parameter_tray_workerThread_owned_structPoint_value_center_p_px.x*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px,
+            parameter_tray_workerThread_owned_structPoint_value_center_p_px.y*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
+            label_radius*parameter_tray_workerThread_owned_double_value_scale_k_x});
         return;
+    }
     unsigned local_tray_workerThread_owned_unsignedInt_value_bit_flag_x = corner_flag(local_tray_workerThread_owned_int_value_index_id_x);
     const char *local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x =
         internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code);
@@ -320,7 +366,7 @@ static void internal_tray_workerThread_x_void_function_accept_recordMark_x(
         }
     } else {
         corner[local_tray_workerThread_owned_int_value_index_id_x] = parameter_tray_workerThread_owned_structPoint_value_center_p_px;
-        if (*internal_tray_workerThread_owned_char_array_identity_door_x)
+        if (*internal_tray_workerThread_owned_char_array_identity_door_x || !strncmp(markers[0],"MOLD|12P_V1|",12))
             internal_tray_workerThread_x_void_function_capture_landmarks_x(
                 local_tray_workerThread_owned_int_value_index_id_x, parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_input_grid_x,
                 parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
@@ -578,6 +624,22 @@ int locate_step(unsigned pass) {
     calibrated=local_tray_workerThread_owned_int_value_state_resultFit_x;
     if(!calibrated)issue=-3;
     return calibrated?1:-2;
+}
+/* Raw identity is needed before allowing cross-frame continuation.
+   Keep the existing cabinet accessors restricted to calibrated frames. */
+const char *observed_cabinet(void) { return internal_tray_workerThread_owned_char_array_identity_door_x; }
+int observed_version(void) { return internal_tray_workerThread_owned_int_value_version_protocol_x; }
+int slot_resume(void) {
+    if (!gray || fatal || issue!=-1 || __builtin_popcount(count)>=3) return 0;
+    Point local_tray_workerThread_owned_point_array4_result_corner_pixel[4];
+    Matrix local_tray_workerThread_owned_matrix_value_result_orientation_x;
+    for(int local_tray_workerThread_owned_int_value_index_corner_x=0;local_tray_workerThread_owned_int_value_index_corner_x<4;local_tray_workerThread_owned_int_value_index_corner_x++) {
+        Point local_tray_workerThread_owned_point_value_input_position_millimeter=metric[local_tray_workerThread_owned_int_value_index_corner_x];
+        local_tray_workerThread_owned_point_array4_result_corner_pixel[local_tray_workerThread_owned_int_value_index_corner_x]=map(
+            local_tray_workerThread_owned_point_value_input_position_millimeter.x,local_tray_workerThread_owned_point_value_input_position_millimeter.y);
+    }
+    calibrated=square_to(local_tray_workerThread_owned_point_array4_result_corner_pixel,local_tray_workerThread_owned_matrix_value_result_orientation_x);
+    return calibrated;
 }
 int locate(void) {
     unsigned pass=0;

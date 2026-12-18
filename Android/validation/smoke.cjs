@@ -76,8 +76,8 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
  await page.emulateMedia({colorScheme:"dark"});await page.waitForTimeout(300);await shot("home-dark");
  await click("room");await shot("room-dark");await page.evaluate(()=>window.back());
  await click("photo");
- for(const id of [1,2])await page.evaluate(id=>liveFrame(window.liveTag,id,1440,1920),id);
- assert.deepEqual(await page.evaluate(()=>window.results),[[1,17,"next","AH01"],[2,17,"done","AH01"]]);
+ await page.evaluate(()=>liveFrame(window.liveTag,1,1440,1920));
+ assert.deepEqual(await page.evaluate(()=>window.results),[[1,17,"done","AH01"]]);
  await page.waitForSelector('[data-go="details"]');
  await shot("saved-dark");
  await page.emulateMedia({colorScheme:"light"});await page.waitForTimeout(300);await shot("saved");
