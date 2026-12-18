@@ -3,6 +3,7 @@
 # dependencies = ["pillow==13.0.0", "qrcode==8.2"]
 # ///
 import argparse
+import random
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from time import monotonic, time_ns
@@ -42,7 +43,11 @@ def render(args, cfg):
     cmd = [args.blender, '-b', '--factory-startup', '--python-exit-code', '1',
            '-t', str(args.threads), '-P', HERE / 'scene.py', '--', cfg]
     out = args.directory
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+    env = os.environ.copy()
+    if args.threads:
+        for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS'):
+            env[key] = str(args.threads)
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as proc:
         with (out / 'render.log').open('wb', buffering=0) as log:
             for line in proc.stdout:
                 log.write(line)
@@ -95,7 +100,16 @@ def prepare(args):
     for i in range(args.frames - 1):
         views.append(dict(theta=30 * ((i + 1) / (args.frames - 1)) ** .5,
                           phi=(i * 137.507764) % 360, fill=(.5, .725, .95)[(args.frames - 2 - i) % 3]))
-    config = dict(seed=args.seed, width=round(args.height * .75), height=args.height,
+    if args.sampling == 'stratified':
+        def strata(axis, low, high):
+            rng = random.Random(f'camera-{args.seed}-{axis}')
+            values = [low + (high-low)*(i+rng.random())/args.frames for i in range(args.frames)]
+            rng.shuffle(values)
+            return values
+
+        views = [dict(theta=t, phi=p, fill=f) for t,p,f in zip(
+            strata('theta', 0, 30), strata('phi', 0, 360), strata('fill', .5, .95))]
+    config = dict(seed=args.seed, sampling=args.sampling, device_qr_mm=17, width=round(args.height * .75), height=args.height,
                   samples=args.samples, output=str(out), views=views, codes=codes, anchors=anchors,
                   layout=str(layout), stl=str(TRAY / '01 打印件/12P_V1.stl'))
     file = out / 'config.json'
@@ -106,7 +120,7 @@ def prepare(args):
 def replay(out, ready=None):
     config = json.loads((out / 'config.json').read_text('utf8'))
     count = len(config['views'])
-    cmd = ['node', HERE / 'replay.mjs', out]
+    cmd = ['node', '--v8-pool-size=1', HERE / 'replay.mjs', out]
 
     previews = out / 'live' / str(time_ns())
     previews.mkdir(parents=True)
@@ -130,7 +144,9 @@ def replay(out, ready=None):
             gray = im.convert('L')
             preview = gray.resize((240, 320)).convert('RGB')
             publish()
-            proc.stdin.write(gray.tobytes())
+            for y in range(0, height, 256):
+                proc.stdin.write(gray.crop((0, y, width, min(height, y+256))).tobytes())
+            gray.close()
             proc.stdin.flush()
             im.thumbnail((720, 960))
             im.convert('RGB').save(out / f'{frame-1:04}-preview.jpg', quality=94)
@@ -160,6 +176,7 @@ def replay(out, ready=None):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('directory', type=lambda x: Path(x).resolve())
+    p.add_argument('--sampling', choices=['fixed','stratified'], default='fixed')
     p.add_argument('--threads', type=int, default=0)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--height', type=int, default=4000)

@@ -12,7 +12,7 @@ from uuid import uuid4
 SLOTS = ['GW'] + [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
 LIMIT = dict(pose=90, view=30, incidence=180)
 STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
-DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance_mm fill expected raw status unlocated'.split()
+DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance distance_mm height energy lightX lightY lightZ lightAngle lightDistance irradiance scene_mode fill expected raw status unlocated'.split()
 FIELDS = ['device', 'axis', 'lo', 'hi', 'viewLo', 'viewHi', 'total', 'rounds', 'rate', *STATUS, 'unlocated']
 
 
@@ -21,14 +21,27 @@ def angle(a, b):
     return math.degrees(math.acos(min(1, max(-1, dot / (math.hypot(*a)*math.hypot(*b))))))
 
 
-def geometry(points, camera):
+def geometry(points, camera, light):
     # Plane corners are TL, TR, BR, BL. Down cross right is the printed side.
     a, b, _, d = points
     u, v = [[x-y for x,y in zip(p,a)] for p in (d,b)]
     normal = [u[i-2]*v[i-1] - u[i-1]*v[i-2] for i in range(3)]
-    ray = [eye-sum(coords)/4 for eye,coords in zip(camera,zip(*points))]
+    center = [sum(coords)/4 for coords in zip(*points)]
+    ray = [eye-c for eye,c in zip(camera,center)]
     if math.hypot(*normal) and math.hypot(*ray):
-        return angle(normal,(0,0,1)), angle(normal,ray)
+        values = dict(pose=angle(normal,(0,0,1)), incidence=angle(normal,ray),
+                      energy=light.get('energy'), irradiance=None)
+        position = light.get('position_mm')
+        if position and math.dist(position,center):
+            vector = [x-y for x,y in zip(position,center)]
+            theta = angle(normal,vector)
+            distance = math.hypot(*vector)
+            values.update(zip(('lightX','lightY','lightZ'),position))
+            values.update(lightAngle=theta, lightDistance=distance)
+            if values['energy'] is not None:
+                cosine = max(0, math.cos(math.radians(theta)))
+                values['irradiance'] = values['energy']/4800 * (400/distance)**2 * cosine
+        return values
 
 
 def load(path):
@@ -77,7 +90,7 @@ def observations(batch, issues):
                 actual = values.get(slot,{})
                 item = truth.get(slot,{})
                 points = item.get('world_mm',[])
-                angles = geometry(points, camera) if len(points)==4 else None
+                angles = geometry(points, camera, meta.get('light') or {}) if len(points)==4 else None
                 if (not angles or not item.get('text') or actual.get('expected') != item['text'] or
                         actual.get('status') not in STATUS or 'rc' not in f or 'raw' not in actual):
                     issues.append(f'{ident}/{slot}: incomplete result or geometry')
@@ -92,9 +105,11 @@ def observations(batch, issues):
                 status = ('miss' if unlocated else 'multiple' if actual['status']=='multiple' else
                           'miss' if not raw else 'correct' if raw==item['text'] else
                           'wrongSlot' if any(t.get('text')==raw for t in truth.values()) else 'wrongCode')
+                heights = item.get('height_mm') or []
+                height = sum(heights)/4 if len(heights)==4 else None
                 yield dict(round=folder.name, seed=seed, sampling=cfg.get('sampling','fixed'), frame=name, slot=slot,
-                           device='gateway' if slot=='GW' else 'sensor', pose=angles[0],
-                           view=meta['theta'], incidence=angles[1], phi=meta.get('phi'),
+                           device='gateway' if slot=='GW' else 'sensor', **angles,
+                           view=meta['theta'], height=height, distance=meta.get('distance_mm'), scene_mode=meta.get('scene_mode'), phi=meta.get('phi'),
                            distance_mm=meta.get('distance_mm'), fill=meta.get('actual_fill'),
                            graySha256=f.get('graySha256'), wasmSha256=report.get('wasmSha256'),
                            expected=item['text'],raw=raw,status=status,unlocated=int(unlocated))
@@ -145,6 +160,7 @@ def compact_round(directory):
         return False
     cfg = load(folder/'config.json')
     data['config']['sampling'] = cfg.get('sampling','fixed')
+    data['config']['device_qr_mm'] = cfg.get('device_qr_mm')
     events = [json.loads(line) for line in (folder/'events.jsonl').read_text('utf8').splitlines()]
     if not events or events[-1]['stage']!='done' or any(e['seed']!=cfg['seed'] for e in events):
         return False
@@ -179,7 +195,20 @@ def compact_round(directory):
             p.rmdir()
     return True
 
+AXES = (*LIMIT, 'energy','distance','height','irradiance')
+
+
 def interval(axis, value):
+    if axis in ('energy','irradiance'):
+        base = 200 if axis=='energy' else .125
+        if value<base:
+            return 0,base
+        lower = base*2**math.floor(math.log2(value/base))
+        return lower,2*lower
+    if axis in ('distance','height'):
+        width = 50 if axis=='distance' else 5
+        lower = int(value//width)*width
+        return lower,lower+width
     start = min(int(value//5)*5,LIMIT[axis]-5)
     return start, start+5
 
@@ -187,10 +216,12 @@ def interval(axis, value):
 def curves(rows):
     groups = defaultdict(list)
     for row in rows:
-        for axis in LIMIT:
+        for axis in AXES:
+            if row.get(axis) is None:
+                continue
             groups[axis,interval(axis,row[axis])].append(row)
         groups['joint',interval('pose',row['pose'])+interval('view',row['view'])].append(row)
-    result = {axis:[] for axis in (*LIMIT,'joint')}
+    result = {axis:[] for axis in (*AXES,'joint')}
     for (axis,bounds), group in sorted(groups.items()):
         counts = Counter(r['status'] for r in group)
         result[axis].append(dict(zip(('lo','hi','viewLo','viewHi'),bounds),
@@ -221,6 +252,7 @@ def summarize(batch, output=None):
                                        for a,groups in data.items() for row in groups))
     export(out/'observations.csv',DETAIL,rows)
     duplicates = sum(msg.endswith(': duplicate') for msg in issues)
+    result['missingByAxis'] = {key: {axis:sum(r.get(axis) is None for r in rows if key=='all' or r['device']==key) for axis in AXES} for key in ('sensor','gateway','all')}
     result['sampling'] = {mode: sorted({r['round'] for r in rows if r['sampling']==mode}) for mode in sorted({r['sampling'] for r in rows})}
     result.update(issues=issues,missing=len(issues)-duplicates,duplicates=duplicates,
                   observations=len(rows),rounds=len({r['seed'] for r in rows}))

@@ -72,7 +72,7 @@ def chart(group, title, batch, result):
     curve('pose', 60, 44, 18, '摆放角')
     curve('view', 922, 49, 6, '拍摄角')
     text(24, 355, '拍摄角 ↓   ×   摆放角 →', 18, anchor='lm', bold=True)
-    if len(result['sampling']) > 1:
+    if len(result['sampling']) > 1 and 'stratified' in result['sampling']:
         ids = [int(i) for i in result['sampling']['stratified']]
         text(310, 355, '分层采样轮次 ' + ', '.join(map(str, sorted(ids))), 14, MUTED, 'lm')
     text(1210, 355, '每组 5°，含下限，末组含上限', 14, MUTED, 'rm')
@@ -99,6 +99,61 @@ def chart(group, title, batch, result):
     return image
 
 
+AXES = [('energy', '模拟灯能量 · 对数分组'), ('view', '拍摄角 · 天顶角 °'),
+        ('distance', '拍摄距离 · 镜头到盘中心 mm'), ('pose', '二维码倾角 · 码面法线相对托盘法线 °'),
+        ('height', '二维码高度 · 码心离槽底 mm'), ('incidence', '码面法线相对镜头方向夹角 °')]
+
+
+def factors(group, title, result, missing):
+    width = 1240
+    sections = [(label, sorted(group[key], key=lambda r:r['lo']), missing[key]) for key, label in AXES]
+    # Only sampled intervals are drawn. Keep enough space for each interval's exact counts.
+    per_line = 24
+    rows = sum(max(1, (len(data)+per_line-1)//per_line) for _, data, _ in sections)
+    image = Image.new('RGB', (width, 64+rows*174), '#fafbf8')
+    draw = ImageDraw.Draw(image)
+
+    def label(x, y, value, size=14, color=INK, anchor='mm', bold=False):
+        draw.text((x,y), value, font=font(size,bold), fill=color, anchor=anchor)
+
+    label(26, 31, title+'识别率', 24, anchor='lm', bold=True)
+    label(width-25, 31, f"{result['rounds']} 轮    正确数 / 样本数    仅显示有样本的区间    虚线区隔无数据段", 15, MUTED, 'rm')
+    y = 64
+    for caption, data, absent in sections:
+        for start in range(0, max(len(data),1), per_line):
+            bins = data[start:start+per_line]
+            draw.line((24,y,width-24,y), GRID)
+            label(24, y+21, caption, 17, anchor='lm', bold=True)
+            if absent:
+                label(width-25,y+21,f'缺少测量值 {absent}',14,MUTED,'rm')
+            if not bins:
+                label(width/2, y+88, '无数据', 16, MUTED)
+            else:
+                step = (width-88)/len(bins)
+                for pct in (0,50,100):
+                    yy = y+119-pct*.61
+                    label(55,yy,f'{pct}%',12,MUTED,'rm')
+                    draw.line((62,yy,width-26,yy),GRID)
+                prev = None
+                for i, row in enumerate(bins):
+                    x = 62+(i+.5)*step
+                    cy = y+119-row['rate']*.61
+                    if prev:
+                        if bins[i-1]['hi'] == row['lo']:
+                            draw.line((prev,(x,cy)),GREEN,3)
+                        else:
+                            for top in range(y+37,y+161,8):
+                                draw.line((x-step/2,top,x-step/2,top+3),'#9c8664')
+                    prev = (x,cy)
+                    draw.ellipse((x-4,cy-4,x+4,cy+4),GREEN)
+                    size = 11 if step < 62 else 13
+                    label(x,cy-14,percent(row),size+1,GREEN,bold=True)
+                    label(x,y+137,f"{row['lo']:g}–{row['hi']:g}",size,MUTED)
+                    label(x,y+157,ratio(row),size)
+            y += 174
+    return image
+
+
 GROUPS = [('sensor','传感器','angles'), ('gateway','采集器','angles-gateway'), ('all','全部设备','angles-all')]
 
 
@@ -107,6 +162,8 @@ def render(batch, output):
     for key, title, name in GROUPS:
         image = chart(result[key], title, batch, result)
         image.save(output / f'{name}.png')
+        factors(result[key], title, result, result['missingByAxis'][key]).save(
+            output / (name.replace('angles', 'curves') + '.png'))
     return result
 
 
@@ -120,18 +177,29 @@ def window(batch, output):
     root.configure(bg='#fafbf8')
     bar = tk.Frame(root, bg='#fafbf8')
     bar.pack(fill='x', padx=18, pady=6)
-    plot = tk.Label(root, bg='#fafbf8', relief='flat')
-    plot.pack()
+    plot = tk.Canvas(root, width=1240, height=min(root.winfo_screenheight()-200, 900), highlightthickness=0, bg='#fafbf8')
+    scroll = tk.Scrollbar(root, command=plot.yview)
+    scroll.pack(side='right',fill='y')
+    plot.configure(yscrollcommand=scroll.set)
+    plot.pack(fill='both',expand=True)
+    picture = plot.create_image(0,0,anchor='nw')
+    root.bind('<MouseWheel>', lambda e: plot.yview_scroll(-int(e.delta/120),'units'))
+    mode = tk.StringVar(value='curves')
     selected = tk.StringVar(value='angles')
 
     def display():
-        plot.image = tk.PhotoImage(file=str(output / (selected.get()+'.png')))
-        plot.configure(image=plot.image)
+        plot.image = tk.PhotoImage(file=str(output / (selected.get().replace('angles', mode.get())+'.png')))
+        plot.itemconfigure(picture,image=plot.image)
+        plot.configure(scrollregion=plot.bbox('all'))
 
     for _, label, name in GROUPS:
         tk.Radiobutton(bar, text=label, value=name, variable=selected, command=display,
                        font=('Microsoft YaHei UI', 10), indicatoron=False, relief='flat', padx=16,
                        bg='#fafbf8', fg=INK, selectcolor='#cce8d8').pack(side='left')
+    for name, value in [('统计曲线','curves'),('角度热图','angles')]:
+        tk.Radiobutton(bar, text=name, value=value, variable=mode, command=display,
+                       font=('Microsoft YaHei UI', 10), indicatoron=False, relief='flat', padx=16,
+                       bg='#fafbf8', fg=INK, selectcolor='#cce8d8').pack(side='right')
     tk.Button(bar, text='打开目录', command=lambda: os.startfile(output), bg='#fafbf8',
               fg=GREEN, relief='flat', font=('Microsoft YaHei UI', 10)).pack(side='right')
     previous = None

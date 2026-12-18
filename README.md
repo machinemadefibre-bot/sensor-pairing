@@ -92,7 +92,7 @@ python './交付/托盘/设计源/eva_cnc.py'
 
 ## 开发验证
 
-[光追托盘](测试工具/光追托盘/README.md) 可用 Blender 模拟设备随机落槽和多角度拍摄，再用本仓的 Android 识别核心逐帧检查错槽和漏读。
+[光追托盘](测试工具/光追托盘/README.md) 可用 Blender 模拟码面随机姿态和多角度拍摄，再用本仓的 Android 识别核心逐帧检查错槽和漏读。
 
 ~~~powershell
 node Android/validation/storage-check.mjs

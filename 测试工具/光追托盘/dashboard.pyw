@@ -15,9 +15,8 @@ from tkinter import filedialog, messagebox, ttk
 from angle_stats import compact_round
 
 HERE = Path(__file__).resolve().parent
-CPU = os.cpu_count() or 1
-PARALLEL = min(2, CPU)
-STAGES = dict(start='启动', prepare='制码', drop='投放', done='汇总', complete='完成', failed='失败')
+PARALLEL = 10
+STAGES = dict(start='启动', prepare='制码', drop='摆放', done='汇总', complete='完成', failed='失败')
 PAPER, INK, GREEN = '#fafaf7', '#202c27', '#146449'
 
 
@@ -63,7 +62,8 @@ def run_round(batch, index, seed, threads, events):
         with log.open('wb') as output, subprocess.Popen(
                 command, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 creationflags=subprocess.CREATE_NO_WINDOW,
-                env=dict(os.environ, PYTHONIOENCODING='utf-8')) as process:
+                env=dict(os.environ, PYTHONIOENCODING='utf-8', OMP_NUM_THREADS='1',
+                         OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')) as process:
             failure = ''
             for line in process.stdout:
                 output.write(line)
@@ -136,7 +136,7 @@ class Dashboard:
         side.pack(side='left', fill='y')
         tk.Label(side, text='随机轮数', bg=side['bg'], fg=INK).pack(anchor='w')
         self.count = tk.Entry(side, width=9, relief='flat', font=('Segoe UI', 18), fg=INK)
-        self.count.insert(0, '2')
+        self.count.insert(0, str(PARALLEL))
         self.count.pack(fill='x', ipady=4, pady=(8, 18))
         self.start = tk.Button(side, text='开始测试', command=self.begin, relief='flat',
                                bg=GREEN, fg='white', activebackground=INK, activeforeground='white',
@@ -149,13 +149,24 @@ class Dashboard:
         self.open.pack(side='bottom', fill='x')
         tk.Button(side, text='历史统计', command=statistics, relief='flat', bg=PAPER,
                   fg=GREEN, pady=6).pack(side='bottom', fill='x', pady=10)
-        strip = tk.Frame(root, bg=PAPER)
-        strip.pack(fill='x', padx=12, pady=(6, 0))
+        area = tk.Frame(root, bg=PAPER)
+        area.pack(fill='both', expand=True, padx=12, pady=(6, 0))
+        canvas = tk.Canvas(area, bg=PAPER, width=1032, height=396, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(area, command=canvas.yview)
+        scrollbar.pack(side='right', fill='y')
+        canvas.pack(side='left', fill='both', expand=True)
+        canvas.configure(yscrollcommand=scrollbar.set, yscrollincrement=38)
+        strip = tk.Frame(canvas, bg=PAPER)
+        canvas.create_window(0, 0, window=strip, anchor='nw')
+        strip.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+        self.canvas = canvas
         self.previews = []
         for slot in range(PARALLEL):
             pair = tk.Frame(strip, bg=PAPER)
-            pair.pack(side='left', expand=True, padx=10)
+            pair.grid(row=slot//2, column=slot%2, padx=10)
             self.previews.append((Preview(pair, 0, 'render', '渲染'), Preview(pair, 1, 'scan', '扫码')))
+        root.bind('<MouseWheel>', lambda e: canvas.yview_scroll(-int(e.delta/120)*3, 'units')
+                  if str(e.widget).startswith(str(area)) else None)
         style = ttk.Style()
         style.theme_use('clam')
         style.configure('Treeview', font=('Microsoft YaHei UI', 10), background=PAPER,
@@ -166,7 +177,7 @@ class Dashboard:
         columns = {'轮次':66, '状态':206, 'GPU 渲染':120, 'CPU 识别':120,
                    '用时':82, '正确':62, '漏读':62, '错槽':62,
                    '错码':62, '多码':62, '识别 ms':90}
-        table = self.table = ttk.Treeview(root, columns=list(columns), show='headings', height=3)
+        table = self.table = ttk.Treeview(root, columns=list(columns), show='headings', height=4)
         for name, width in columns.items():
             table.heading(name, text=name)
             table.column(name, width=width, anchor='center')
@@ -213,6 +224,8 @@ class Dashboard:
             messagebox.showerror('光追托盘', str(error))
             return
         self.batch = batch
+        self.canvas.yview_moveto(0)
+        self.next_launch = 0
         self.total = int(value)
         self.launched = self.failed = 0
         self.start.configure(state='disabled')
@@ -252,7 +265,8 @@ class Dashboard:
                 del self.active[index]
                 self.table.move(index, '', 'end')
         workers = min(PARALLEL, self.total)
-        while self.launched < self.total and len(self.active) < workers:
+        if self.launched < self.total and len(self.active) < workers and monotonic() >= self.next_launch:
+            self.next_launch = monotonic() + .85
             self.launched += 1
             index = f'{self.launched:04}'
             self.table.insert('', len(self.active), iid=index, values=(self.launched, '启动'))
@@ -262,10 +276,10 @@ class Dashboard:
             for preview in self.previews[slot]:
                 preview.show(index, self.active[index])
             Thread(target=run_round, daemon=True, args=(self.batch, index, random.randrange(2**31),
-                   max(1, (CPU-1)//workers), self.events)).start()
+                   1, self.events)).start()
         finished = self.launched - len(self.active)
         self.progress.configure(text=f'{finished} / {self.total}' + (f'  失败 {self.failed}' if self.failed else ''))
-        if self.active:
+        if finished < self.total:
             self.root.after(50, self.tick)
         else:
             self.start.configure(state='normal')
