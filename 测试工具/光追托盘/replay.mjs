@@ -13,7 +13,19 @@ const names = Object.keys(spec.slot_roi_json)
 const mold = {corners:Object.values(spec.corner_tags_json),roi:Object.values(spec.slot_roi_json)}
 const targets = names.map((_,i)=>({i,j:i}))
 const wasm = fs.readFileSync(path.join(android, 'assets/pair-simd.wasm'))
-const reader = createReader(new WebAssembly.Module(wasm))
+async function scanSlots(module, core, mold, targets, readSlots) {
+  const batch = []
+  for (const target of targets) {
+    const [hit] = readSlots(mold,[target])
+    batch.push(hit)
+    if (hit.raw && !hit.multiple && hit.point) {
+      const [x,y] = hit.point
+      console.log(JSON.stringify({hit:{slot:names[hit.i],x,y}}))
+    }
+  }
+  return batch
+}
+const reader = createReader(new WebAssembly.Module(wasm),scanSlots)
 const config = json(path.join(dir,'config.json'))
 const totals = {correct:0,miss:0,wrongCode:0,wrongSlot:0,multiple:0}
 const frames = []
@@ -32,11 +44,11 @@ for (const [index] of config.views.entries()) {
   const ms = performance.now()-start
   const results = names.map((slot,i)=>{
     const expected = slots.find(s=>s.slot===slot).text
-    const {raw='',multiple=0} = batch.find(x=>x.i===i)??{}
+    const {raw='',multiple=0,point=null} = batch.find(x=>x.i===i)??{}
     const status = multiple?'multiple':!raw?'miss':raw===expected?'correct':
       slots.some(s=>s.text===raw)?'wrongSlot':'wrongCode'
     totals[status]++
-    return {slot,expected,raw,status}
+    return {slot,expected,raw,status,point}
   })
   frames.push({file,graySha256:digest(gray),theta,phi,fill,ms,rc,mask,issue,cabinetId,results})
   console.log(JSON.stringify({totals,ms,rc,mask}))

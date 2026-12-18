@@ -279,6 +279,13 @@ def frame_board(axis,target,fill):
     bpy.context.view_layer.update()
     return distance,ratio
 
+def publish_preview(image,k,quality):
+    path=out/f"preview-{k:04d}-{quality}.png"
+    temp=path.with_suffix(".tmp.png")
+    image.save_render(str(temp))
+    temp.replace(path)
+    print("STAGE preview",k+1,path.name,flush=True)
+
 for k,view in enumerate(cfg["views"]):
     print("STAGE render",k+1,flush=True)
     theta,phi=map(math.radians,(view["theta"],view["phi"]))
@@ -292,7 +299,19 @@ for k,view in enumerate(cfg["views"]):
         row.update(face=p["face"],redrops=p["attempts"]-1,zenith_clear_corners=8,top_clear_rays=p["hits"],top_normal_z=p["nz"],motion_mm=p["motion"]*10,pose_cm=[list(r) for r in p["pose"]])
         slots.append(row)
     meta=dict(gpu=gpu,light=dict(position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_vertices_mm=[mm(v) for v in vertices_part],part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],zenith_eyes_mm=[mm(v) for v in zenith],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
+    samples=s.cycles.samples
+    s.render.resolution_x,s.render.resolution_y=240,320
+    s.cycles.samples=2
     bpy.ops.render.render()
-    bpy.data.images["Render Result"].save_render(str(out/f"{k:04d}.png"))
+    publish_preview(bpy.data.images["Render Result"],k,"low")
+    s.render.resolution_x,s.render.resolution_y=w,h
+    s.cycles.samples=samples
+    bpy.ops.render.render()
+    image_path=out/f"{k:04d}.png"
+    bpy.data.images["Render Result"].save_render(str(image_path))
+    thumbnail=bpy.data.images.load(str(image_path))
+    thumbnail.scale(240,320)
+    publish_preview(thumbnail,k,"final")
+    bpy.data.images.remove(thumbnail)
     (out/f"{k:04d}.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),"utf-8")
     print("STAGE ready",k+1,flush=True)

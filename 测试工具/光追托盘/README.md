@@ -23,6 +23,12 @@ Blender Cycles 使用 RTX 5060，优先 OptiX，其次 CUDA。每帧 PNG 和真�
 
 每轮的 events.jsonl 按时间记录状态。time 是单调时钟的秒数。gpu 是设备及后端，renderFrame 和 scanFrame 分别表示正在渲染和处理的帧号，0 表示空闲。rendered 和 scanned 是各阶段已完成帧数。done 事件在全部帧处理完并写好报告后发出。
 
+### 实时画面
+
+渲染画面先显示当前视角的低分辨率光追预览，再更新为正式渲染的缩略图。扫码画面来自送入 WASM 的同一张灰度图。两边各自标注帧号，流水处理时常相差一帧。每次单槽读出非空、无多码冲突且有定位坐标时，立即把绿点画在识别器给出的码中心。绿点只代表读到码，错码和错槽以最终报告为准。
+
+events.jsonl 中 renderPreviewFrame 和 scanPreviewFrame 从 1 开始，分别对应 renderPreview 和 scanPreview 文件。scanHits 是该帧绿点数，scanPoints 保留原图像素坐标。live 目录按每次运行分开保存扫码预览，重新回放不会覆盖旧的绿点图。
+
 ## 命令行
 
 ~~~powershell

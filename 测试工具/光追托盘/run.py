@@ -5,7 +5,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
-from time import monotonic
+from time import monotonic, time_ns
 import json
 import os
 import shutil
@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 
 import qrcode
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -56,7 +56,9 @@ def render(args, cfg):
                 frame = int(number)
                 updates = {}
                 if stage == 'render':
-                    updates = dict(renderFrame=frame)
+                    updates = dict(renderFrame=frame, renderPreview='', renderPreviewFrame=0)
+                if stage == 'preview':
+                    updates = dict(renderPreview=str(out / detail), renderPreviewFrame=frame)
                 if stage == 'ready':
                     updates = dict(renderFrame=0, rendered=frame)
                 emit(out, args.seed, args.frames, stage, frame,
@@ -106,18 +108,43 @@ def replay(out, ready=None):
     count = len(config['views'])
     cmd = ['node', HERE / 'replay.mjs', out]
 
+    previews = out / 'live' / str(time_ns())
+    previews.mkdir(parents=True)
+
     def scan(frame):
         detail = f'{frame}/{count}'
-        emit(out, config['seed'], count, 'scan', frame, detail, scanFrame=frame)
+        points = []
+
+        def publish():
+            path = previews / f'scan-{frame:04}-{len(points):02}.png'
+            temp = path.with_suffix('.tmp')
+            preview.save(temp, format='PNG')
+            temp.replace(path)
+            emit(out, config['seed'], count, 'scan', frame, detail, scanFrame=frame,
+                 scanPreview=str(path), scanPreviewFrame=frame, scanPoints=points.copy(),
+                 scanHits=len(points))
+
         with Image.open(out / f'{frame-1:04}.png') as im:
+            width, height = im.size
             assert im.size == (config['width'], config['height'])
-            proc.stdin.write(im.convert('L').tobytes())
+            gray = im.convert('L')
+            preview = gray.resize((240, 320)).convert('RGB')
+            publish()
+            proc.stdin.write(gray.tobytes())
             proc.stdin.flush()
             im.thumbnail((720, 960))
             im.convert('RGB').save(out / f'{frame-1:04}-preview.jpg', quality=94)
-        result = json.loads(proc.stdout.readline())
+        draw = ImageDraw.Draw(preview)
+        while True:
+            result = json.loads(proc.stdout.readline())
+            if 'hit' not in result:
+                break
+            hit = result['hit']
+            points.append(hit)
+            x, y = round(hit['x']*240/width), round(hit['y']*320/height)
+            draw.ellipse((x-5, y-5, x+5, y+5), fill='#32ff77', outline='#003f12')
+            publish()
         emit(out, config['seed'], count, 'scan', frame, detail, scanFrame=0, scanned=frame, **result)
-
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         with proc.stdin, ThreadPoolExecutor(max_workers=1) as cpu:
             jobs = [cpu.submit(scan, frame) for frame in (ready or range(1, count+1))]

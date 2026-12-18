@@ -83,6 +83,38 @@ def run_round(batch, index, seed, threads, events):
         events.put((index, dict(stage='failed', detail=str(error))))
 
 
+class Preview:
+    def __init__(self, parent, column, stream, title):
+        self.stream = stream
+        self.title = title
+        self.label = tk.Label(parent, bg=PAPER, fg=INK, font=('Microsoft YaHei UI', 10))
+        self.label.grid(row=0, column=column, pady=10)
+        self.canvas = tk.Canvas(parent, bg='#eef0eb', width=240, height=320, highlightthickness=0)
+        self.canvas.grid(row=1, column=column, padx=4)
+        self.picture = self.canvas.create_image(120, 160)
+        self.path = None
+
+    def show(self, index, row):
+        key = self.stream
+        current = row.get(key + 'Frame') or row.get('scanned' if key == 'scan' else 'rendered')
+        preview = row.get(key + 'PreviewFrame')
+        path = row.get(key + 'Preview') if preview == current else None
+        if path != self.path:
+            self.image = tk.PhotoImage(file=path) if path else None
+            self.canvas.itemconfigure(self.picture, image=self.image or '')
+            self.path = path
+        text = self.title if index else ''
+        if index and key == 'render':
+            text = f'第{int(index)}轮 · {text}'
+            if path and path.endswith('-low.png'):
+                text += '预览'
+        if current:
+            text += f'  {current}/{row["frames"]}'
+        if path and key == 'scan':
+            text += f'  ·  {row["scanHits"]} 码'
+        self.label.configure(text=text)
+
+
 class Dashboard:
     def __init__(self, root):
         self.root = root
@@ -104,6 +136,13 @@ class Dashboard:
         self.open = tk.Button(side, text='查看结果', command=lambda: os.startfile(self.batch),
                               state='disabled', relief='flat', bg=PAPER, fg=GREEN, pady=6)
         self.open.pack(side='bottom', fill='x')
+        strip = tk.Frame(root, bg=PAPER)
+        strip.pack(fill='x', padx=12, pady=(6, 0))
+        self.previews = []
+        for slot in range(PARALLEL):
+            pair = tk.Frame(strip, bg=PAPER)
+            pair.pack(side='left', expand=True, padx=10)
+            self.previews.append((Preview(pair, 0, 'render', '渲染'), Preview(pair, 1, 'scan', '扫码')))
         style = ttk.Style()
         style.theme_use('clam')
         style.configure('Treeview', font=('Microsoft YaHei UI', 10), background=PAPER,
@@ -114,7 +153,7 @@ class Dashboard:
         columns = {'轮次':66, '状态':206, 'GPU 渲染':120, 'CPU 识别':120,
                    '用时':82, '正确':62, '漏读':62, '错槽':62,
                    '错码':62, '多码':62, '识别 ms':90}
-        table = self.table = ttk.Treeview(root, columns=list(columns), show='headings', height=7)
+        table = self.table = ttk.Treeview(root, columns=list(columns), show='headings', height=3)
         for name, width in columns.items():
             table.heading(name, text=name)
             table.column(name, width=width, anchor='center')
@@ -167,6 +206,9 @@ class Dashboard:
         self.count.configure(state='disabled')
         self.open.configure(state='normal')
         self.table.delete(*self.table.get_children())
+        for pair in self.previews:
+            for preview in pair:
+                preview.show(None, {})
         self.tick()
 
     def tick(self):
@@ -175,6 +217,8 @@ class Dashboard:
             self.active[index].update(event)
         for index, row in list(self.active.items()):
             stage = row['stage']
+            for preview in self.previews[row['slot']]:
+                preview.show(index, row)
             elapsed = int(monotonic() - row['since'])
             totals = row.get('totals', {})
             ms = row.get('meanMs', row.get('ms'))
@@ -194,13 +238,17 @@ class Dashboard:
             self.launched += 1
             index = f'{self.launched:04}'
             self.table.insert('', len(self.active), iid=index, values=(self.launched, '启动'))
-            self.active[index] = dict(stage='start', since=monotonic())
+            used = {row['slot'] for row in self.active.values()}
+            slot = next(i for i in range(workers) if i not in used)
+            self.active[index] = dict(stage='start', since=monotonic(), slot=slot)
+            for preview in self.previews[slot]:
+                preview.show(index, self.active[index])
             Thread(target=run_round, daemon=True, args=(self.batch, index, random.randrange(2**31),
                    max(1, (CPU-1)//workers), self.events)).start()
         finished = self.launched - len(self.active)
         self.progress.configure(text=f'{finished} / {self.total}' + (f'  失败 {self.failed}' if self.failed else ''))
         if self.active:
-            self.root.after(100, self.tick)
+            self.root.after(50, self.tick)
         else:
             self.start.configure(state='normal')
             self.count.configure(state='normal')
