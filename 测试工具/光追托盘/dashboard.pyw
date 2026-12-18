@@ -3,13 +3,16 @@ import json
 import os
 import random
 import subprocess
+import sys
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
 from queue import SimpleQueue
 from threading import Thread
 from time import monotonic
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
+
+from angle_stats import compact_round
 
 HERE = Path(__file__).resolve().parent
 CPU = os.cpu_count() or 1
@@ -115,6 +118,14 @@ class Preview:
         self.label.configure(text=text)
 
 
+def statistics(batch=None):
+    if not batch:
+        batch = filedialog.askdirectory(title='选择测试批次', initialdir=HERE / '测试结果')
+    if batch:
+        return subprocess.Popen(['uv', 'run', HERE / 'angle_chart.py', batch], cwd=HERE,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 class Dashboard:
     def __init__(self, root):
         self.root = root
@@ -136,6 +147,8 @@ class Dashboard:
         self.open = tk.Button(side, text='查看结果', command=lambda: os.startfile(self.batch),
                               state='disabled', relief='flat', bg=PAPER, fg=GREEN, pady=6)
         self.open.pack(side='bottom', fill='x')
+        tk.Button(side, text='历史统计', command=statistics, relief='flat', bg=PAPER,
+                  fg=GREEN, pady=6).pack(side='bottom', fill='x', pady=10)
         strip = tk.Frame(root, bg=PAPER)
         strip.pack(fill='x', padx=12, pady=(6, 0))
         self.previews = []
@@ -230,6 +243,11 @@ class Dashboard:
             tags = (stage, 'render_failed') if row.get('render_failed') else (stage,)
             self.table.item(index, values=values, tags=tags)
             if stage in ('complete', 'failed'):
+                if stage == 'complete':
+                    try:
+                        compact_round(self.batch / index)
+                    except OSError as error:
+                        messagebox.showerror('统计归档', str(error))
                 self.failed += stage == 'failed'
                 del self.active[index]
                 self.table.move(index, '', 'end')
@@ -252,11 +270,17 @@ class Dashboard:
         else:
             self.start.configure(state='normal')
             self.count.configure(state='normal')
+            statistics(self.batch)
 
 
 if __name__ == '__main__':
     ct.windll.user32.SetProcessDPIAware()
     root = tk.Tk()
-    bind_process_tree()
-    Dashboard(root)
-    root.mainloop()
+    if '--stats' in sys.argv:
+        root.withdraw()
+        statistics(sys.argv[2] if len(sys.argv)>2 else None)
+        root.destroy()
+    else:
+        bind_process_tree()
+        Dashboard(root)
+        root.mainloop()

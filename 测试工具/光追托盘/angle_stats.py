@@ -1,0 +1,243 @@
+"""Aggregate tray recognition by measured angles. Uses only the Python standard library."""
+import argparse
+import csv
+import json
+import math
+import os
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+from uuid import uuid4
+
+SLOTS = ['GW'] + [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
+LIMIT = dict(pose=90, view=30, incidence=180)
+STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
+DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance_mm fill expected raw status unlocated'.split()
+FIELDS = ['device', 'axis', 'lo', 'hi', 'viewLo', 'viewHi', 'total', 'rounds', 'rate', *STATUS, 'unlocated']
+
+
+def angle(a, b):
+    dot = math.sumprod(a, b) if hasattr(math, 'sumprod') else sum(x*y for x,y in zip(a,b))
+    return math.degrees(math.acos(min(1, max(-1, dot / (math.hypot(*a)*math.hypot(*b))))))
+
+
+def geometry(points, camera):
+    # Plane corners are TL, TR, BR, BL. Down cross right is the printed side.
+    a, b, _, d = points
+    u, v = [[x-y for x,y in zip(p,a)] for p in (d,b)]
+    normal = [u[i-2]*v[i-1] - u[i-1]*v[i-2] for i in range(3)]
+    ray = [eye-sum(coords)/4 for eye,coords in zip(camera,zip(*points))]
+    if math.hypot(*normal) and math.hypot(*ray):
+        return angle(normal,(0,0,1)), angle(normal,ray)
+
+
+def load(path):
+    if path.is_file():
+        data = path.read_text('utf8').strip()
+        if data.endswith('}'):
+            return json.loads(data)
+
+
+def observations(batch, issues):
+    single = (batch/'stats.json').exists() or (batch/'config.json').exists() or (batch/'report.json').exists()
+    folders = [batch] if single else sorted(p for p in batch.iterdir() if p.is_dir() and
+                                            (p.name.isdecimal() or (p/'stats.json').exists() or (p/'config.json').exists() or (p/'report.json').exists()))
+    seen = set()
+    for folder in folders:
+        saved = load(folder/'stats.json') or {}
+        status_path = folder/'status.json'
+        if not saved and status_path.exists() and (load(status_path) or {}).get('stage') != 'done':
+            issues.append(f'{folder.name}: unfinished')
+            continue
+        cfg = saved.get('config') or load(folder/'config.json') or {}
+        report = saved.get('report') or load(folder/'report.json') or {}
+        frames = report.get('frames', [])
+        count = len(cfg.get('views', []))
+        if not frames:
+            issues.append(f'{folder.name}: missing report or frames')
+            continue
+        recorded = {f['file'] for f in frames}
+        for i in range(count):
+            if f'{i:04}' not in recorded:
+                issues.append(f'{folder.name}/{i:04}: missing frame')
+        for f in frames:
+            name = f['file']
+            ident = f'{folder.name}/{name}'
+            meta = saved.get('metadata',{}).get(name) or load(folder/f'{name}.json') or {}
+            camera = meta.get('camera_mm')
+            seed = meta.get('seed')
+            if (not camera or 'theta' not in meta or seed is None or
+                    seed != report.get('seed',seed) or seed != cfg.get('seed',seed) or
+                    meta['theta'] != f.get('theta',meta['theta'])):
+                issues.append(f'{ident}: missing or mismatched metadata')
+                continue
+            truth = {s['slot']: s for s in meta.get('slots',[])}
+            values = {s['slot']: s for s in f.get('results',[])}
+            for slot in SLOTS:
+                actual = values.get(slot,{})
+                item = truth.get(slot,{})
+                points = item.get('world_mm',[])
+                angles = geometry(points, camera) if len(points)==4 else None
+                if (not angles or not item.get('text') or actual.get('expected') != item['text'] or
+                        actual.get('status') not in STATUS or 'rc' not in f or 'raw' not in actual):
+                    issues.append(f'{ident}/{slot}: incomplete result or geometry')
+                    continue
+                key = (f.get('graySha256') or (seed,name,tuple(camera)),slot)
+                if key in seen:
+                    issues.append(f'{ident}/{slot}: duplicate')
+                    continue
+                seen.add(key)
+                unlocated = f['rc'] != 1
+                raw = actual['raw']
+                status = ('miss' if unlocated else 'multiple' if actual['status']=='multiple' else
+                          'miss' if not raw else 'correct' if raw==item['text'] else
+                          'wrongSlot' if any(t.get('text')==raw for t in truth.values()) else 'wrongCode')
+                yield dict(round=folder.name, seed=seed, sampling=cfg.get('sampling','fixed'), frame=name, slot=slot,
+                           device='gateway' if slot=='GW' else 'sensor', pose=angles[0],
+                           view=meta['theta'], incidence=angles[1], phi=meta.get('phi'),
+                           distance_mm=meta.get('distance_mm'), fill=meta.get('actual_fill'),
+                           graySha256=f.get('graySha256'), wasmSha256=report.get('wasmSha256'),
+                           expected=item['text'],raw=raw,status=status,unlocated=int(unlocated))
+
+
+def archive_data(folder):
+    cfg = load(folder/'config.json') or {}
+    status = load(folder/'status.json') or {}
+    report = load(folder/'report.json') or {}
+    frames = report.get('frames',[])
+    n = len(cfg.get('views',[]))
+    names = [f'{i:04}' for i in range(n)]
+    if (not n or cfg.get('output') != str(folder) or status.get('stage')!='done' or
+            status.get('scanned')!=n or status.get('rendered')!=n or
+            [f.get('file') for f in frames]!=names or status.get('totals')!=report.get('totals')):
+        return
+    issues = []
+    rows = list(observations(folder,issues))
+    if issues or len(rows)!=n*len(SLOTS) or Counter(r['status'] for r in rows)!=Counter(report['totals']):
+        return
+    events = folder/'events.jsonl'
+    if not events.is_file():
+        return
+    with events.open(encoding='utf8') as stream:
+        first = json.loads(next(stream))
+    if first['seed']!=cfg['seed'] or first['stage']!='prepare':
+        return
+    metadata = {}
+    for name in names:
+        meta = load(folder/f'{name}.json')
+        metadata[name] = {key:value for key,value in meta.items()
+                          if key not in ('anchors','board','part_vertices_mm','part_faces')}
+    return dict(config={k:cfg[k] for k in ('seed','views','width','height','samples')},
+                metadata=metadata, report=report, elapsedMs=(status['time']-first['time'])*1000)
+
+
+def compact_round(directory):
+    folder = Path(directory).absolute()
+    root = Path(__file__).resolve().parent/'测试结果'
+    if (folder.parent.parent != root or root.resolve()!=root or folder.resolve()!=folder or
+            not folder.name.isdecimal() or not re.fullmatch(r'\d{8}-\d{6}-\d{6}',folder.parent.name)):
+        return False
+    dest = folder/'stats.json'
+    if dest.exists():
+        return False
+    data = archive_data(folder)
+    if not data:
+        return False
+    cfg = load(folder/'config.json')
+    data['config']['sampling'] = cfg.get('sampling','fixed')
+    events = [json.loads(line) for line in (folder/'events.jsonl').read_text('utf8').splitlines()]
+    if not events or events[-1]['stage']!='done' or any(e['seed']!=cfg['seed'] for e in events):
+        return False
+    files = {folder/f'{name}.png' for name in SLOTS+['TL','TR','BR','BL']}
+    for name in data['metadata']:
+        files.update(folder/p for p in (f'{name}.png',f'{name}.json',f'{name}-preview.jpg',
+                                        f'preview-{name}-low.png',f'preview-{name}-final.png'))
+    live = folder/'live'
+    for event in events:
+        if event.get('scanPreview'):
+            p = Path(event['scanPreview'])
+            if (p.parent.parent==live and p.parent.name.isdecimal()
+                    and re.fullmatch(r'scan-\d+-\d+\.png',p.name)):
+                files.add(p)
+    files.update(folder/p for p in ('events.jsonl','render.log','status.json','config.json','report.json'))
+    log = folder.parent/f'{folder.name}.log'
+    if log.is_file() and log.read_bytes().startswith(b'EVENT '):
+        files.add(log)
+    temp = folder/uuid4().hex
+    with temp.open('x',encoding='utf8') as stream:
+        json.dump(data,stream,ensure_ascii=False,separators=(',',':'))
+        stream.flush()
+        os.fsync(stream.fileno())
+    temp.replace(dest)
+    if load(dest)!=data:
+        return False
+    for p in files:
+        if p.is_file() and not p.is_symlink() and p.resolve()==p:
+            p.unlink()
+    for p in [*{f.parent for f in files if f.parent.parent==live},live]:
+        if p.is_dir() and p.resolve()==p and not any(p.iterdir()):
+            p.rmdir()
+    return True
+
+def interval(axis, value):
+    start = min(int(value//5)*5,LIMIT[axis]-5)
+    return start, start+5
+
+
+def curves(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        for axis in LIMIT:
+            groups[axis,interval(axis,row[axis])].append(row)
+        groups['joint',interval('pose',row['pose'])+interval('view',row['view'])].append(row)
+    result = {axis:[] for axis in (*LIMIT,'joint')}
+    for (axis,bounds), group in sorted(groups.items()):
+        counts = Counter(r['status'] for r in group)
+        result[axis].append(dict(zip(('lo','hi','viewLo','viewHi'),bounds),
+            total=len(group),rounds=len({r['seed'] for r in group}),
+            rate=100*counts['correct']/len(group),unlocated=sum(r['unlocated'] for r in group),
+            **{k:counts[k] for k in STATUS}))
+    return result
+
+
+def export(path, fields, rows):
+    temp = path.with_suffix('.'+uuid4().hex)
+    with temp.open('w', newline='', encoding='utf-8-sig') as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    temp.replace(path)
+
+
+def summarize(batch, output=None):
+    batch = Path(batch)
+    out = Path(output) if output else batch
+    out.mkdir(parents=True,exist_ok=True)
+    issues = []
+    rows = list(observations(batch, issues))
+    result = {key:curves(r for r in rows if key=='all' or r['device']==key)
+              for key in ('sensor','gateway','all')}
+    export(out/'angles.csv',FIELDS,(dict(device=k,axis=a,**row) for k,data in result.items()
+                                       for a,groups in data.items() for row in groups))
+    export(out/'observations.csv',DETAIL,rows)
+    duplicates = sum(msg.endswith(': duplicate') for msg in issues)
+    result['sampling'] = {mode: sorted({r['round'] for r in rows if r['sampling']==mode}) for mode in sorted({r['sampling'] for r in rows})}
+    result.update(issues=issues,missing=len(issues)-duplicates,duplicates=duplicates,
+                  observations=len(rows),rounds=len({r['seed'] for r in rows}))
+    temp = out / uuid4().hex
+    temp.write_text(json.dumps(result,ensure_ascii=False,indent=2),'utf8')
+    temp.replace(out/'angles.json')
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('batch',type=Path)
+    parser.add_argument('--output',type=Path)
+    parser.add_argument('--compact', action='store_true')
+    args = parser.parse_args()
+    if args.compact:
+        folders = sorted(p for p in args.batch.iterdir() if p.is_dir() and p.name.isdecimal())
+        print('Compacted',sum(compact_round(p) for p in folders))
+    stats = summarize(args.batch, args.output)
+    print({k:stats[k] for k in ('rounds','observations','missing','duplicates')})
