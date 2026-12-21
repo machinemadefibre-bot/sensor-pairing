@@ -1,6 +1,6 @@
 # 传感器配对 · Android 工程
 
-**1.7.1（28）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
+**1.7.2（29）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
@@ -38,7 +38,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 [LiveCamera.java](app/LiveCamera.java) 在原生视图中打开相机并以 `SurfaceView` 显示预览。优先选择后摄，根据整盘或单码的目标比例选择可用预览尺寸，将 NV21 缓冲交给相机线程。WebView 的本地资源桥只公开当前帧的亮度平面。相册导入仍通过系统文件选择器读取。
 
 1. [station.uts](uni-x/src/pages/pair/station.uts) 中的 `shoot` 记录项目、配电室、柜号、模板、目标与盘次，再用 `Host.capture(one, tag, slots)` 请求取景。`one` 标识单码模式，`slots` 按本盘物理槽位标记启用位置。实时扫码只在当前取景会话有效时处理结果。
-2. [Main.java](app/Main.java) 通知页面 `liveFrame(tag, id, width, height, matches, focal)`。[web.js](uni-x/src/platform/web.js) 从本机路径 `/live/<id>` 获取灰度数据。`focal` 为 Camera1 水平视场角和原始预览宽度换算的像素焦距，未知时传 0。`matches` 中的每个 `[slot, x, y]` 均来自 [CodeTrack.java](app/CodeTrack.java) 对本帧实际图案的连续匹配。角标 TL、TR、BR、BL 用 −1 至 −4，设备用逻辑点位索引，GW 为 0。
+2. [Main.java](app/Main.java) 通知页面 `liveFrame(tag, id, width, height, matches, focal, motion)`。[web.js](uni-x/src/platform/web.js) 从本机路径 `/live/<id>` 获取灰度数据。`focal` 为 Camera1 水平视场角和原始预览宽度换算的像素焦距，未知时传 0。`matches` 中的每个 `[slot, x, y]` 均来自 [CodeTrack.java](app/CodeTrack.java) 对本帧实际图案的连续匹配。角标 TL、TR、BR、BL 用 −1 至 −4，设备用逻辑点位索引，GW 为 0。`motion` 单独携带帧间旋转信息，缺失时为 `null`。
 3. 带号角标和旧版无号标准角标初定位都至少实读三个不同方位。旧版无号角标需要先选柜。定位成功后，[tray.js](uni-x/src/domain/tray.js) 中的 `liveTray` 按本次取景、柜体、盘次和点位累积有效原码，用盘面毫米坐标保存实测位置。暂时看不见的点仍可随画面投影显示。同槽出现多码，或已读点随后读到不同原码，均保留为冲突，交由核验处理。
 4. 仍有缺槽时，`ready` 允许点 **核验**。当本盘所需点位都有效且已确认盘次，`done` 直接采纳当前累计快照。手动核验和单码补扫仍检查新的预览帧，单码还须连续两次得到相同目标与原码。宿主按令牌与帧号返回接收的 JPEG，页面取出同一编号的累计结果。仅保存这一帧，取景期间所有画面不会拼成合成图。
 5. `advance` 检查完整性、柜号和寄存器地址。首盘通过后自动进入第二盘取景。相册导入可继续选择第二张图。多盘共用物理槽，第二盘按逻辑位置 A5 至 C6 接续，GW 只取第一盘。全部通过即写入点表。更正时在副本上处理，完整结果提交前保留上一次的记录。
@@ -47,9 +47,13 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption, scanned)` 返回原生相机。`caption` 显示已判定的柜号或当前异常，`scanned` 更新托盘小图。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
 
-### 绿点随动
+### 陀螺仪辅助识别和绿点随动
 
-[Gyro.java](app/Gyro.java) 在两次视觉更新之间，根据三轴陀螺仪测得的角速度和镜头像素焦距短时修正取景绿点。相机预览以到帧回调的时间戳对齐传感器。每次更新都从最近的视觉坐标开始，最多外推 100 毫秒。到期保持最后显示位置，直至新视觉帧纠偏或清空。预测不写入匹配点、识别结果或配对记录。缺少可用陀螺仪或焦距时按视觉坐标显示。陀螺仪不能单独测出手机平移。
+[Gyro.java](app/Gyro.java) 按相机预览回调到达的时间对齐三轴角速度。连续采样覆盖前后两帧时，结合相机朝向和像素焦距，将相对旋转转换为原始图像坐标的 3×3 矩阵。[LiveCamera.java](app/LiveCamera.java) 传入 `{from, matrix}`。页面仅在 `from` 与上一有效分析帧编号相符时使用这个矩阵。缺少传感器或焦距、采样中断或画面失去跟踪时，继续按图像识别。
+
+[motion.h](engine/motion.h) 结合前帧托盘投影和这次旋转，估计角标及已知唯一设备码在当前帧的搜索区域。[assist.h](engine/assist.h) 也据此调整整盘和单码的局部补读位置。识别器仍需在当前图像中读取标签并核验。预测坐标不会成为实测匹配点，也不会直接点亮进度或写入台账。陀螺仪不能单独测出手机平移。
+
+取景绿点在两次视觉更新之间最多外推 100 毫秒，到期保持最后显示位置，直至新视觉帧纠偏或清空。只要角速度采样连续，识别用的两帧间隔可以超过这个显示时限。
 
 ### 取景进度小图
 
@@ -59,7 +63,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 ## 角标离开画面后如何续扫
 
-每次初定位通过后，[scan.js](uni-x/src/domain/scan.js) 将先前有效设备中可唯一确定的原码传给 `slot_hint`，用 `slot_match` 获取当前帧重新解出的中心。相同原码出现在多个槽时，不能仅凭码文定位，仍可使用原生层连续核对过的图案。历史投影只负责显示绿点，不参与新点匹配。
+每次初定位通过后，[scan.js](uni-x/src/domain/scan.js) 将先前有效设备中可唯一确定的原码传给 `slot_hint`，用 `slot_match` 获取当前帧重新解出的中心。相同原码出现在多个槽时，不能仅凭码文定位，仍可使用原生层连续核对过的图案。历史投影可辅助显示和搜索，只有实测位置参与新点匹配。
 
 角标不足时，`continueTray` 以当前重新读到的码和原生匹配点估计画面平移、旋转与缩放，保留已有透视关系。至少三个分布足够分散的非共线点、过半数匹配一致、可见角标一致且无同分歧义后，才尝试 `slot_resume`。只有通过几何复核才继续读槽。相同布局和相同设备出现在另一块盘时，若画面中没有可辨别的柜号，无法单靠设备码区分实物。
 

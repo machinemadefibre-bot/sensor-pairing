@@ -37,6 +37,7 @@ static char internal_tray_workerThread_owned_char_array_identity_door_x[QUIRC_MA
    is a quarter diagonal of the decoded symbol, excluding quiet zones. */
 typedef struct {double x,y,radius;} Detection;
 static Detection observed, markers_seen[4];
+static double internal_motion_workerThread_owned_double_array57_state_projection_x[57];
 
 /* Only the codes explicitly registered for this frame participate. A
    second physical copy of the same payload makes it unusable as an
@@ -82,6 +83,7 @@ static void internal_candidate_workerThread_x_void_function_result_detect_x(int)
 static void internal_assist_workerThread_x_void_function_result_clear_x(void);
 static void internal_candidate_workerThread_x_void_function_result_clear_x(void);
 void release_photo(void) {
+    memset(internal_motion_workerThread_owned_double_array57_state_projection_x,0,sizeof internal_motion_workerThread_owned_double_array57_state_projection_x);
     internal_candidate_workerThread_x_void_function_result_clear_x();
     internal_assist_workerThread_x_void_function_result_clear_x();
     internal_tray_workerThread_owned_int_value_count_reference_element=0;
@@ -627,6 +629,7 @@ static void internal_candidate_workerThread_x_void_function_result_scanPolarity_
     qr->finder_span=0;
 }
 
+#include "motion.h"
 /* Pass numbers start at zero. A zero result requests the next pass.
    Keep all overlapping tiles and rechecks even after finding four tags. */
 int locate_step(unsigned pass) {
@@ -661,6 +664,7 @@ int locate_step(unsigned pass) {
     qr->finder_span=0;
     if (fatal) return fatal;
     internal_candidate_workerThread_x_void_function_result_scanPolarity_x();
+    if (internal_motion_workerThread_owned_double_array57_state_projection_x[8]) internal_motion_workerThread_x_void_function_result_search_x();
     if (fatal) return fatal;
     if (*internal_tray_workerThread_owned_char_array_identity_door_x && __builtin_popcount(count)<3) {
         internal_tray_workerThread_x_void_function_search_searchNeighbours_x();

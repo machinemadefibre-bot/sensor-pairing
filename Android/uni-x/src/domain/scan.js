@@ -61,10 +61,19 @@ export function createReader(module,forkSlots) {
     return result
   }
 
-  function readSlot(mold,{i,j,guide}){
+  function setMotion(rotation,matrix,anchors=[]){
+    const address=C.external_motion_workerThread_borrowed_double_functionPtr_result_acquireProjection_x()
+    const view=new Float64Array(C.memory.buffer,address,57)
+    view.set(rotation)
+    if(matrix)view.set(matrix,9)
+    for(const [a,index] of anchors)view.set(a.world,18+3*index)
+  }
+
+  function readSlot(mold,{i,j,guide,projection}){
     const r=mold.roi[j]
     const ptr=C.read_slot(j,r.x,r.y,r.width,r.height)
     if(!ptr)throw Error("图像内存不足")
+    if(projection)setMotion(projection.rotation,projection.matrix)
     return {i,...symbol(ptr,j,guide)}
   }
 
@@ -99,7 +108,7 @@ export function createReader(module,forkSlots) {
     }
   }
 
-  async function scan(source,mold,targets,pause,lock){
+  async function scan(source,mold,targets,pause,lock,rotation){
     const {width,height}=source
     const size=width+" × "+height
     async function runSteps(step){
@@ -118,7 +127,8 @@ export function createReader(module,forkSlots) {
         const ptr=pause ? (await runSteps(C.single_step)>0 ? C.single_result() : 0) : C.single()
         if(!ptr)throw Error("图像缓冲不足")
         if(pause)await pause()
-        const [x,y,r]=lock?.guide??[]
+        const [x,y,r]=lock?.guide??(rotation&&lock?.point)??[]
+        if(rotation&&r)setMotion(rotation)
         return {...symbol(ptr,-1,r&&[x,y,x+r,y],markerCodec),size}
       }
       setVolume(mold,width,height,source.focal)
@@ -130,6 +140,7 @@ export function createReader(module,forkSlots) {
         if(anchors.some(b=>a!==b&&a.raw===b.raw))continue
         if(put(a.raw)&&C.slot_hint(hints.size))hints.set(a,hints.size)
       }
+      if(rotation)setMotion(rotation,lock.matrix,hints)
       const sharp=C.focus()
       let rc=pause ? await runSteps(C.locate_step) : C.locate()
       const mask=C.corner_mask(),observations=mold.corners.map((_,i)=>coordinates(C.detected(i)))
@@ -160,8 +171,10 @@ export function createReader(module,forkSlots) {
       if(rc===1&&source.gray)matrix=Array.from(new Float64Array(C.memory.buffer,C.slot_matrix(),9))
       let batch=[]
       if(rc===1){
-        if(lock?.guides&&cabinetId===lock.cabinetId&&cabinetVersion===lock.cabinetVersion)
-          targets=targets.map(t=>({...t,guide:lock.guides[t.j]}))
+        if(lock?.guides&&cabinetId===lock.cabinetId&&cabinetVersion===lock.cabinetVersion){
+          const projection=rotation&&{rotation,matrix:lock.matrix}
+          targets=targets.map(t=>lock.guides[t.j]?{...t,guide:lock.guides[t.j],projection}:t)
+        }
         if(pause){
           for(const target of targets){
             await pause()
@@ -177,8 +190,9 @@ export function createReader(module,forkSlots) {
     }finally{C.release_photo()}
   }
 
-  function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal){
-    return scan({gray,width,height,focal},mold,targets,pause,lock)
+  function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal,motion){
+    const rotation=lock&&motion?.length===9&&motion.every(Number.isFinite)?motion:null
+    return scan({gray,width,height,focal},mold,targets,pause,lock,rotation)
   }
   return {C,read,put,scan,scanLive,setVolume,setMarkers,readSlots}
 }

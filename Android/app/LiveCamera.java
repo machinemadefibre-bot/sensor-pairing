@@ -35,6 +35,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private int reviewId,scanned;
     private final HandlerThread thread=new HandlerThread("Preview");
     private final Handler camera;
+    private final Runnable analysisTimeout=this::sendFrame;
     private volatile boolean closed;
     private volatile Frame input;
 
@@ -90,10 +91,13 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private final class Frame {
         final int id=sequence.incrementAndGet();
         final byte[] data;
+        final long stamp;
+        Gyro.Pose pose;
+        String anchors;
         final Motion motion=new Motion();
         Mark[] marks;
-        boolean ready,confirm,matched,swap,anchored,lost;
-        Frame(byte[] data){this.data=data;}
+        boolean ready,confirm,matched,swap,anchored,lost,waiting;
+        Frame(byte[] data,long stamp){this.data=data;this.stamp=stamp;}
         void positions(String json,Frame prior)throws JSONException{
             JSONArray list=new JSONArray(json);
             marks=new Mark[list.length()];
@@ -293,6 +297,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         if(age<0 || age>Gyro.WINDOW)return;
         float[] rate=event.values;
         float[] shifted=gyro.sample(event.timestamp,rate[0],rate[1],rate[2]);
+        if(input!=null && input.waiting && !gyro.pending(input.stamp))sendFrame();
         if(shifted!=null){
             float[] visual=gyro.visual;
             long time=gyro.time;
@@ -323,6 +328,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     }
     private void orient(int display){
         if(gyro!=null)gyro.clear();
+        sendFrame();
         int angle=rotation=previewRotation(display);
         lens.setDisplayOrientation(angle);
         ui(()->{
@@ -388,11 +394,33 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             });
         }
         if(input==null){
-            input=new Frame(data);
+            input=new Frame(data,time);
             input.anchored=!single && decoded!=null && decoded.motion.valid;
-            main.analyze(this,input.id,width,height,focal,input.anchored?decoded.matches():"[]");
+            input.anchors=input.anchored?decoded.matches():"[]";
+            input.waiting=true;
+            // A new gyro sample closes the interval containing this frame.
+            // Keep preview tracking live; never extrapolate a missing interval.
+            long left=time+Gyro.WINDOW-SystemClock.elapsedRealtimeNanos();
+            if(gyro!=null && gyro.pending(time) && left>0)
+                camera.postDelayed(analysisTimeout,(left+999_999)/1_000_000);
+            else sendFrame();
         }else free.addLast(data);
         if(tracking)requestFrame();
+    }
+    private void sendFrame(){
+        Frame frame=input;
+        if(closed || finishing || frame==null || !frame.waiting)return;
+        frame.waiting=false;
+        camera.removeCallbacks(analysisTimeout);
+        String motion="null";
+        if(gyro!=null && SystemClock.elapsedRealtimeNanos()-frame.stamp<Gyro.WINDOW){
+            frame.pose=gyro.pose(frame.stamp);
+            if(decoded!=null && !frame.lost){
+                double[] h=gyro.matrix(decoded.pose,frame.pose);
+                if(h!=null)motion="{\"from\":"+decoded.id+",\"matrix\":"+Arrays.toString(h)+"}";
+            }
+        }
+        main.analyze(this,frame.id,width,height,focal,frame.anchors,motion);
     }
     InputStream read(String id){
         Frame frame=input;
@@ -409,8 +437,12 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     }
     void result(int id,String points,String action,String label,int progress){
         submit(()->{
-            if(input==null || input.id!=id)return;
+            if(input==null || input.waiting || input.id!=id)return;
             if("stop".equals(action)){fail(null);return;}
+            // A weak frame can retain old tracks for display, not for a
+            // motion hint. Only directly consecutive analysis frames pair.
+            if(decoded!=null)decoded.pose=null;
+            if(!(single?"next":"ready").equals(action))input.pose=null;
             // A manual selection owns its frame until the fresh preview arrives.
             if(decoded!=null && decoded.confirm){free.addLast(input.data);input=null;return;}
             boolean complete=!single && "done".equals(action);

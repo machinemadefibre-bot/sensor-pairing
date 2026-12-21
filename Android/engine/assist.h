@@ -27,13 +27,12 @@ static void internal_assist_workerThread_x_void_function_result_begin_x(
    for a close-up (-1), in sensor pixels. Project both so rotation and
    perspective do not distort the zoom estimate. A null return keeps
    the full read unchanged. The payload is borrowed until the next read. */
-const char *retry_region(int parameter_assist_workerThread_owned_int_value_index_slot_x,
+static const char *internal_assist_workerThread_borrowed_char_functionPtrConst_result_readRegion_byte(
+                         int parameter_assist_workerThread_owned_int_value_index_slot_x,
                          double parameter_assist_workerThread_owned_double_value_input_horizontal_x,
                          double parameter_assist_workerThread_owned_double_value_input_vertical_x,
                          double parameter_assist_workerThread_owned_double_value_input_edgeHorizontal_x,
                          double parameter_assist_workerThread_owned_double_value_input_edgeVertical_x) {
-    if (internal_assist_workerThread_owned_int_value_index_slot_x==-2 || parameter_assist_workerThread_owned_int_value_index_slot_x!=internal_assist_workerThread_owned_int_value_index_slot_x) return NULL;
-    internal_assist_workerThread_x_void_function_result_clear_x();
     double local_assist_workerThread_owned_double_value_input_halfWidth_x=internal_assist_workerThread_owned_point_value_state_halfExtent_x.x;
     double local_assist_workerThread_owned_double_value_input_halfHeight_x=internal_assist_workerThread_owned_point_value_state_halfExtent_x.y;
     Point local_assist_workerThread_owned_point_value_state_center_pixel={parameter_assist_workerThread_owned_double_value_input_horizontal_x,parameter_assist_workerThread_owned_double_value_input_vertical_x};
@@ -86,9 +85,39 @@ const char *retry_region(int parameter_assist_workerThread_owned_int_value_index
         if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),LOCAL,
             local_assist_workerThread_owned_double_value_state_step_pixel,local_assist_workerThread_owned_double_value_input_halfWidth_x,local_assist_workerThread_owned_double_value_input_halfHeight_x,0,&local_assist_workerThread_owned_point_value_state_origin_pixel);
     }
-    if (!parameter_assist_workerThread_owned_int_value_index_slot_x && !*payload && unresolved && !ambiguity) ambiguity=2;
     if (*payload && parameter_assist_workerThread_owned_int_value_index_slot_x>=0)
         internal_candidate_workerThread_x_void_function_result_store_x(internal_assist_workerThread_owned_point_value_state_center_millimeter.x,internal_assist_workerThread_owned_point_value_state_center_millimeter.y);
-    if (*payload || ambiguity) internal_candidate_workerThread_x_void_function_result_clear_x();
     return payload;
+}
+
+const char *retry_region(int parameter_assist_workerThread_owned_int_value_index_slot_x,
+                         double parameter_assist_workerThread_owned_double_value_input_horizontal_x,
+                         double parameter_assist_workerThread_owned_double_value_input_vertical_x,
+                         double parameter_assist_workerThread_owned_double_value_input_edgeHorizontal_x,
+                         double parameter_assist_workerThread_owned_double_value_input_edgeVertical_x) {
+    if (internal_assist_workerThread_owned_int_value_index_slot_x==-2 || parameter_assist_workerThread_owned_int_value_index_slot_x!=internal_assist_workerThread_owned_int_value_index_slot_x) return NULL;
+    internal_assist_workerThread_x_void_function_result_clear_x();
+    const char *local_assist_workerThread_borrowed_char_ptrConst_result_payload_byte=NULL;
+    /* A tray crop is always checked against this frame's calibrated
+       volume, including when its search centre came from the gyro. */
+    if (internal_motion_workerThread_owned_double_array57_state_projection_x[8]) {
+        Point local_assist_workerThread_owned_point_value_state_prediction_x=internal_motion_workerThread_x_point_function_result_predict_pixel(
+            (Point){parameter_assist_workerThread_owned_double_value_input_horizontal_x,parameter_assist_workerThread_owned_double_value_input_vertical_x},parameter_assist_workerThread_owned_int_value_index_slot_x>=0);
+        Point local_assist_workerThread_owned_point_value_state_endpoint_x=internal_motion_workerThread_x_point_function_result_predict_pixel(
+            (Point){parameter_assist_workerThread_owned_double_value_input_edgeHorizontal_x,parameter_assist_workerThread_owned_double_value_input_edgeVertical_x},parameter_assist_workerThread_owned_int_value_index_slot_x>=0);
+        if (parameter_assist_workerThread_owned_int_value_index_slot_x>=0) {
+            local_assist_workerThread_owned_point_value_state_prediction_x=internal_candidate_workerThread_x_point_function_result_unproject_millimeter(local_assist_workerThread_owned_point_value_state_prediction_x);
+            local_assist_workerThread_owned_point_value_state_endpoint_x=internal_candidate_workerThread_x_point_function_result_unproject_millimeter(local_assist_workerThread_owned_point_value_state_endpoint_x);
+        }
+        local_assist_workerThread_borrowed_char_ptrConst_result_payload_byte=
+            internal_assist_workerThread_borrowed_char_functionPtrConst_result_readRegion_byte(parameter_assist_workerThread_owned_int_value_index_slot_x,
+            local_assist_workerThread_owned_point_value_state_prediction_x.x,local_assist_workerThread_owned_point_value_state_prediction_x.y,local_assist_workerThread_owned_point_value_state_endpoint_x.x,local_assist_workerThread_owned_point_value_state_endpoint_x.y);
+    }
+    if (!*payload && !ambiguity)
+        local_assist_workerThread_borrowed_char_ptrConst_result_payload_byte=
+            internal_assist_workerThread_borrowed_char_functionPtrConst_result_readRegion_byte(parameter_assist_workerThread_owned_int_value_index_slot_x,
+            parameter_assist_workerThread_owned_double_value_input_horizontal_x,parameter_assist_workerThread_owned_double_value_input_vertical_x,parameter_assist_workerThread_owned_double_value_input_edgeHorizontal_x,parameter_assist_workerThread_owned_double_value_input_edgeVertical_x);
+    if (!parameter_assist_workerThread_owned_int_value_index_slot_x && !*payload && unresolved && !ambiguity) ambiguity=2;
+    if (*payload || ambiguity) internal_candidate_workerThread_x_void_function_result_clear_x();
+    return local_assist_workerThread_borrowed_char_ptrConst_result_payload_byte;
 }

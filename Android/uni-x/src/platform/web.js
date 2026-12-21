@@ -115,13 +115,13 @@ function liveCamera(host,module,reader,received){
     const abort=new AbortController(),{signal}=abort
     const recent=new Map()
     current={tag,abort,recent}
-    let worker,reply,busy=false,lock=null
+    let worker,reply,busy=false,lock=null,reference
     let background=typeof Worker==="function"
     signal.onabort=()=>{
       worker?.terminate()
       reply?.()
     }
-    function submit(gray,width,height,lock,focal){
+    function submit(gray,width,height,lock,focal,motion){
       return new Promise(resolve=>{
         reply=resolve
         const source=worker?{}:{module}
@@ -130,14 +130,14 @@ function liveCamera(host,module,reader,received){
           worker.onmessage=e=>reply(e.data)
           worker.onerror=worker.onmessageerror=e=>{e.preventDefault();reply()}
         }
-        worker.postMessage({...source,gray,width,height,mold,targets,lock,focal},[gray.buffer])
+        worker.postMessage({...source,gray,width,height,mold,targets,lock,focal,motion},[gray.buffer])
       }).catch(()=>null).finally(()=>{reply=null})
     }
     async function pause(){
       await new Promise(resolve=>setTimeout(resolve,0))
       if(signal.aborted)throw Error("识别已停止")
     }
-    window.liveFrame=async (request,id,width,height,matches=[],focal=0)=>{
+    window.liveFrame=async (request,id,width,height,matches=[],focal=0,motion=null)=>{
       if(request!==tag||signal.aborted||busy)return
       busy=true
       try{
@@ -145,7 +145,12 @@ function liveCamera(host,module,reader,received){
         if(signal.aborted)return
         const gray=new Uint8Array(bytes)
         const basis=lock&&{...lock,matches}
-        const result=background?await submit(gray,width,height,basis,focal):await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis,focal)
+        // A retained tray transform can span a weak frame. A gyro delta
+        // only applies to its specific immediately preceding image.
+        const rotation=reference!=null&&motion?.from===reference?motion.matrix:null
+        reference=undefined
+        const result=background?await submit(gray,width,height,basis,focal,rotation):
+          await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis,focal,rotation)
         if(signal.aborted)return
         if(!result){
           worker?.terminate()
@@ -157,7 +162,9 @@ function liveCamera(host,module,reader,received){
         if(result.error)throw Error(result.error)
         const decision=judge(result,width,height,matches)
         const {points,action,caption="",scanned=-1}=decision
-        lock=targets?decision.lock:result.potential&&{guide:result.potential}
+        lock=targets?decision.lock:result.potential?{guide:result.potential}:
+          points.length&&action==="next"?{point:result.point}:null
+        if(lock&&(targets?action==="ready"&&result.rc===1:action==="next"))reference=id
         if(decision.clear)recent.clear()
         // A tap can race with the next preview callback. Keep results by
         // frame ID until the host returns the exact archived frame.

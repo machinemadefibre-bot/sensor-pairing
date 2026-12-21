@@ -115,10 +115,10 @@ public final class Main extends Activity {
         if(isDestroyed() || !"".equals(file)&&!isPhoto(file))return;
         browser.evaluateJavascript("received("+JSONObject.quote(file)+","+JSONObject.quote(tag)+")",null);
     }
-    void analyze(LiveCamera session,int id,int width,int height,double focal,String matches){
+    void analyze(LiveCamera session,int id,int width,int height,double focal,String matches,String motion){
         runOnUiThread(()->{
             if(session==live)browser.evaluateJavascript("liveFrame("+JSONObject.quote(session.tag)+
-                ","+id+","+width+","+height+","+matches+","+focal+")",null);
+                ","+id+","+width+","+height+","+matches+","+focal+","+motion+")",null);
         });
     }
     void endLive(LiveCamera session,String file,int id,String error){
