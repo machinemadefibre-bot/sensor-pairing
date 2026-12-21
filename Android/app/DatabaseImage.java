@@ -1,4 +1,4 @@
-package cn.kevinho.thermopair;
+package net.chint.testsensorpairing;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;

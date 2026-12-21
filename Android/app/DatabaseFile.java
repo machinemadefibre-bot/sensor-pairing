@@ -1,4 +1,4 @@
-package cn.kevinho.thermopair;
+package net.chint.testsensorpairing;
 
 import java.io.*;
 import java.nio.file.*;

@@ -1,4 +1,4 @@
-package cn.kevinho.thermopair;
+package net.chint.testsensorpairing;
 
 import android.Manifest;
 import android.app.Activity;

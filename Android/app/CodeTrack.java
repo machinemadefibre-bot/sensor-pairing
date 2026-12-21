@@ -1,4 +1,4 @@
-package cn.kevinho.thermopair;
+package net.chint.testsensorpairing;
 
 // Match only the centre of an already decoded symbol. The template is always
 // sampled from that frame, so a lost symbol cannot drift onto its neighbour.
