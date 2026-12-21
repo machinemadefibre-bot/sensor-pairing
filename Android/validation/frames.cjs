@@ -19,8 +19,8 @@ async function bench(browser,dir){
   await page.addInitScript(()=>{
     window.Host={
       ready(){window.ready=performance.now()},
-      read(){return ""},readDatabase(){return ""},
-      write(){return true},writeDatabase(){return true},writeDatabasePages(){return true},discard(){},
+      readDatabase(){return ""},
+      writeDatabase(){return true},writeDatabasePages(){return true},discard(){},
       choose(){
         window.measured=null
         requestAnimationFrame(()=>{

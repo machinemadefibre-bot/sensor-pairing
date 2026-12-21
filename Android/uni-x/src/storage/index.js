@@ -203,18 +203,12 @@ export async function openStore(host, initialState, seed) {
         throw Error("台账损坏或数据库版本不兼容")
       version = scalar(db,"SELECT max(catalog_revision) FROM t_catalog_revision")
     } else {
-      const text = host.read()
-      if (text == null) throw Error("旧台账读取失败")
-      const old = text === "" ? initialState : JSON.parse(text)
-      if (old.paused === undefined) old.paused = []
-      checkState(old)
+      checkState(initialState)
       version = 1
-      for (const r of [old.draft,...old.paused,...old.records]) if (r.photos.length) r.catalog_revision ??= version
       db.run(schema)
       commit(run => {
         saveConfiguration(run,version,seed)
-        write(run,frame(old))
-        if (text && !originalFieldsEqual(old,readState(db))) throw Error("旧台账迁移校验失败")
+        write(run,frame(initialState))
       })
     }
     reload()

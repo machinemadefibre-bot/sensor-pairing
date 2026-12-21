@@ -1,6 +1,6 @@
 # 传感器配对 · Android 工程
 
-**1.7.0（27）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
+**1.7.1（28）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
@@ -25,7 +25,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 | 页面和状态 | [index.uvue](uni-x/src/pages/pair/index.uvue)、[station.uts](uni-x/src/pages/pair/station.uts)。首页按项目、配电室和柜号联动选柜，下方选择点数。HBuilderX 5.39 使用 uni-app x Web 目标编译，Android WebView 在本地加载。 |
 | 识别 | [scan.js](uni-x/src/domain/scan.js) 将取景灰度平面直接传给 WASM，相册路径每批送入至多 128 行 RGBA。[pixels.h](engine/pixels.h) 处理灰度、滤波和双线性采样，[grid.h](engine/grid.h) 补读模糊二维码的码元，[vision.c](engine/vision.c) 编排角标、多尺度分槽和单码复核。[model.c](engine/model.c) 解析原码并核验设备类型，[binding.c](engine/binding.c) 决定分盘映射、冲突及接受条件。 |
 | 配置 | [默认值](uni-x/src/domain/defaults.json) 提供标准 12 槽几何和首次建库配置。[catalog.js](uni-x/src/domain/catalog.js) 将点位与码制规则编译为当前可用的模板。活动草稿首次接收整盘结果后固定修订号。 |
-| 台账 | [数据存储](数据存储.md) 记录方案六表和日志、迁移、差量页校验与恢复。SQLite 是业务持久化来源。JS 状态用于本次编辑。照片仍保留私有文件引用。 |
+| 台账 | [数据存储](数据存储.md) 记录方案六表和日志、建库、差量页校验与恢复。台账只从 `pairing.sqlite` 读取，首次建库使用初始状态和内置配置。JS 状态用于本次编辑。照片仍保留私有文件引用。 |
 | 导入导出 | [contracts/catalog.js](uni-x/src/contracts/catalog.js) 验证结构，[contracts/ports.js](uni-x/src/contracts/ports.js) 投影已锁定记录并预留适配器，[sheets.js](uni-x/src/contracts/sheets.js) 生成工作表，[export.js](uni-x/src/platform/export.js) 调用宿主保存。 |
 | Android 宿主 | [Main.java](app/Main.java)、[LiveCamera.java](app/LiveCamera.java)、[CodeTrack.java](app/CodeTrack.java)、[DatabaseFile.java](app/DatabaseFile.java) 与 [DatabaseImage.java](app/DatabaseImage.java)。仅使用相机权限。页面从本地资源读取，运行时没有服务器依赖。 |
 
@@ -33,7 +33,7 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 ## 选柜与取景
 
-[projects.json](uni-x/src/domain/projects.json) 为首页提供东厂区和西厂区共 8 面柜的只读备选项。新库仅把首个项目、配电室和电压等级填入空白草稿。旧库启动沿用已保存位置。相同项目、配电室、柜号下已有的草稿、台账和清单优先。待配清单从 [东厂区](../交付/项目清单/东厂区.csv) 或 [西厂区](../交付/项目清单/西厂区.csv) 导入对应项目，原清单项保持不变。
+[projects.json](uni-x/src/domain/projects.json) 为首页提供东厂区和西厂区共 8 面柜的只读备选项。新库仅把首个项目、配电室和电压等级填入空白草稿。已有 SQLite 台账启动时沿用已保存位置。相同项目、配电室、柜号下已有的草稿、台账和清单优先。待配清单从 [东厂区](../交付/项目清单/东厂区.csv) 或 [西厂区](../交付/项目清单/西厂区.csv) 导入对应项目，原清单项保持不变。
 
 [LiveCamera.java](app/LiveCamera.java) 在原生视图中打开相机并以 `SurfaceView` 显示预览。优先选择后摄，根据整盘或单码的目标比例选择可用预览尺寸，将 NV21 缓冲交给相机线程。WebView 的本地资源桥只公开当前帧的亮度平面。相册导入仍通过系统文件选择器读取。
 

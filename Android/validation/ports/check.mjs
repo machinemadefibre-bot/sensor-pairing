@@ -59,10 +59,10 @@ await init({useOldExtensionFunctions:false})
 globalThis.initSqlJs = init
 let image, writable=true
 const host = {
-  read:()=>JSON.stringify(sample),readDatabase:()=>image??"",
+  readDatabase:()=>image??"",
   writeDatabase:v=>{if(writable)image=v;return writable}
 }
-const store = await openStore(host,{},seed)
+const store = await openStore(host,sample,seed)
 const ids = store.state.records.map(r=>r.cabinet_id)
 assert.equal(new Set(ids).size,3)
 for (const r of store.state.records) {
@@ -108,7 +108,7 @@ assert.deepEqual(store.pending(),pending)
 assert.deepEqual(await online.synchronize(),[pending[0].event_id])
 assert.deepEqual(store.pending(),[])
 store.close()
-const restored=await openStore(host,{},seed)
+const restored=await openStore(host,fixture(0),seed)
 assert.deepEqual(restored.pending(),[])
 const config = new URL("../../../交付/接口与数据规范/catalog-patch.example.json",import.meta.url)
 const patch = readCatalog(readFileSync(config,"utf8"))

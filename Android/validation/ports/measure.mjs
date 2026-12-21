@@ -27,9 +27,9 @@ await init({useOldExtensionFunctions:false})
 globalThis.initSqlJs = init
 let image,body
 const store = await openStore({
-  read:()=>JSON.stringify(sample),readDatabase:()=>image??"",
+  readDatabase:()=>image??"",
   writeDatabase:v=>{image=v;return true}
-},{},seed)
+},sample,seed)
 globalThis.Host = {save:(name,mime,text)=>{body = text}}
 const records = store.state.records
 const all = records.map(r=>r.cabinet_id)

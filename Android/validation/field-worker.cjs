@@ -32,7 +32,7 @@ async function main(){
     })
     await page.addInitScript(()=>{
       window.results=[]
-      window.Host={read:()=>'',readDatabase:()=>localStorage.db||'',writeDatabase:s=>{localStorage.db=s;return true},ready:()=>window.ready=true,capture:(one,tag)=>window.token=tag,discard:()=>window.discarded=true}
+      window.Host={readDatabase:()=>localStorage.db||'',writeDatabase:s=>{localStorage.db=s;return true},ready:()=>window.ready=true,capture:(one,tag)=>window.token=tag,discard:()=>window.discarded=true}
       const W=window.Worker
       window.Worker=class extends W{
         constructor(...args){super(...args);this.addEventListener('message',e=>window.results.push(e.data))}

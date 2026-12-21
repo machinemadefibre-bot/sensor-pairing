@@ -13,10 +13,10 @@ function memory() {
   const {heapUsed,external,rss} = process.memoryUsage()
   return {heapUsed,external,rss}
 }
-const input = JSON.stringify(fixture())
+const input = fixture()
 let image = Buffer.alloc(0), writes = 0, traffic = 0
 const host = {
-  readDatabase: () => image.toString("base64"), read: () => input,
+  readDatabase: () => image.toString("base64"),
   writeDatabasePages(s) {image=patched(image,s);writes++;traffic+=s.length;return true},
   writeDatabase(s) {image=Buffer.from(s,"base64");writes++;traffic+=s.length;return true}
 }
@@ -24,9 +24,9 @@ const startMem = memory(), start = now()
 await init({useOldExtensionFunctions:false})
 globalThis.initSqlJs = init
 const loaded = now()
-const open = () => openStore(host,{},seed)
+const open = () => openStore(host,input,seed)
 let store = await open()
-const migrated = now()
+const created = now()
 const imageSize = image.length
 store.close()
 const reboot = []
@@ -56,8 +56,8 @@ store.close()
 store = await open()
 assert.deepEqual(store.state.records,state.records)
 console.log(JSON.stringify({
-  node:process.version,host:"Memory, base64 page bridge",size:{legacyBytes:Buffer.byteLength(input),dbBytes:imageSize,endBytes:image.length,base64CharsPerEdit:traffic/100},
-  writes, idleWrites, timeMs:{wasm:ms(loaded-start),migration:ms(migrated-loaded),reopenMedian:median(reboot),readOneMedian:median(one),
+  node:process.version,host:"Memory, base64 page bridge",size:{dbBytes:imageSize,endBytes:image.length,base64CharsPerEdit:traffic/100},
+  writes, idleWrites, timeMs:{wasm:ms(loaded-start),create:ms(created-loaded),reopenMedian:median(reboot),readOneMedian:median(one),
     read100Median:median(all),noopMedian:median(noop),saveMedian:median(save),saveFirst20Median:median(save.slice(0,20)),
     saveLast20Median:median(save.slice(-20)),saveP95:ms([...save].sort((a,b)=>a-b)[94])},
   bytes:{startMem,loadedMem,finalMem}

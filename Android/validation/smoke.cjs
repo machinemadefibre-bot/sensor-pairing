@@ -24,7 +24,7 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
    return route.fulfill({path:name==="fixture.jpg"?png:core&&!process.env.PAIR_WEB?path.join(base,"assets",name):path.join(web,name)});
  });
  await page.addInitScript(()=>{window.Host={
-    ready(){},read(){return localStorage.state||""},write(s){localStorage.state=s;return true;},
+    ready(){},
     readDatabase(){return localStorage.sql||""},
     writeDatabase(s){localStorage.sql=s;return true;},
     save(name,type,contents){window.download={name,type,contents};},discard(file){window.dropped=file},savePhoto(file){window.chosen=file},
@@ -104,8 +104,8 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
  assert.match(await page.innerText(".sheet"),/柜号不符.*AH01/);
  assert.equal(await page.locator(".grid").count(),0);
  assert.deepEqual(errors,[]);console.log("OFFLINE_UI_PASS");
- const state=await page.evaluate(()=>({db:localStorage.sql,legacy:localStorage.state}));
- if(state.db)fs.writeFileSync(path.join(out,"used.sqlite"),Buffer.from(state.db,'base64'))
- if(state.legacy)fs.writeFileSync(path.join(out,"legacy.json"),state.legacy)
+ const image=await page.evaluate(()=>localStorage.sql);
+ assert(image)
+ if(process.env.PAIR_OUT)fs.writeFileSync(path.join(out,"used.sqlite"),Buffer.from(image,'base64'))
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

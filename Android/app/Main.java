@@ -8,7 +8,6 @@ import android.graphics.Insets;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.AtomicFile;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -24,7 +23,6 @@ public final class Main extends Activity {
     private WebView browser;
     private FrameLayout root;
     private volatile LiveCamera live;
-    private AtomicFile data;
     private DatabaseFile database;
     private boolean single, loaded, resumed, granted;
     private int slots;
@@ -35,7 +33,6 @@ public final class Main extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        data=new AtomicFile(new File(getFilesDir(),"records.json"));
         database=new DatabaseFile(new File(getFilesDir(),"pairing.sqlite"));
         pendingOutput=new File(getCacheDir(),"outgoing");
         getWindow().setDecorFitsSystemWindows(false);
@@ -207,13 +204,6 @@ public final class Main extends Activity {
         @JavascriptInterface public void choose(boolean text,String tag) {
             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(text?"*/*":"image/*");
             runOnUiThread(()->{if(!text)photoTag=tag;startActivityForResult(i,text?IMPORT:ALBUM);});
-        }
-        @JavascriptInterface public String read(){
-            if(!data.getBaseFile().exists())return "";
-            try {
-                byte[] bytes=data.readFully();
-                return bytes.length==0?null:new String(bytes,UTF_8);
-            } catch(IOException e){return null;}
         }
         @JavascriptInterface public String readDatabase(){ return database.read(); }
         @JavascriptInterface public boolean writeDatabase(String encoded){ return database.save(encoded,false); }

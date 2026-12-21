@@ -7,12 +7,11 @@ import {fixture,patched} from "./storage-fixture.mjs"
 
 const SQL = await init({useOldExtensionFunctions:false})
 globalThis.initSqlJs = init
-const open = host => openStore(host,fixture(0),seed)
-function file(legacy, image) {
+const open = (host,initial=fixture(0)) => openStore(host,initial,seed)
+function file(image) {
   return {
-    legacy, image, fail:false, reads:0, writes:0,
+    image, fail:false, writes:0,
     readDatabase(){return this.image?.toString("base64") ?? ""},
-    read(){this.reads++; return this.legacy},
     writeDatabase(s){return this.replace(Buffer.from(s,"base64"))},
     writeDatabasePages(s){return this.replace(patched(this.image,s))},
     replace(bytes){
@@ -24,31 +23,22 @@ function file(legacy, image) {
   }
 }
 
-// 1.1.2 retains an imported row even after the same cabinet has been signed off.
 // Verify nested fields by independent source traversal, including sparse points.
 function retained(before, after) {
   if (before === null || typeof before !== "object") return assert.equal(after,before)
   if (Array.isArray(before)) assert.equal(after.length,before.length)
   for (const key of Object.keys(before)) retained(before[key],after[key])
 }
-async function migrate(text) {
-  const f = file(text)
-  const failed = file(text)
-  failed.fail = true
-  await assert.rejects(open(failed))
-  assert.equal(failed.writes,0)
-  assert.equal(failed.legacy,text)
-  const old = JSON.parse(text)
-  let s = await open(f)
-  retained(old,s.state)
+async function reopen(f,initial) {
+  let s = await open(f,initial)
+  if (initial) retained(initial,s.state)
   const before = s.snapshot()
   assert(s.save(s.state))
   s.close()
-  f.legacy = "{"
   s = await open(f)
   assert.deepEqual(s.snapshot(),before)
-  retained(old,s.state)
-  assert.deepEqual([f.reads,f.writes],[1,1])
+  if (initial) retained(initial,s.state)
+  assert.equal(f.writes,initial ? 1 : 0)
   const native = new SQL.Database(f.image)
   assert.deepEqual(native.exec("PRAGMA foreign_key_check"),[])
   assert.equal(native.exec("PRAGMA integrity_check")[0].values[0][0],"ok")
@@ -56,11 +46,11 @@ async function migrate(text) {
   return [s,f]
 }
 if (process.argv[2]) {
-  const [s] = await migrate(readFileSync(process.argv[2],"utf8"))
-  console.log("APK migration",s.state.records.map(r=>[r.cabinet,r.installed]),s.state.draft.cabinet)
+  const [s] = await reopen(file(readFileSync(process.argv[2])))
+  console.log("APK SQLite reopened",s.state.records.length,"records")
   s.close()
 }
-for (const bad of [file("{"),file("{}"),file(null),file("",Buffer.from("bad sqlite"))]) {
+for (const bad of [Object.assign(file(),{fail:true}),file(Buffer.from("bad sqlite"))]) {
   await assert.rejects(open(bad))
   assert.equal(bad.writes,0)
 }
@@ -74,11 +64,11 @@ r.points[1].note = "人工复核"
 r.finish = "finish.jpg"
 r.config[1] = {phase:"A",label:"触臂",type:1,offset:0}
 old.queue.push({project:r.project,room:r.room,cabinet:r.cabinet,name:"清单原名"})
-old.draft = {...old.draft,cabinet:r.cabinet,points:[null,{raw:"复核中"}],photos:["draft.jpg"]}
+old.draft = {...old.draft,cabinet:r.cabinet,points:[null,{raw:"复核中"}],photos:["draft.jpg"],catalog_revision:1}
 old.paused.push({...old.draft,cabinet:"AH03",pass:1,stage:"second",events:[{at:r.pairedAt,action:"第一盘"}]})
 old.intent = "finish"
 old.selected = 0
-const [store,f] = await migrate(JSON.stringify(old))
+const [store,f] = await reopen(file(),old)
 assert.equal(store.state.queue[0].cabinet_id,store.state.records[0].cabinet_id)
 assert.equal(store.state.draft.catalog_revision,1)
 const ids = store.state.records.map(r=>r.cabinet_id)
@@ -111,8 +101,8 @@ reopened.close()
 // Bounded state model. Two cabinets share one room. Each component's absolute
 // value is its revision, positive means waiting for ack, negative means synced.
 // Explore both orderings of ack and edit, failure and reboot at every prefix.
-const base = file(JSON.stringify(fixture(2)))
-const initial = await open(base)
+const base = file()
+const initial = await open(base,fixture(2))
 const keys = initial.state.records.map(r=>r.cabinet_id)
 initial.close()
 const states = new Map([["1,1",base.image]])
@@ -123,7 +113,7 @@ for (const [key,image] of states) {
     const actions = ["ack1","ack2","rejectAck","rejectEdit","reboot"]
     if (Math.abs(current[i])===1) actions.push("edit")
     for (const action of actions) {
-      const host = file(null,image)
+      const host = file(image)
       const s = await open(host)
       const expected = current.slice()
       host.fail = action.startsWith("reject")
@@ -151,7 +141,6 @@ for (const [key,image] of states) {
       const after = await open(host)
       check(after)
       after.close()
-      assert.equal(host.reads,0)
       if (expected.join()===key) assert.strictEqual(host.image,image)
       if (!states.has(expected.join())) states.set(expected.join(),host.image)
       transitions++

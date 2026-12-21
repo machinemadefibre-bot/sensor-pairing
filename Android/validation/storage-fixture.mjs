@@ -1,5 +1,5 @@
 import {crc32} from "node:zlib"
-// 1.1.2 本地台账的独立测试样本。照片仅引用文件名。
+// 在隔离的 SQLite 库中生成台账样本。照片只引用文件名。
 export function fixture(count = 100) {
   const draft = {
     project: "城南站", room: "配电室 1", cabinet: "", name: "", mode: 5,
