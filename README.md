@@ -11,7 +11,7 @@
 
 [Android 与制码工具使用说明](交付/传感器配对使用说明.md)
 
-Android 1.6.3 支持三个角标初定位。斜拍时，应用以托盘平面上下各 10 毫米的槽体判断设备码归属。整盘扫码时，取景框底部右侧的托盘小图显示本盘累计进度。移动手机分区取景时，每读到一个有效设备码，对应槽位就会亮起绿点。已读设备码可辅助后续定位，整盘读齐并通过核验后自动接收。应用按点位保存记录，同一设备编号可在多个点位复用。Windows 自定义整盘支持[设备 ID 与安装位置两列输入](交付/制码工具/样张/分盘与自定义/CUSTOM.tsv)。安装位置显示在摆盘图中，不写入二维码。
+Android 1.7.0 支持三个角标初定位。取景时，陀螺仪在两次视觉更新之间短时修正绿点位置，识别与配对仍以视觉结果为准。斜拍时，应用以托盘平面上下各 10 毫米的槽体判断设备码归属。整盘扫码时，取景框底部右侧的托盘小图显示本盘累计进度。移动手机分区取景时，每读到一个有效设备码，对应槽位就会亮起绿点。已读设备码可辅助后续定位，整盘读齐并通过核验后自动接收。应用按点位保存记录，同一设备编号可在多个点位复用。Windows 自定义整盘支持[设备 ID 与安装位置两列输入](交付/制码工具/样张/分盘与自定义/CUSTOM.tsv)。安装位置显示在摆盘图中，不写入二维码。
 
 ## 从源码构建
 
@@ -59,6 +59,8 @@ Get-FileHash './交付/传感器配对.apk' -Algorithm SHA256
 ~~~
 
 首次运行默认在当前用户的 .android 目录生成 thermopair-v1.p12 和受 Windows 用户保护的口令文件。已有签名可在运行前用 PAIR_KEYSTORE 指向仓库外的 PKCS#12 文件，按提示输入口令。覆盖安装原版需要原签名。新生成的密钥只能用于自己的构建和后续升级。PAIR_APK 可指定其他 APK 输出路径。
+
+WeChat QRCode 的 SSD 检测与 SR 超分权重已编入 C 头文件。用 Python 运行 [weights.py](Android/models/wechat/weights.py) 可从仓库内的固定版本模型离线重建权重，详见[移植与复核](Android/models/wechat/模型移植与复核.md)和[原始许可](Android/models/wechat/model/LICENSE)。
 
 只重建识别核心可运行 python Android/wasm.py。脚本把 engine 和 vendor/quirc 的 C 文件分别编为 assets/pair.wasm 与 assets/pair-simd.wasm。两者均不入库。SQLite 使用 [sql.js 1.17.0](https://github.com/sql-js/sql.js/tree/v1.17.0) 的固定发行文件，JS、WASM 和 MIT 许可一起放在 Android/uni-x/src/static。quirc、jsmn、qrcodegen 和 wasm3 的许可证或版权声明保存在各端 vendor 目录及上游源文件中。
 

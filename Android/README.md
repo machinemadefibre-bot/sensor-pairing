@@ -1,6 +1,6 @@
 # 传感器配对 · Android 工程
 
-**1.6.3（26）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
+**1.7.0（27）**　包名 `cn.kevinho.thermopair`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
@@ -47,6 +47,10 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 
 实时结果通过 `Host.liveResult(tag, id, JSON.stringify(points), action, caption, scanned)` 返回原生相机。`caption` 显示已判定的柜号或当前异常，`scanned` 更新托盘小图。定位结果的 `cabinet_id()` 返回去除角位前缀的完整身份，`cabinet_version()` 返回角标协议版本。角标位掩码的低四位依次为 TL、TR、BR、BL。
 
+### 绿点随动
+
+[Gyro.java](app/Gyro.java) 在两次视觉更新之间，根据三轴陀螺仪测得的角速度和镜头像素焦距短时修正取景绿点。相机预览以到帧回调的时间戳对齐传感器。每次更新都从最近的视觉坐标开始，最多外推 100 毫秒。到期保持最后显示位置，直至新视觉帧纠偏或清空。预测不写入匹配点、识别结果或配对记录。缺少可用陀螺仪或焦距时按视觉坐标显示。陀螺仪不能单独测出手机平移。
+
 ### 取景进度小图
 
 整盘取景时，[LiveCamera.java](app/LiveCamera.java) 在底部黑边右侧绘制四角、采集器和三列四排的托盘小图。单码取景不绘制。`slots` 和 `scanned` 的第 0 位对应 GW，第 1 至 12 位按 A1、B1、C1 至 A4、B4、C4 排列。第二盘按实际摆放的第一排或前两排显示。`scanned` 的第 13 至 16 位依次对应 TL、TR、BR、BL。传入 −1 表示不更新。
@@ -91,6 +95,14 @@ uni-app x Web 页面  →  station.uts  →  domain/catalog.js
 每个启用槽均使用 8、16、12 像素/毫米的原图校正采样，配合局部阈值和两档反锐化。角标、分槽与补扫还会使用不带固定偏置的局部均值，再查同一画面上对比度很低的二维码。读出单码后继续查找同槽其他标签，出现冲突即阻断。识别效果、实际耗时与验证范围见[开发验证](../README.md#开发验证)。
 
 1.5.2 在分槽时保留原始读数。小码随取景方向改变后，校正采样点可能落在不同位置。未读到码时，[vision.c](engine/vision.c) 先从原图四邻域增强边缘，再尝试沿两轴平移半个采样间距。归属判定会把偏移换算回原坐标。[slots.h](engine/slots.h) 为分槽裁图额外保留一圈源像素。检测到额外寻像图形时，即使已有读数，12 像素/毫米一档仍会复查细节，防止遗漏同槽冲突。
+
+## 小码、反色和跨帧补读
+
+[hybrid.h](engine/hybrid.h) 参考 ZXing HybridBinarizer 的分块阈值算法。识别核心对亮底深码和深底亮码分别尝试解码，并复核同一位置是否出现不同标签。[candidate.h](engine/candidate.h) 和 [enhance.h](engine/enhance.h) 管理候选区域和增强处理。微信官方 WeChat QRCode 的 SSD 检测和 SR 超分模型采用原始权重，由 [wechat_detector.h](engine/wechat_detector.h) 和 [wechat_sr.h](engine/wechat_sr.h) 以纯 C 执行。SSD 提供位置，SR 提供增强像素，二维码原文须由解码器读出并通过业务校验。
+
+实时取景借鉴 ML Kit 提供潜在条码位置的做法。若当前帧既没有解出原文，也未发现冲突，[assist.h](engine/assist.h) 的 `potential()` 可返回未解码候选的中心与半径。整盘由 [tray.js](uni-x/src/domain/tray.js) 把候选转换到盘面毫米坐标，单扫由 [web.js](uni-x/src/platform/web.js) 保留像素位置。下一帧仍先完整扫描。只有未读出且没有冲突时，`retry_region()` 才能用这次提示对当前帧局部补读。候选不点亮进度、不参与定位、不写入配对记录。取消取景、失去定位或换盘时不沿用旧提示。
+
+APK 不包含微信 SDK、OpenCV 运行库、ZXing SDK 或 Google ML Kit SDK。两个识别内核各自内嵌所需权重，许可及修改说明统一收录在 [licenses.txt](assets/licenses.txt)。从 [原模型重建权重](models/wechat/模型移植与复核.md) 时，在 `Android/models/wechat` 运行 `python weights.py` 即可。原始 Caffe 文件、转换脚本和复核工具均不会打入 APK。
 
 ## 线程调度与回退
 

@@ -157,7 +157,7 @@ function liveCamera(host,module,reader,received){
         if(result.error)throw Error(result.error)
         const decision=judge(result,width,height,matches)
         const {points,action,caption="",scanned=-1}=decision
-        lock=decision.lock
+        lock=targets?decision.lock:result.potential&&{guide:result.potential}
         if(decision.clear)recent.clear()
         // A tap can race with the next preview callback. Keep results by
         // frame ID until the host returns the exact archived frame.

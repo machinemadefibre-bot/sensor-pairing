@@ -47,20 +47,25 @@ export function createReader(module,forkSlots) {
       if(!put(p.tag)||!C.set_marker(i,p.x,p.y))throw Error("模具角标设置错误")
   }
 
-  function point(marker){
-    const p=C.detected(marker)
+  function coordinates(p){
     return p ? Array.from(new Float64Array(C.memory.buffer,p,3)) : null
   }
 
-  function symbol(ptr,decoder=codec){
-    return {raw:read(ptr,decoder),multiple:C.multiple(),point:point(-1)}
+  function symbol(ptr,slot,guide,decoder=codec){
+    // The normal full read always runs first. A hint can only request
+    // another decode of the current pixels after an unambiguous miss.
+    if(guide)ptr=C.retry_region(slot,...guide)||ptr
+    const result={raw:read(ptr,decoder),multiple:C.multiple(),point:coordinates(C.detected(-1))}
+    const candidate=!result.raw&&!result.multiple&&C.potential?.()
+    if(candidate)result.potential=coordinates(candidate)
+    return result
   }
 
-  function readSlot(mold,{i,j}){
+  function readSlot(mold,{i,j,guide}){
     const r=mold.roi[j]
     const ptr=C.read_slot(j,r.x,r.y,r.width,r.height)
     if(!ptr)throw Error("图像内存不足")
-    return {i,...symbol(ptr)}
+    return {i,...symbol(ptr,j,guide)}
   }
 
   function setVolume(mold,width,height,focal=0){
@@ -113,7 +118,8 @@ export function createReader(module,forkSlots) {
         const ptr=pause ? (await runSteps(C.single_step)>0 ? C.single_result() : 0) : C.single()
         if(!ptr)throw Error("图像缓冲不足")
         if(pause)await pause()
-        return {...symbol(ptr,markerCodec),size}
+        const [x,y,r]=lock?.guide??[]
+        return {...symbol(ptr,-1,r&&[x,y,x+r,y],markerCodec),size}
       }
       setVolume(mold,width,height,source.focal)
       const anchors=lock?.anchors??[]
@@ -126,7 +132,7 @@ export function createReader(module,forkSlots) {
       }
       const sharp=C.focus()
       let rc=pause ? await runSteps(C.locate_step) : C.locate()
-      const mask=C.corner_mask(),observations=mold.corners.map((_,i)=>point(i))
+      const mask=C.corner_mask(),observations=mold.corners.map((_,i)=>coordinates(C.detected(i)))
       const corners=observations.filter(Boolean)
       let tracked=false,matrix
       if(rc===-1&&lock){
@@ -140,7 +146,7 @@ export function createReader(module,forkSlots) {
         })
         for(const a of anchors){
           const p=hints.has(a)&&C.slot_match(hints.get(a))
-          const hit=p?Array.from(new Float64Array(C.memory.buffer,p,3)):tracks.get(a.i)
+          const hit=coordinates(p)??tracks.get(a.i)
           if(hit)pairs.push({world:a.world,point:hit})
         }
         const fitted=continueTray(lock.matrix,pairs)
@@ -149,9 +155,13 @@ export function createReader(module,forkSlots) {
           if(C.slot_resume()){tracked=true;rc=1}
         }
       }
+      const cabinetId=tracked?lock.cabinetId:read(C.cabinet_id(),markerCodec)
+      const cabinetVersion=tracked?lock.cabinetVersion:C.cabinet_version()
       if(rc===1&&source.gray)matrix=Array.from(new Float64Array(C.memory.buffer,C.slot_matrix(),9))
       let batch=[]
       if(rc===1){
+        if(lock?.guides&&cabinetId===lock.cabinetId&&cabinetVersion===lock.cabinetVersion)
+          targets=targets.map(t=>({...t,guide:lock.guides[t.j]}))
         if(pause){
           for(const target of targets){
             await pause()
@@ -163,9 +173,7 @@ export function createReader(module,forkSlots) {
         }
       }
       if(pause)await pause()
-      return {sharp,rc,batch,corners,size,matrix,tracked,mask,issue:C.corner_issue(),
-        cabinetId:tracked?lock.cabinetId:read(C.cabinet_id(),markerCodec),
-        cabinetVersion:tracked?lock.cabinetVersion:C.cabinet_version()}
+      return {sharp,rc,batch,corners,size,matrix,tracked,mask,issue:C.corner_issue(),cabinetId,cabinetVersion}
     }finally{C.release_photo()}
   }
 

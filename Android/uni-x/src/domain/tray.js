@@ -31,6 +31,7 @@ export function liveTray(targets,first,identify,accept){
     const linked=lock&&(!gap||visible)
     if(rc===-1){
       if(!visible)lock=null
+      else if(lock?.guides)lock={...lock,guides:undefined}
       gap=true
       // Before localization the visible corners are only a preview.
       return {lock,points:markers(frame),action:"track",scanned:basis?scanned:frame.mask<<13,
@@ -63,7 +64,7 @@ export function liveTray(targets,first,identify,accept){
       const p=project(matrix,world)
       if(p&&p[0]>=0&&p[1]>=0&&p[0]<width&&p[1]<height)points.push([...p,true,i,false])
     }
-    const seen=[]
+    const seen=[],guides=[]
     for(const {i,j} of targets){
       const p=frame.batch.find(v=>v.i===i)
       if(!p)continue
@@ -77,6 +78,12 @@ export function liveTray(targets,first,identify,accept){
           measured.set(i,point)
         }
         seen.push(item)
+      }else if(!raw&&p.potential&&changed&&!devices.has(i)){
+        // A crop request lasts for the next registered frame only. It has
+        // no identity and never enters measured, devices or the snapshot.
+        const [x,y,r]=p.potential
+        const center=project(unmap,p.potential),edge=project(unmap,[x+r,y,r])
+        if(center&&edge)guides[j]=[center[0],center[1],edge[0],edge[1]]
       }
     }
     // Before the tray has changed, even a valid reused position may still
@@ -111,6 +118,7 @@ export function liveTray(targets,first,identify,accept){
     }
     const action=!changed?"swap":complete?"done":"ready"
     lock={matrix,cabinetId,cabinetVersion,anchors}
+    if(guides.length)lock.guides=guides
     return {action,caption:label,points,lock,scanned,
       snapshot:{...basis,batch,sharp:frame.sharp,size:frame.size}}
   }

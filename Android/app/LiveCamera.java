@@ -2,6 +2,10 @@ package cn.kevinho.thermopair;
 
 import android.graphics.*;
 import android.hardware.Camera;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.hardware.display.DisplayManager;
 import android.media.ExifInterface;
 import android.os.*;
@@ -14,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.json.*;
 
 @SuppressWarnings("deprecation")
-final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,DisplayManager.DisplayListener {
+final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,DisplayManager.DisplayListener,SensorEventListener {
     private static final AtomicInteger sequence=new AtomicInteger();
     private static final int GREEN=0xff27e679;
     private final Main main;
@@ -38,6 +42,8 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private final Camera.CameraInfo info=new Camera.CameraInfo();
     private final ArrayDeque<byte[]> free=new ArrayDeque<>();
     private Camera lens;
+    private SensorManager sensors;
+    private Gyro gyro;
     private int width,height,rotation;
     private double focal;
     private boolean bright,queued,skipQueued,finishing;
@@ -256,10 +262,42 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             focal=angle>0 && angle<180 ? width/(2*Math.tan(Math.toRadians(angle)*.5)) : 0;
             if(light)ui(()->torch.setVisibility(VISIBLE));
             orient(display);
-            lens.setPreviewCallbackWithBuffer((data,c)->submit(()->preview(data)));
+            lens.setPreviewCallbackWithBuffer((data,c)->{
+                // Camera1 provides no exposure timestamp. Mark arrival before
+                // the work queue, using the same clock as SensorEvent.timestamp.
+                long time=SystemClock.elapsedRealtimeNanos();
+                submit(()->preview(data,time));
+            });
             lens.startPreview();
+            startGyro();
             requestFrame();
         });
+    }
+    private void startGyro(){
+        if(!(focal>0) || !Double.isFinite(focal))return;
+        SensorManager manager=main.getSystemService(SensorManager.class);
+        Sensor sensor=manager==null?null:manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        if(sensor!=null && manager.registerListener(this,sensor,SensorManager.SENSOR_DELAY_GAME,camera)){
+            sensors=manager;
+            gyro=new Gyro(width,height,focal,info.orientation,info.facing==Camera.CameraInfo.CAMERA_FACING_FRONT);
+        }
+    }
+    private void stopGyro(){
+        if(sensors!=null)sensors.unregisterListener(this);
+        sensors=null;gyro=null;
+    }
+    @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
+    @Override public void onSensorChanged(SensorEvent event){
+        if(closed || finishing || gyro==null)return;
+        long age=SystemClock.elapsedRealtimeNanos()-event.timestamp;
+        if(age<0 || age>Gyro.WINDOW)return;
+        float[] rate=event.values;
+        float[] shifted=gyro.sample(event.timestamp,rate[0],rate[1],rate[2]);
+        if(shifted!=null){
+            float[] visual=gyro.visual;
+            long time=gyro.time;
+            ui(()->overlay.predict(visual,shifted,time));
+        }
     }
     private void toggleLight(){
         Camera.Parameters p=lens.getParameters();
@@ -284,6 +322,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         });
     }
     private void orient(int display){
+        if(gyro!=null)gyro.clear();
         int angle=rotation=previewRotation(display);
         lens.setDisplayOrientation(angle);
         ui(()->{
@@ -322,7 +361,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             freshFrame();
         });
     }
-    private void preview(byte[] data)throws IOException{
+    private void preview(byte[] data,long time)throws IOException{
         queued=false;
         if(data==null){fail("相机预览不可用");return;}
         if(skipQueued){
@@ -339,8 +378,10 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             int id=decoded.ready?decoded.id:0;
             String label=decoded.swap?"已换盘":"核验";
             tracking=points.length>0 || decoded.ready;
+            float[] shifted=gyro==null?null:gyro.anchor(time,points);
             ui(()->{
                 overlay.setPoints(points);
+                if(shifted!=null)overlay.predict(points,shifted,time);
                 reviewId=id;
                 if(id!=0 && !TextUtils.equals(review.getText(),label))review.setText(label);
                 review.setVisibility(id!=0?VISIBLE:INVISIBLE);
@@ -375,6 +416,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
             boolean complete=!single && "done".equals(action);
             if(!complete && input.lost){
                 free.addLast(input.data);free.addLast(decoded.data);input=decoded=null;
+                if(gyro!=null)gyro.clear();
                 ui(()->{
                     caption("",progress);overlay.setPoints(new float[0]);
                     reviewId=0;review.setVisibility(INVISIBLE);
@@ -405,6 +447,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     }
     private void accept(Frame frame)throws IOException{
         finishing=true;
+        stopGyro();
         input=null;
         free.clear();
         lens.setPreviewCallbackWithBuffer(null);
@@ -438,10 +481,12 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         release();
     }
     private void release(){
+        stopGyro();
         if(lens!=null){lens.release();lens=null;}
     }
     void close(boolean saved){
         closed=true;
+        overlay.setPoints(new float[0]);
         displays.unregisterDisplayListener(this);
         camera.post(()->{
             release();
@@ -488,14 +533,23 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final Matrix transform=new Matrix();
         private final RectF bounds=new RectF();
-        private float[] points=new float[0],mapped=points;
+        private float[] points=new float[0],mapped=points,prediction;
         private int angle;
         private boolean front;
         private Bitmap still;
         Overlay(){super(main);}
         void setPoints(float[] xy){
+            prediction=null;
             points=xy;
             if(mapped.length!=xy.length)mapped=new float[xy.length];
+            invalidate();
+        }
+        void predict(float[] visual,float[] shifted,long time){
+            // Never adjust a later visual observation or a frozen photo.
+            if(points!=visual || still!=null)return;
+            // Expiry stops motion. Only a new visual update can move or clear the dots.
+            if(SystemClock.elapsedRealtimeNanos()-time>=Gyro.WINDOW)return;
+            prediction=shifted;
             invalidate();
         }
         @Override protected void onDraw(Canvas canvas){
@@ -522,7 +576,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
                     canvas.drawLine(x,y,x,y-j*dp(22),paint);
                 }
             }
-            transform.mapPoints(mapped,points);
+            transform.mapPoints(mapped,prediction==null?points:prediction);
             for(int i=0;i<mapped.length;i+=2){
                 paint.setColor(Color.WHITE);
                 canvas.drawCircle(mapped[i],mapped[i+1],dp(7),paint);

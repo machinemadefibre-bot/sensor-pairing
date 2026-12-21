@@ -8,7 +8,7 @@ def compile_core():
     os.chdir(home)
     zig = os.getenv("ZIG") or shutil.which("zig") or str(home/".tools/ziglang/zig.exe")
     os.environ.setdefault("ZIG_GLOBAL_CACHE_DIR",str(Path(tempfile.gettempdir())/"thermopair-zig-cache"))
-    exports = """frame photo push_rows release_photo focus locate locate_step corner_mask corner_issue cabinet_id cabinet_version read_slot detected
+    exports = """frame photo push_rows release_photo focus locate locate_step corner_mask corner_issue cabinet_id cabinet_version read_slot detected potential retry_region
         single single_step single_result multiple
         slot_volume slot_source slot_matrix slot_width slot_band slot_begin slot_hint slot_match slot_resume observed_cabinet observed_version
         input input_size begin_pair set_target expected set_marker assign swap_slots identity original actual

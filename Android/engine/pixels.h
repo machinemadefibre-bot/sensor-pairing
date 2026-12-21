@@ -71,7 +71,7 @@ static inline void smooth3(uint8_t *dest,const uint8_t *src,int w,int h) {
     }
 }
 
-enum filter { ORIGINAL, LOCAL, FILTERED, LOW_CONTRAST, SHARPEN, UNBIASED };
+enum filter { ORIGINAL, LOCAL, FILTERED, LOW_CONTRAST, SHARPEN, UNBIASED, file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x };
 
 static inline uint8_t sharpen(int value,int mean) {
     int level=3*value-2*mean;
