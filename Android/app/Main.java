@@ -2,12 +2,15 @@ package net.chint.testsensorpairing;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Insets;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -22,10 +25,17 @@ public final class Main extends Activity {
     private static final int CAMERA=10, ALBUM=11, SAVE=12, IMPORT=13;
     private WebView browser;
     private FrameLayout root;
+    private final android.graphics.Rect safe=new android.graphics.Rect();
+    private int ime,gesture;
+    private volatile String windowInsets="[]";
+    private boolean lightStatus,lightNavigation;
+    private final Runnable idle=()->WindowUi.motion(browser,false);
     private volatile LiveCamera live;
     private DatabaseFile database;
     private boolean single, loaded, resumed, granted;
-    private int slots;
+    private int slots,backMode;
+    private Object backCallback;
+    private android.graphics.RectF origin=new android.graphics.RectF();
     private String pendingPhoto, photoTag, pendingNotice, cancelled;
     private Intent pending;
     private int pendingRequest;
@@ -35,24 +45,18 @@ public final class Main extends Activity {
         super.onCreate(state);
         database=new DatabaseFile(new File(getFilesDir(),"pairing.sqlite"));
         pendingOutput=new File(getCacheDir(),"outgoing");
-        getWindow().setDecorFitsSystemWindows(false);
         browser=new WebView(this);
         boolean night=(getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        browser.setBackgroundColor(night ? 0xff0a1530 : 0xfff5f8ff);
+        lightStatus=lightNavigation=!night;
+        browser.setBackgroundColor(night ? 0xff0a1530 : 0xfff5faff);
         root=new FrameLayout(this);
         root.addView(browser);
-        root.setBackgroundColor(0xff50c8ff);
-        View navigationColor=new View(this);
-        navigationColor.setBackgroundColor(night?0xff0a1530:0xfff5f8ff);
-        root.addView(navigationColor,new FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM));
-        root.setOnApplyWindowInsetsListener((v,insets)->{
-            Insets i=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-            v.setPadding(i.left,i.top,i.right,0);
-            FrameLayout.LayoutParams wm=(FrameLayout.LayoutParams)browser.getLayoutParams();
-            wm.bottomMargin=i.bottom;browser.setLayoutParams(wm);
-            if(live!=null)live.setLayoutParams(new FrameLayout.LayoutParams(wm));
-            ViewGroup.LayoutParams area=navigationColor.getLayoutParams();area.height=i.bottom;navigationColor.setLayoutParams(area);
-            return WindowInsets.CONSUMED;
+        WindowUi.edge(this,root,night);
+        browser.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->sendInsets());
+        browser.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
+            WindowUi.motion(v,true);
+            v.removeCallbacks(idle);
+            v.postDelayed(idle,150);
         });
         WebSettings s=browser.getSettings();
         s.setJavaScriptEnabled(true);
@@ -95,6 +99,24 @@ public final class Main extends Activity {
         }
         browser.loadUrl(HOME+"index.html");
     }
+    void insets(int left,int top,int right,int bottom,int keyboard,int gestures){
+        safe.set(left,top,right,bottom);
+        ime=keyboard;
+        gesture=gestures;
+        if(live!=null)live.setPadding(left,top,right,Math.max(bottom,ime));
+        sendInsets();
+    }
+    private void sendInsets(){
+        int width=browser.getWidth(),height=browser.getHeight();
+        if(width==0||height==0)return;
+        String next="["+safe.left+","+safe.top+","+safe.right+","+safe.bottom+","+width+","+height+","+ime+","+gesture+"]";
+        if(next.equals(windowInsets))return;
+        windowInsets=next;
+        browser.evaluateJavascript("window.windowInsets?.(..."+next+")",null);
+    }
+    private void syncBars(){
+        WindowUi.bars(getWindow(),live==null&&lightStatus,live==null&&lightNavigation);
+    }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("pendingPhoto",pendingPhoto);
@@ -124,8 +146,11 @@ public final class Main extends Activity {
     void endLive(LiveCamera session,String file,int id,String error){
         if(session!=live)return;
         live=null;
+        syncBack();
         session.close(!file.isEmpty());
-        root.removeView(session);
+        Runnable remove=()->{root.removeView(session);syncBars();};
+        if(file.isEmpty() && error==null && resumed)session.collapse(origin,remove);
+        else remove.run();
         browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         String tag=JSONObject.quote(session.tag);
         browser.evaluateJavascript("window.liveStop?.("+tag+");received("+JSONObject.quote(file)+
@@ -139,10 +164,15 @@ public final class Main extends Activity {
             requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
         } else {
             live=new LiveCamera(this,photoTag,single,slots);
+            live.setPadding(safe.left,safe.top,safe.right,Math.max(safe.bottom,ime));
+            syncBars();
             browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             browser.clearFocus();
-            getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+            if(Build.VERSION.SDK_INT>=30)getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+            else getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(browser.getWindowToken(),0);
             root.addView(live,new FrameLayout.LayoutParams((FrameLayout.LayoutParams)browser.getLayoutParams()));
+            live.expand(origin);
+            syncBack();
         }
     }
     @Override public void onRequestPermissionsResult(int req,String[] names,int[] grants) {
@@ -177,6 +207,14 @@ public final class Main extends Activity {
         runOnUiThread(()->{pendingPhoto=source;startActivityForResult(i,SAVE);});
     }
     public final class Host {
+        @JavascriptInterface public String windowInsets(){return windowInsets;}
+        @JavascriptInterface public void systemBars(boolean status,boolean navigation){
+            runOnUiThread(()->{
+                lightStatus=status;
+                lightNavigation=navigation;
+                syncBars();
+            });
+        }
         @JavascriptInterface public void ready(){
             runOnUiThread(()->{
                 loaded=true;
@@ -194,16 +232,44 @@ public final class Main extends Activity {
             String ext=MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
             saveAs(getApplicationInfo().loadLabel(getPackageManager())+"-原图-"+file.substring(0,8)+"."+(ext==null?"bin":ext),type,file);
         }
-        @JavascriptInterface public void capture(boolean one,String tag,int enabled){
-            runOnUiThread(()->{photoTag=tag;single=one;slots=enabled;camera();});
+        @JavascriptInterface public void navigation(int mode){
+            runOnUiThread(()->{backMode=mode;syncBack();});
+        }
+        @JavascriptInterface public float motionScale(){
+            return android.animation.ValueAnimator.areAnimatorsEnabled()?
+                android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1):0;
+        }
+        @JavascriptInterface public void capture(boolean one,String tag,int enabled,float left,float top,float right,float bottom){
+            runOnUiThread(()->{
+                origin=new android.graphics.RectF(left,top,right,bottom);
+                photoTag=tag;single=one;slots=enabled;camera();
+            });
+        }
+        @JavascriptInterface public void cameraOrigin(String tag,float left,float top,float right,float bottom){
+            runOnUiThread(()->{
+                if(tag.equals(live==null?photoTag:live.tag))
+                    origin.set(left,top,right,bottom);
+            });
         }
         @JavascriptInterface public void liveResult(String tag,int id,String points,String action,String label,int scanned){
             LiveCamera session=live;
             if(session!=null && session.tag.equals(tag))session.result(id,points,action,label,scanned);
         }
         @JavascriptInterface public void choose(boolean text,String tag) {
-            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(text?"*/*":"image/*");
-            runOnUiThread(()->{if(!text)photoTag=tag;startActivityForResult(i,text?IMPORT:ALBUM);});
+            runOnUiThread(()->{
+                if(!text){
+                    photoTag=tag;
+                    if(Build.VERSION.SDK_INT>=33 || Build.VERSION.SDK_INT>=30 && SdkExtensions.getExtensionVersion(30)>=2){
+                        if(launchPicker(new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"),ALBUM))return;
+                    }
+                }
+                Intent document=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(text?"*/*":"image/*");
+                if(!launchPicker(document,text?IMPORT:ALBUM)){
+                    if(!text)cancelAlbum(tag);
+                    notifyUser("无法打开文件选择器");
+                }
+            });
         }
         @JavascriptInterface public String readDatabase(){ return database.read(); }
         @JavascriptInterface public boolean writeDatabase(String encoded){ return database.save(encoded,false); }
@@ -212,6 +278,41 @@ public final class Main extends Activity {
         @JavascriptInterface public void save(String name,String mime,String content){export(name,mime,content);}
         @JavascriptInterface public void close(){runOnUiThread(Main.this::finish);}
     }
+    private boolean launchPicker(Intent intent,int request){
+        try{
+            startActivityForResult(intent,request);
+            return true;
+        }catch(ActivityNotFoundException | SecurityException unavailable){
+            return false;
+        }
+    }
+    private void syncBack(){
+        if(Build.VERSION.SDK_INT<33)return;
+        boolean intercept=live!=null || backMode!=0;
+        if(intercept==(backCallback!=null))return;
+        if(intercept){
+            android.window.OnBackInvokedCallback callback=Build.VERSION.SDK_INT>=34?
+                new WindowUi.Back(this):this::onBackPressed;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
+            backCallback=callback;
+        }else{
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)backCallback);
+            backCallback=null;
+        }
+    }
+    boolean route(){return live==null && backMode==3;}
+    void routeBack(float progress,int direction,float vertical){
+        browser.evaluateJavascript("window.routeBack?.("+progress+","+direction+","+vertical/getResources().getDisplayMetrics().density+")",null);
+    }
+    boolean panel(){return live==null && backMode==2;}
+    void panelBack(float progress){browser.evaluateJavascript("window.panelBack?.("+progress+")",null);}
+    View foreground(){return live!=null?live:browser;}
+    void commitPage(Runnable reset){
+        browser.evaluateJavascript("back()",ignored->browser.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long requestId){reset.run();}
+        }));
+    }
     private static void copy(InputStream from,OutputStream to) throws IOException {
         byte[] buf=new byte[65536];
         int n;
@@ -219,13 +320,20 @@ public final class Main extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent answer) {
         super.onActivityResult(request,result,answer);
-        if(result!=RESULT_OK || answer==null)return;
+        if(result!=RESULT_OK || answer==null || answer.getData()==null){
+            if(request==ALBUM)cancelAlbum(photoTag);
+            return;
+        }
         if(!loaded && request!=SAVE) {
             pending=answer;
             pendingRequest=request;
             return;
         }
         processResult(request,answer);
+    }
+    private void cancelAlbum(String tag){
+        if(loaded)deliver("",tag);
+        else cancelled=tag;
     }
     private void processResult(int request,Intent answer) {
         pending=null;
@@ -234,6 +342,7 @@ public final class Main extends Activity {
         if(uri==null) return;
         File source=pendingPhoto==null?pendingOutput:getFileStreamPath(pendingPhoto);
         new Thread(()->{
+            String file=request==ALBUM?photoName():null;
             try {
                 if(request==SAVE) {
                     try(InputStream from=new FileInputStream(source);OutputStream to=getContentResolver().openOutputStream(uri,"wt")){
@@ -242,7 +351,6 @@ public final class Main extends Activity {
                     }
                     notifyUser("文件已保存");
                 } else if(request==ALBUM) {
-                    String file=photoName();
                     try(InputStream from=getContentResolver().openInputStream(uri);OutputStream to=openFileOutput(file,MODE_PRIVATE)){
                         if(from==null) throw new IOException();
                         copy(from,to);
@@ -257,7 +365,13 @@ public final class Main extends Activity {
                     String json=JSONObject.quote(content.toString("UTF-8"));
                     runOnUiThread(()->browser.evaluateJavascript("importList("+json+")",null));
                 }
-            } catch(IOException | SecurityException e){notifyUser(request==ALBUM?"相册读取失败":"文件读写失败");}
+            } catch(IOException | SecurityException e){
+                if(file!=null){
+                    deleteFile(file);
+                    runOnUiThread(()->cancelAlbum(tag));
+                }
+                notifyUser(request==ALBUM?"相册读取失败":"文件读写失败");
+            }
         }).start();
     }
     @Override public void onBackPressed() {
@@ -273,11 +387,13 @@ public final class Main extends Activity {
     @Override protected void onResume(){
         super.onResume();
         resumed=true;
+        if(loaded)browser.evaluateJavascript("window.motionScale?.()",null);
         if(granted){granted=false;camera();}
     }
     @Override protected void onDestroy(){
         loaded=false;
         browser.removeJavascriptInterface("Host");
+        browser.removeCallbacks(idle);
         browser.destroy();
         super.onDestroy();
     }

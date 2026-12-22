@@ -2,10 +2,10 @@
 <style name="Pair" parent="android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">#0A1530</item>
     <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_blank</item>
-    <item name="android:statusBarColor">#50C8FF</item>
-    <item name="android:navigationBarColor">#0A1530</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="android:colorAccent">#50C8FF</item>
-    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
 </style>
 </resources>

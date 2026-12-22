@@ -75,7 +75,7 @@ export function createStation():any {
   }
   function event(label:string){d.events.push({at:now(),action:label})}
   function hide(){s.modal="";s.selection=-1;s.drag=-1}
-  function show(page:string){hide();s.screen=page;uni.pageScrollTo({scrollTop:0,duration:0})}
+  function show(page:string){hide();s.screen=page}
   function assignCode(i:number,raw:string,manual:number,many:number):boolean{
     const data=active.decode(raw)
     if(!bridge.put(data[0]))return false
@@ -163,9 +163,12 @@ export function createStation():any {
     s.complete=core.complete()>0
     s.draftTitle=d.cabinet
   }
-  function home(){
+  function prepareHome(){
     refresh()
     s.form={project:d.project,room:d.room,name:d.name,cabinet:d.cabinet}
+  }
+  function home(){
+    prepareHome()
     show("home")
   }
   function review(){refresh();show("verify")}
@@ -383,8 +386,9 @@ export function createStation():any {
       return {points,action,caption}
     }
   }
+  let choosing=""
   function shoot(key:any,album:boolean,pass:number=-1){
-    if(s.scanning)return
+    if(s.scanning||choosing)return
     if(key=="all"&&!valid(true))return
     if(key=="all"){
       if(pass>=0)d.pass=pass
@@ -396,7 +400,10 @@ export function createStation():any {
     if(key=="all"&&d.pass==1)db.request.tag="second-"+db.request.tag
     if(!persist())return
     hide()
-    if(album)host.choose(false,db.request.tag)
+    if(album){
+      choosing=db.request.tag
+      host.choose(false,db.request.tag)
+    }
     else{
       const targets=scanTargets(key)
       bridge.capture(db.request.tag,active.plans[d.mode].mold,targets,liveJudge(db.request,targets))
@@ -437,6 +444,7 @@ export function createStation():any {
   async function receive(file:string,tag:string="",live:any=null){
     const request=db.request
     const matchesTag=request&&tag===request.tag
+    if(choosing===tag)choosing=""
     if(matchesTag)refresh()
     if(!file){
       if(matchesTag){db.request=null;persist()}
@@ -619,11 +627,12 @@ export function createStation():any {
   function displayRecord(r:any,screen:string){
     s.correcting=false;d=db.draft
     record=r;s.record=copy(r)
+    listRecords()
     if(screen!="details")screen="done"
     if(screen==s.screen)hide()
     else show(screen)
   }
-  function ledger(){
+  function listRecords(){
     const seen=new Set<string>()
     const listed=(rows:any[])=>{
       const items:any[]=[]
@@ -641,7 +650,12 @@ export function createStation():any {
     s.queued=listed(db.queue)
     s.ledgerTotal=seen.size
     s.progress=seen.size?100*s.history.length/seen.size:0
-    s.form.project=d.project;s.form.room=d.room;show("ledger")
+    s.form.project=d.project;s.form.room=d.room
+  }
+  function ledger(){
+    prepareHome()
+    listRecords()
+    show("ledger")
   }
   function importList(text:string){
     const content=text.replace(/^\uFEFF/,"").trim()

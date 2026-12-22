@@ -1,3 +1,4 @@
+export {Transition as Motion} from 'vue'
 import {createPorts} from '../contracts/ports.js'
 import {openStore} from '../storage/index.js'
 import defaults from '../domain/defaults.json'
@@ -8,14 +9,100 @@ import {exportFiles} from './export.js'
 import {createReader,imageRows} from '../domain/scan.js'
 import ScanWorker from './scan.worker.js?worker&inline'
 
+export function fitMenu(){
+  const anchor=document.querySelector('.selectors.open')
+  const row=anchor.querySelector('.selectorRow')
+  const menu=anchor.querySelector('.dropdown:not(.menu-leave-active)')
+  function fit(){
+    const rect=anchor.getBoundingClientRect()
+    const free=innerHeight-bottomInset-(getComputedStyle(row).flexDirection==='column'?rect.top:rect.bottom)-14
+    menu.classList.toggle('docked',free<Math.min(190,innerHeight*.45))
+    menu.style.setProperty('--below',free+'px')
+  }
+  fit()
+  window.addEventListener('insetschange',fit)
+  window.addEventListener('scroll',fit)
+  return ()=>{
+    window.removeEventListener('insetschange',fit)
+    window.removeEventListener('scroll',fit)
+  }
+}
+
+let nativeInsets=[],bottomInset=0
+function fitWindow(){
+  const [left=0,top=0,right=0,bottom=0,width=innerWidth,height=innerHeight,ime=0,gesture=0]=nativeInsets
+  const x=innerWidth/width,y=innerHeight/height
+  const viewport=window.visualViewport
+  const visible=viewport?viewport.offsetTop+viewport.height:innerHeight
+  const keyboard=Math.max(ime*y,innerHeight-visible)
+  bottomInset=Math.max(bottom*y,gesture*y,keyboard)
+  const style=document.documentElement.style
+  style.setProperty('--safe-left',left*x+'px')
+  style.setProperty('--safe-top',top*y+'px')
+  style.setProperty('--safe-right',right*x+'px')
+  style.setProperty('--safe-bottom',bottom*y+'px')
+  style.setProperty('--gesture',gesture*y+'px')
+  style.setProperty('--keyboard',keyboard+'px')
+  const field=document.activeElement?.closest('.sheet .input')
+  field?.scrollIntoView({block:'nearest',inline:'nearest'})
+  window.dispatchEvent(new Event('insetschange'))
+}
+
 async function loadCore(path){
   const response=await fetch(path)
   return WebAssembly.compile(await response.arrayBuffer())
 }
 
 export async function connect(received,importList,back,adapters={}){
+  window.windowInsets=(...insets)=>{nativeInsets=insets;fitWindow()}
+  window.addEventListener('resize',fitWindow)
+  window.visualViewport?.addEventListener('resize',fitWindow)
+  window.windowInsets(...JSON.parse(window.Host?.windowInsets?.()||'[]'))
   window.importList=importList
   window.back=back
+  window.motionScale=()=>document.documentElement.style.setProperty('--motion',window.Host?.motionScale?.()??1)
+  window.motionScale()
+  let route=null
+  window.routeBack=(progress,direction,vertical)=>{
+    if(progress===0)route=document.querySelector('.route.front:not(.route-leave-active)')
+    if(!route)return
+    const node=route
+    if(progress<0){
+      route=null
+      if(progress===-2)return
+      const start=getComputedStyle(node)
+      const from={transform:start.transform,borderRadius:start.borderRadius}
+      node.classList.remove('dragging')
+      node.style.removeProperty('--exit')
+      if(node.animate)node.animate([from,{transform:'none',borderRadius:'0px'}],
+        {duration:200*(window.Host?.motionScale?.()??1),easing:'cubic-bezier(.05,.7,.1,1)'})
+      return
+    }
+    node.style.setProperty('--tx',`calc(${direction*progress} * max(0px, 5vw - 8px))`)
+    node.style.setProperty('--ty',`calc(${progress} * clamp(min(0px, 8px - 5vh), ${vertical}px, max(0px, 5vh - 8px)))`)
+    node.style.setProperty('--zoom',String(1-.1*progress))
+    node.style.setProperty('--corner',28*progress+'px')
+    node.style.setProperty('--exit',direction*32+'%')
+    node.classList.add('dragging')
+  }
+  let layer=null
+  window.panelBack=(progress)=>{
+    if(progress===0)layer=document.querySelector('.dropdown:not(.menu-leave-active),.scrim:not(.panel-leave-active) .sheet')
+    if(!layer)return
+    const node=layer
+    if(progress<0){
+      layer=null
+      if(progress===-2)return
+      const prop=node.classList.contains('dropdown')?'clipPath':'transform'
+      const start=getComputedStyle(node)[prop]
+      node.style.removeProperty('--drag')
+      const end=prop==='clipPath'?'inset(0 round 12px)':'translateY(0)'
+      if(node.animate)node.animate([{[prop]:start},{[prop]:end}],
+        {duration:200*(window.Host?.motionScale?.()??1),easing:'cubic-bezier(.05,.7,.1,1)'})
+      return
+    }
+    node.style.setProperty('--drag',String(progress))
+  }
   const module=await loadCore('/pair-simd.wasm').catch(()=>loadCore('/pair.wasm'))
   const reader=createReader(module)
   const host=window.Host
@@ -97,6 +184,19 @@ export async function connect(received,importList,back,adapters={}){
 }
 
 function liveCamera(host,module,reader,received){
+  let source=null
+  function remember(event){
+    source=event.target.closest('[data-go]')
+    setTimeout(()=>{source=null},0)
+  }
+  function origin(button){
+    const rect=button?.getBoundingClientRect()
+    if(!rect?.width||!rect.height||rect.right<=0||rect.bottom<=0||
+       rect.left>=innerWidth||rect.top>=innerHeight||getComputedStyle(button).visibility!=='visible')return [0,0,0,0]
+    return [rect.left/innerWidth,rect.top/innerHeight,rect.right/innerWidth,rect.bottom/innerHeight]
+  }
+  document.addEventListener('click',remember,true)
+  document.addEventListener('touchend',remember,{capture:true,passive:true})
   let current
   window.liveStop=tag=>{
     if(current&&current.tag===tag)current.abort.abort()
@@ -117,7 +217,17 @@ function liveCamera(host,module,reader,received){
     current={tag,abort,recent}
     let worker,reply,busy=false,lock=null,reference
     let background=typeof Worker==="function"
+    const button=source
+    source=null
+    let bounds=origin(button)
+    const resize=()=>{
+      const next=origin(button)
+      if(next.some((value,i)=>value!==bounds[i]))host.cameraOrigin?.(tag,...next)
+      bounds=next
+    }
+    window.addEventListener('insetschange',resize)
     signal.onabort=()=>{
+      window.removeEventListener('insetschange',resize)
       worker?.terminate()
       reply?.()
     }
@@ -178,7 +288,7 @@ function liveCamera(host,module,reader,received){
       }finally{busy=false}
     }
     const slots=targets?.reduce((mask,{j})=>mask|(1<<j),0)??0
-    host.capture(!targets,tag,slots)
+    host.capture(!targets,tag,slots,...bounds)
   }
 }
 
