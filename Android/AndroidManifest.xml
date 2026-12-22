@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chint.testsensorpairing" android:versionCode="30" android:versionName="1.7.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chint.testsensorpairing" android:versionCode="31" android:versionName="1.7.4">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

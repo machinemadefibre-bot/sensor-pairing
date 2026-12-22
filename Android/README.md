@@ -1,10 +1,10 @@
 # 传感器配对 · Android 工程
 
-**1.7.3（30）**　包名 `net.chint.testsensorpairing`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
+**1.7.4（31）**　包名 `net.chint.testsensorpairing`，最低 API 31，目标 API 35。入口为 [Main.java](app/Main.java)。选择点数模板，点 **实时扫码**。先按角标定位，然后移动手机分区读取设备。右下角的托盘小图显示本盘累计进度。全部所需测点通过核验后自动保存。点 **核验** 可保留当前结果，稍后补扫。
 
 [构建及验证说明](../README.md) · [操作说明](../交付/传感器配对使用说明.md)
 
-从 1.7.3 起，[AndroidManifest.xml](AndroidManifest.xml) 的 `.Main` 对应 `net.chint.testsensorpairing.Main`。开发调试时可用 `adb shell am start -n net.chint.testsensorpairing/.Main` 启动。安卓为新包分配独立的私有目录，旧版可与新版共存。旧台账和照片不会自动迁移。
+[AndroidManifest.xml](AndroidManifest.xml) 的 `.Main` 对应 `net.chint.testsensorpairing.Main`。开发调试时可用 `adb shell am start -n net.chint.testsensorpairing/.Main` 启动。
 
 ## 模块与数据流
 

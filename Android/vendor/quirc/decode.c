@@ -635,17 +635,20 @@ static int take_bits(struct datastream *ds, int len)
 	return ret;
 }
 
-static int numeric_tuple(struct quirc_data *data,
+static quirc_decode_error_t numeric_tuple(struct quirc_data *data,
 			 struct datastream *ds,
 			 int bits, int digits)
 {
+	static const int local_quirc_anyThread_x_int_array4Const_input_numericTupleLimit_x[4] = {1, 10, 100, 1000};
 	int tuple;
 	int i;
 
 	if (bits_remaining(ds) < bits)
-		return -1;
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 
 	tuple = take_bits(ds, bits);
+	if (tuple >= local_quirc_anyThread_x_int_array4Const_input_numericTupleLimit_x[digits])
+		return QUIRC_ERROR_INVALID_DATA;
 
 	for (i = digits - 1; i >= 0; i--) {
 		data->payload[data->payload_len + i] = tuple % 10 + '0';
@@ -653,7 +656,7 @@ static int numeric_tuple(struct quirc_data *data,
 	}
 
 	data->payload_len += digits;
-	return 0;
+	return QUIRC_SUCCESS;
 }
 
 static quirc_decode_error_t decode_numeric(struct quirc_data *data,
@@ -661,48 +664,57 @@ static quirc_decode_error_t decode_numeric(struct quirc_data *data,
 {
 	int bits = 14;
 	int count;
+	quirc_decode_error_t local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 
 	if (data->version < 10)
 		bits = 10;
 	else if (data->version < 27)
 		bits = 12;
 
+	if (bits_remaining(ds) < bits)
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 	count = take_bits(ds, bits);
 	if (data->payload_len + count + 1 > QUIRC_MAX_PAYLOAD)
 		return QUIRC_ERROR_DATA_OVERFLOW;
 
 	while (count >= 3) {
-		if (numeric_tuple(data, ds, 10, 3) < 0)
-			return QUIRC_ERROR_DATA_UNDERFLOW;
+		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 10, 3);
+		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
+			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 		count -= 3;
 	}
 
 	if (count >= 2) {
-		if (numeric_tuple(data, ds, 7, 2) < 0)
-			return QUIRC_ERROR_DATA_UNDERFLOW;
+		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 7, 2);
+		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
+			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 		count -= 2;
 	}
 
 	if (count) {
-		if (numeric_tuple(data, ds, 4, 1) < 0)
-			return QUIRC_ERROR_DATA_UNDERFLOW;
+		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 4, 1);
+		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
+			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 		count--;
 	}
 
 	return QUIRC_SUCCESS;
 }
 
-static int alpha_tuple(struct quirc_data *data,
+static quirc_decode_error_t alpha_tuple(struct quirc_data *data,
 		       struct datastream *ds,
 		       int bits, int digits)
 {
+	static const int local_quirc_anyThread_x_int_array3Const_input_alphaTupleLimit_x[3] = {1, 45, 2025};
 	int tuple;
 	int i;
 
 	if (bits_remaining(ds) < bits)
-		return -1;
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 
 	tuple = take_bits(ds, bits);
+	if (tuple >= local_quirc_anyThread_x_int_array3Const_input_alphaTupleLimit_x[digits])
+		return QUIRC_ERROR_INVALID_DATA;
 
 	for (i = 0; i < digits; i++) {
 		static const char *alpha_map =
@@ -714,7 +726,7 @@ static int alpha_tuple(struct quirc_data *data,
 	}
 
 	data->payload_len += digits;
-	return 0;
+	return QUIRC_SUCCESS;
 }
 
 static quirc_decode_error_t decode_alpha(struct quirc_data *data,
@@ -722,25 +734,30 @@ static quirc_decode_error_t decode_alpha(struct quirc_data *data,
 {
 	int bits = 13;
 	int count;
+	quirc_decode_error_t local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 
 	if (data->version < 10)
 		bits = 9;
 	else if (data->version < 27)
 		bits = 11;
 
+	if (bits_remaining(ds) < bits)
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 	count = take_bits(ds, bits);
 	if (data->payload_len + count + 1 > QUIRC_MAX_PAYLOAD)
 		return QUIRC_ERROR_DATA_OVERFLOW;
 
 	while (count >= 2) {
-		if (alpha_tuple(data, ds, 11, 2) < 0)
-			return QUIRC_ERROR_DATA_UNDERFLOW;
+		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = alpha_tuple(data, ds, 11, 2);
+		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
+			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 		count -= 2;
 	}
 
 	if (count) {
-		if (alpha_tuple(data, ds, 6, 1) < 0)
-			return QUIRC_ERROR_DATA_UNDERFLOW;
+		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = alpha_tuple(data, ds, 6, 1);
+		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
+			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
 		count--;
 	}
 
@@ -757,6 +774,8 @@ static quirc_decode_error_t decode_byte(struct quirc_data *data,
 	if (data->version < 10)
 		bits = 8;
 
+	if (bits_remaining(ds) < bits)
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 	count = take_bits(ds, bits);
 	if (data->payload_len + count + 1 > QUIRC_MAX_PAYLOAD)
 		return QUIRC_ERROR_DATA_OVERFLOW;
@@ -781,6 +800,8 @@ static quirc_decode_error_t decode_kanji(struct quirc_data *data,
 	else if (data->version < 27)
 		bits = 10;
 
+	if (bits_remaining(ds) < bits)
+		return QUIRC_ERROR_DATA_UNDERFLOW;
 	count = take_bits(ds, bits);
 	if (data->payload_len + count * 2 + 1 > QUIRC_MAX_PAYLOAD)
 		return QUIRC_ERROR_DATA_OVERFLOW;
@@ -821,13 +842,17 @@ static quirc_decode_error_t decode_eci(struct quirc_data *data,
 		if (bits_remaining(ds) < 8)
 			return QUIRC_ERROR_DATA_UNDERFLOW;
 
-		data->eci = (data->eci << 8) | take_bits(ds, 8);
+		data->eci = ((data->eci & 0x3f) << 8) | take_bits(ds, 8);
 	} else if ((data->eci & 0xe0) == 0xc0) {
 		if (bits_remaining(ds) < 16)
 			return QUIRC_ERROR_DATA_UNDERFLOW;
 
-		data->eci = (data->eci << 16) | take_bits(ds, 16);
+		data->eci = ((data->eci & 0x1f) << 16) | take_bits(ds, 16);
+	} else if (data->eci & 0x80) {
+		return QUIRC_ERROR_INVALID_DATA;
 	}
+	if (data->eci > 999999)
+		return QUIRC_ERROR_INVALID_DATA;
 
 	return QUIRC_SUCCESS;
 }
@@ -860,8 +885,11 @@ static quirc_decode_error_t decode_payload(struct quirc_data *data,
 			err = decode_eci(data, ds);
 			break;
 
-		default:
+		case 0:
 			goto done;
+
+		default:
+			return QUIRC_ERROR_UNKNOWN_DATA_TYPE;
 		}
 
 		if (err)
