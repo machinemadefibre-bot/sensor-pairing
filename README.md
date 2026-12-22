@@ -1,141 +1,79 @@
 # 传感器配对
 
-在 Windows 上按柜号生成二维码，把设备放入对应托盘槽位，在 Android 上识别并保存配对结果。两端通过角标原文、物理槽位和模板编号对应。制码、识别和本地台账均可离线运行。远端同步与厂商下装的协议见[接口与数据规范](交付/接口与数据规范/接口与数据规范.md)。
+这套工具用于开关柜无线测温传感器的安装准备。把传感器按安装位置摆进托盘，用手机扫过托盘，就能生成一张按柜号、相别和测点排列的设备点表。现场人员可以对照点表逐个安装，省去手抄设备编号和逐行核对的工作。
 
-| 目录 | 内容 |
+Windows 负责制码和打印，Android 负责扫码、核验和保存。两端都能离线工作。**配对完成表示点表已保存**，实际安装和采集器配置仍需现场确认。
+
+## 试配一面柜
+
+以试用项目中的 [AH01 柜](交付/项目制码数据/东厂区/AH01.txt) 为例，准备一台 Windows 电脑和一部 Android 12 或更高版本的手机。
+
+1. **生成摆盘图。** 在制码工具中打开整盘清单，选择 12B 模板和采集器，核对柜号 AH01，导出摆盘 PNG。第一次试用可直接把图片传到手机，从相册导入。
+2. **摆放实物。** 现场使用时，按实际大小打印贴纸 PDF，核对 50 mm 标尺。将四张定位码贴在托盘对应角上，采集器放在上方，12 枚传感器按摆盘图放入下方三列四排的槽位。
+3. **扫码。** 在手机上选择「12 点 → 12B」，点「实时扫码」。先让至少三个不同方位的角标同时入镜。柜号在本机清单中唯一时，应用会自动选柜。同号柜需先选项目和配电室。
+4. **核对点表。** 看右下角的托盘小图，移动手机扫完尚未亮绿的位置。整盘读齐并通过核验后自动保存。打开点表检查编号和安装位置，再导出单柜结果或继续下一柜。
+
+更多操作见[使用说明](交付/传感器配对使用说明.md)。试用清单使用演示编号。
+
+## 已实现的功能
+
+### 制码与托盘
+
+- Windows 提供图形界面和命令行，可单独生成定位码、设备码，也可批量输出整盘贴纸和摆盘图。工厂可通过 [MES 脚本](交付/制码工具/工厂接口/MES.ps1)提交打印作业。
+- 自定义清单可逐槽填写设备 ID 和安装位置。位置文字显示在摆盘图上，二维码保留设备原文。相同编号可用于不同测点，导出时各自保留位置和寄存器。
+- 标准托盘为 260 × 340 × 18 mm，容纳 12 枚传感器和 1 台采集器。仓库提供[打印与 EVA 加工说明](交付/托盘/打印与装配.md)和[设计源文件](交付/托盘/设计源)。15 点、18 点方案分两盘扫描，换设备时沿用同一组角标。
+
+### 手机识别与补扫
+
+设备码在画面中出现的先后顺序不影响点表。应用先根据角标确定托盘方向和位置，再按设备码对应的物理槽位分配测点。斜拍时，算法会考虑设备码与托盘表面的高度差。
+
+手机可以靠近托盘分区扫描。相邻画面保留部分已读码时，应用能借助这些码继续定位。陀螺仪帮助预测下一帧的搜索位置，只有实际解码并通过核验的结果才会点亮槽位。跟踪丢失时，让角标重新入镜即可。个别位置漏读可单独补扫，双盘任务也可只重扫其中一盘。
+
+识别核心在手机本地运行，使用 C 和 WebAssembly。除常规二维码解码外，还集成了 WeChat QRCode 的卷积神经网络（CNN）检测与超分辨率模型，用于寻找候选码区、增强小尺寸码图。模型权重随应用打包。
+
+### 台账与导出
+
+应用使用 SQLite 保存草稿和已配对记录，按项目、配电室和柜号统计进度。可导出单柜点表，或汇总当前配电室已配对的柜体。照片保存在应用私有目录，导出文件通过文件名引用照片。
+
+## 验证结果
+
+### 形式化检查
+
+CBMC 检查了[补读授权](Android/engine/assist.h)等代码片段和有界模型。Z3 检查了台账状态的抽象模型。
+
+### 桌面插桩构建的分支覆盖率
+
+Android C 核心的数据来自同一份 GCC 插桩构建，合并了常规、故障注入、畸形码和压力测试结果。Android 与 Windows 均按分支方向计数，表中保留了可达性待定的分支。
+
+| 构建 | 检查对象 | 命中方向 / 总方向 | 覆盖率 |
+| --- | --- | ---: | ---: |
+| Android | C 核心整体 | 2302/2547 | 90.38% |
+| Android | 二维码解码库 quirc | 585/600 | 97.50% |
+| Android | 所选内存与生命周期函数 | 53/56 | 94.64% |
+| Windows | 自有常规代码 | 661/720 | 91.81% |
+| Windows | 关键代码 | 173/192 | 90.10% |
+| Windows | WASM3 运行时及编译时带入的项目内联代码 | 700/2362 | 29.64% |
+
+关键部分的覆盖率目标为 99%。本轮两端判定为不可达的分支方向均为 0，Android C 核心的可执行分支覆盖率和全量分支判定率均为 90.38%。
+
+### 离线测试与交付核对
+
+Android 1.7.4（31）修复了二维码载荷解析和网格索引检查。解码器会拒绝截断的数据段、无效编码值和未知模式，并在读取网格前检查索引范围。
+
+离线测试用页面 Worker 识别样张，将槽位结果写入 SQLite，回读 Windows 摆盘图和贴纸上的二维码，并抽查托盘几何尺寸。
+
+[光追托盘](测试工具/光追托盘/README.md)用 Blender 模拟不同拍摄角度和设备摆放姿态，再用 Android 识别核心回放同一组图片，逐槽检查漏读、错槽和耗时。
+
+发布前已核对 APK 签名、包名和离线套件中的 145 项文件。
+
+## 从源码开始
+
+仓库提供源码和试用数据。先按模块说明准备依赖，再从仓库根目录用 PowerShell 7 构建。
+
+| 模块 | 构建命令 |
 | --- | --- |
-| [Android](Android/README.md) | Java 相机及本地文件桥、uni-app x 页面、C 识别与配对核心、[SQLite 存储](Android/数据存储.md) |
-| [Windows](Windows/README.md) | WinUI 3 界面、命令行、C 制码与排版、打印接口 |
-| [工具链](工具链/README.md) | Web 编译入口、HBuilderX 插件下载地址和校验信息 |
-| [交付](交付) | 接口模式和示例、工厂脚本、托盘参数与设计源码、试用清单及制码输入 |
+| [Windows 制码工具](Windows/README.md) | `pwsh -File ./Windows/build.ps1` |
+| [Android 应用](Android/README.md) | `pwsh -File ./Android/build.ps1` |
+| [单独编译手机页面](工具链/README.md) | `pwsh -File ./工具链/compile.ps1` |
 
-[Android 与制码工具使用说明](交付/传感器配对使用说明.md)
-
-Android 1.7.4（31）修复了二维码载荷解析和网格索引检查。解码器会拒绝截断的数据段、无效编码值和未知模式，并在读取网格前检查索引范围。应用包名为 `net.chint.testsensorpairing`。
-
-应用仅使用 SQLite 读写台账，不再从旧版 records.json 导入数据。应用支持三个角标初定位。转动手机时，陀螺仪辅助预测角标和设备码的搜索位置，并短时修正绿点显示。只有当前画面中实际读到并通过核验的码才计入进度。斜拍时，应用以托盘平面上下各 10 毫米的槽体判断设备码归属。整盘扫码时，取景框底部右侧的托盘小图显示本盘累计进度。移动手机分区取景时，每读到一个有效设备码，对应槽位就会亮起绿点。已读设备码可辅助后续定位，整盘读齐并通过核验后自动接收。应用按点位保存记录，同一设备编号可在多个点位复用。Windows 自定义整盘支持[设备 ID 与安装位置两列输入](交付/制码工具/样张/分盘与自定义/CUSTOM.tsv)。安装位置显示在摆盘图中，不写入二维码。
-
-## 从源码构建
-
-下面的命令都从仓库根目录用 Windows x64 和 PowerShell 7 执行。两端均用 Zig 0.13.0，先将 zig 加入 PATH。仓库不带本机工具缓存、签名文件或项目编译产物。
-
-### Windows 制码工具
-
-安装 .NET 10 SDK、Windows SDK 26100 与 MSYS2 UCRT64 的 GCC、binutils、静态 zlib。确保 gcc、ar、windres 可用。首次构建通过 NuGet 还原 Microsoft.WindowsAppSDK 1.8.260317003。
-
-~~~powershell
-pwsh -NoProfile -File ./Windows/build.ps1
-$bin = './Windows/build/制码工具.exe'
-& $bin plate --cabinet AH01 12B+GW './交付/项目制码数据/东厂区/AH01.txt' './Windows/build/AH01.png' | Out-Null
-& $bin plate --cabinet AH01 --payload 'factory=East;room=01;serial=20261216-00000001' 12B+GW './交付/项目制码数据/东厂区/AH01.txt' './Windows/build/AH01-long.png' | Out-Null
-& $bin plate --cabinet '柜A' --payload '批次01' 12B+GW './交付/项目制码数据/东厂区/AH01.txt' './Windows/build/中文Q.png' Q | Out-Null
-Copy-Item './Windows/build/AH01.png' './交付/项目制码数据/东厂区/'
-& $bin plate CUSTOM './交付/制码工具/样张/分盘与自定义/CUSTOM.tsv' './Windows/build/CUSTOM.png' M | Out-Null
-Copy-Item $bin './交付/制码工具/'
-~~~
-
-需要重建全部试用柜的摆盘图和打印页时，使用上面定义的 $bin 并在仓库根目录运行。
-
-~~~powershell
-$project = './交付/项目制码数据'
-foreach ($row in (Import-Csv "$project/项目索引.csv")) {
-    $inputFile = Join-Path $project $row.整盘输入
-    $stem = [IO.Path]::ChangeExtension($inputFile,$null)
-    & $bin plate --cabinet $row.柜号 12B+GW $inputFile "$stem.png" | Out-Null
-    $folder = New-Item -ItemType Directory -Force -Path (Join-Path './交付/出货贴纸' $row.项目)
-    $sheet = Join-Path $folder.FullName $row.柜号
-    & $bin plate --cabinet $row.柜号 12B+GW $inputFile "$sheet-整盘贴纸.pdf" | Out-Null
-    & $bin marks --cabinet $row.柜号 "$sheet-定位码.pdf" | Out-Null
-}
-~~~
-
-默认由 src/encoder.c 和 vendor/qrcodegen.c 生成 Windows/build/labels.wasm，再嵌入 LabelCore.dll。只重编原生核心时执行 ./Windows/native.ps1。若要使用 -UseBuiltModule，先自行将已生成的 labels.wasm 缓存到 Windows/module/。上面的复制步骤让 [MES.ps1](交付/制码工具/工厂接口/MES.ps1) 能按相对路径找到程序。实际打印参数和回执见[工厂接口说明](交付/制码工具/工厂接口/工厂接口说明.txt)。
-
-### Android
-
-准备 Python 3、Node.js 24、JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。JAVA_HOME、ANDROID_HOME 指向各自安装根目录的绝对路径。按[工具链说明](工具链/README.md)还原 HBuilderX 5.39.2026120809 的插件到工具链/HBuilderX/plugins，包括类型声明。完整构建会重新编译页面、识别核心和 Java。
-
-~~~powershell
-pwsh -NoProfile -File ./Android/build.ps1
-Get-FileHash './交付/传感器配对.apk' -Algorithm SHA256
-~~~
-
-首次运行默认在当前用户的 .android 目录生成 thermopair-v1.p12 和受 Windows 用户保护的口令文件。已有签名可在运行前用 PAIR_KEYSTORE 指向仓库外的 PKCS#12 文件，按提示输入口令。覆盖安装原版需要原签名。新生成的密钥只能用于自己的构建和后续升级。PAIR_APK 可指定其他 APK 输出路径。
-
-WeChat QRCode 的 SSD 检测与 SR 超分权重已编入 C 头文件。用 Python 运行 [weights.py](Android/models/wechat/weights.py) 可从仓库内的固定版本模型离线重建权重，详见[移植与复核](Android/models/wechat/模型移植与复核.md)和[原始许可](Android/models/wechat/model/LICENSE)。
-
-只重建识别核心可运行 python Android/wasm.py。脚本把 engine 和 vendor/quirc 的 C 文件分别编为 assets/pair.wasm 与 assets/pair-simd.wasm。两者均不入库。SQLite 使用 [sql.js 1.17.0](https://github.com/sql-js/sql.js/tree/v1.17.0) 的固定发行文件，JS、WASM 和 MIT 许可一起放在 Android/uni-x/src/static。quirc、jsmn、qrcodegen 和 wasm3 的许可证或版权声明保存在各端 vendor 目录及上游源文件中。
-
-### 托盘
-
-~~~powershell
-python -m pip install -r './交付/托盘/设计源/requirements.txt'
-python './交付/托盘/设计源/build.py'
-~~~
-
-[layout.json](交付/托盘/layout.json) 为编辑入口。脚本生成打印件、EVA 分层图与实体模型。改变槽位几何后，应同步复核 Android 默认模板和 Windows 排版。详见[打印与装配](交付/托盘/打印与装配.md)。
-
-[整块 EVA 加工](交付/托盘/05 EVA整块加工/加工说明.md) 单独使用 Python 3.12、微软雅黑和 ReportLab。保留原有槽口，13 个槽深 8 mm，底厚 10 mm，整圈内壁以高 8 mm、每侧内收 2 mm 的四分之一椭圆过渡到平底。提手两面孔沿为 R2。以下命令生成单实体 STEP、DXF 和两页 PDF，不改 03 目录的实体模型。
-
-~~~powershell
-python -m pip install -r './交付/托盘/设计源/requirements.txt' reportlab==4.4.9
-python './交付/托盘/设计源/eva_cnc.py'
-~~~
-
-## 角标协议
-
-带柜号的四角码使用 20 mm 有效码区，沿外框裁成 26 × 26 mm 正方形。上方 3 mm 白边印方位，下方 3 mm 白边印柜号。文字占用部分静区，批量制码前需按实际打印尺寸试扫。二维码最低使用版本 3，随内容增长自动升版。同柜且原文一致的角标至少需要三个。旧版无号 `MOLD|12P_V1` 定位码保留 18 mm 有效码区，先选柜后也可用三个不同方位的角标完成初定位。
-
-| 左上角示例 | 解读 |
-| --- | --- |
-| `V1:TL:AH01` | 柜号 AH01，无附加数据 |
-| `V2:TL:4:AH01原文` | 冒号后的 4 表示柜号占 4 个 UTF-8 字节，剩下的“原文”为附加数据 |
-| `V2:TL:4:柜A批次01` | 柜号“柜A”共 4 个 UTF-8 字节，附加数据为“批次01” |
-
-四角的方向字段分别为 TL、TR、BR、BL。解析 V2 时按字节长度截取柜号，附加数据可以包含冒号。参见[制码入口](Windows/src/job.c)、[识别核心](Android/engine/vision.c)和[协议集成测试](Android/validation/tray/test.mjs)。
-
-## 开发验证
-
-[光追托盘](测试工具/光追托盘/README.md) 可用 Blender 模拟码面随机姿态和多角度拍摄，再用本仓的 Android 识别核心逐帧检查错槽和漏读。
-
-~~~powershell
-node Android/validation/storage-check.mjs
-node Android/validation/ports/check.mjs
-node Android/validation/ports/measure.mjs
-python -m pip install jsonschema openapi-spec-validator
-python Android/validation/ports/spec.py
-~~~
-
-前两项检查本地存储和接口状态。后两项以生成的示例数据重建接口文件，可通过 PAIR_CONTRACTS 指定已有示例的副本目录。
-
-运行制码工具示例生成 AH01.png、AH01-long.png 与 中文Q.png 后，可测试不同角标遮挡情形。形式化检查使用 CBMC 和 Visual Studio 2022 Build Tools。
-
-~~~powershell
-python -m pip install pillow qrcode numpy
-Push-Location Android
-python wasm.py
-python validation/tray/scene.py
-node validation/tray/test.mjs assets/pair.wasm
-node validation/tray/test.mjs assets/pair-simd.wasm
-node validation/tray/station.mjs
-python validation/tray/skew.py
-node validation/tray/skew.mjs assets/pair-simd.wasm
-./validation/tray/prove.cmd
-Pop-Location
-~~~
-
-Windows 验证还用到以下样张，可用前面构建的程序从试用文本生成。
-
-~~~powershell
-$bin = './Windows/build/制码工具.exe'
-$d = './交付/制码工具/样张'
-foreach ($ext in 'png','pdf') {
-    & $bin marks "$d/定位码.$ext" | Out-Null
-    & $bin device RAW "$d/12B.txt" "$d/设备码.$ext" | Out-Null
-}
-& $bin plate 12B+GW "$d/12B.txt" "$d/12B.png" | Out-Null
-python -m pip install pillow pypdfium2 numpy zxing-cpp
-pwsh -NoProfile -File ./Windows/verification/check.ps1
-~~~
-
-测试代码只在开发目录中使用。当前版本的协议、存储与定位检查只用试用数据。历史性能对照和现场回放脚本需要另备基线、参考摘要及授权图像，外部输入放在 test-inputs 下。浏览器回放另需 Playwright、sharp、jszip 和 Chrome。试用编号仅供离线验证。仓库不包含手机导出、现场照片、历史安装包或实测日志。
+数据对接可查阅[接口与数据规范](交付/接口与数据规范/接口与数据规范.md)和[台账存储格式](Android/数据存储.md)。
