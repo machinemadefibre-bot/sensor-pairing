@@ -1,12 +1,10 @@
-# Android 页面编译工具链
+# uni-app x 页面编译
 
-[compile.ps1](compile.ps1) 通过 Node.js 调用 HBuilderX 的 uni-app x 编译器，把 [页面源码](../Android/uni-x/src) 转为 Android WebView 离线加载的 HTML、脚本和静态资源。
+[compile.ps1](compile.ps1) 用 Node.js 调用 HBuilderX 的 uni-app x 编译器。默认读取 [Android/uni-x/src](../Android/uni-x/src)，构建 H5 到本目录的 `dist/`。[Android 构建脚本](../Android/build.ps1) 指定输出到 `Android/uni-x/dist/build/h5/`，供 WebView 离线加载。
 
-[Android/build.ps1](../Android/build.ps1) 调用此脚本，将产物写入 `Android/uni-x/dist/build/h5` 后打包 APK。单独编译页面时在本目录运行 `pwsh -File ./compile.ps1`，默认输出到 `dist/`，可用 `-OutputPath` 改目录。
+在 Windows x64 使用 PowerShell 7 和 Node.js 24。脚本默认从本目录的 `HBuilderX/plugins/` 加载以下插件。
 
-使用 Windows x64 和 Node.js（已验证 24.19.0）。脚本默认读取本目录下的 `HBuilderX/plugins`，单独编译时可用 `-HBuilderXRoot` 指定安装目录。
+- `uniapp-cli-vite` 和 `uniapp-uts-v1` 来自 HBuilderX 5.39.2026120809，保留各自的 `node_modules`。
+- `hbuilderx-language-services/builtin-dts` 来自 `hbuilderx-plugin-hbuilderx-language-services` 1.1.0-2026111917 包内的 ZIP。
 
-缺少插件时，按以下来源恢复到 `HBuilderX/plugins`。
-
-- 从 [HBuilderX 5.39.2026120809](https://download1.dcloud.net.cn/download/HBuilderX.5.39.2026120809.zip) 提取 `uniapp-cli-vite` 和 `uniapp-uts-v1`，保留各自的 `node_modules`。
-- 从 [语言服务 1.1.0-2026111917](https://registry.npmjs.org/hbuilderx-plugin-hbuilderx-language-services/-/hbuilderx-plugin-hbuilderx-language-services-1.1.0-2026111917.tgz) 内的 ZIP 提取 `builtin-dts`，放到 `hbuilderx-language-services/builtin-dts`。
+在本目录运行 `pwsh -File ./compile.ps1`。`-HBuilderXRoot` 指向包含 `plugins` 的安装目录，`-InputPath` 和 `-OutputPath` 指定源码和产物目录，`-ViteRoot` 默认跟随输入目录。脚本返回编译进程的退出码。

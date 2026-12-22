@@ -1,23 +1,32 @@
-# 传感器配对 Android
+# Android 配对端
 
-Android 端扫描托盘上的传感器二维码，按柜内测点累计读数。核验时可保留缺槽，所需测点全部通过后自动保存离线点表。
+Android 2.0.0（43），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，按柜和逻辑点位保存 SQLite 台账。
 
-- 原生入口 `app/Main.java` 加载 WebView，`app/LiveCamera.java` 采集画面，`engine/` 实现 WASM 识别内核。
-- 配对页面和流程改 `uni-x/src/pages/pair/`，台账读写改 `uni-x/src/storage/`，格式见[数据存储](数据存储.md)。
+## 代码入口
 
-在本目录用 PowerShell 7 执行。准备 Python、Zig、Node.js 24 和[前端工具链](../工具链/README.md)。设置 `JAVA_HOME` 和 `ANDROID_HOME` 为 JDK 和 Android SDK 的绝对路径，安装平台 36 和 Build Tools 35.0.0。
+| 环节 | 文件与职责 |
+| --- | --- |
+| 宿主 | [Main.java](app/Main.java) 加载 WebView 并提供文件接口。`LiveCamera.java` 采集画面，`Gyro.java` 提供姿态，`DatabaseFile.java` 写台账。 |
+| 页面 | [station.uts](uni-x/src/pages/pair/station.uts) 调度配对流程。[defaults.json](uni-x/src/domain/defaults.json) 定义模具、槽位、模板和码制。 |
+| 扫码 | [scan.worker.js](uni-x/src/platform/scan.worker.js) 接收灰度帧或照片，[scan.js](uni-x/src/domain/scan.js) 调用 `engine/vision.c`。`registration.c` 拟合轨迹，`live.c` 判断跟踪和跨帧冲突。 |
+| 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。第二盘物理 A1 对应逻辑 A5。 |
+| 台账 | [storage/index.js](uni-x/src/storage/index.js) 管理 SQL 事务与恢复。`engine/storage.c` 判断提交和回执，编码差量页与 CRC。详见[存储格式](数据存储.md)。 |
+| 导出 | [export.js](uni-x/src/platform/export.js) 整理字段并序列化 JSON。`engine/workbook.c` 输出文件名、CSV 和 OOXML 工作表。 |
 
-~~~powershell
-node validation/storage-check.mjs
+[wasm.py](wasm.py) 编译 `engine/*.c` 与 `vendor/quirc/*.c`，合并脚本中的导出项和 `engine/*.exports`，生成 `assets/pair.wasm` 与 `assets/pair-simd.wasm`。微信加载入口为 [createWechatReader](uni-x/src/platform/wechat.js)，按[扫码接入](扫码接入.md)注入宿主服务。
+
+## 构建与回放
+
+在本目录使用 PowerShell 7、Python、Zig、Node.js 24 和[页面工具链](../工具链/README.md)。将 `JAVA_HOME`、`ANDROID_HOME` 设为 JDK 和 Android SDK 的绝对路径，安装 SDK Platform 36 和 Build Tools 35.0.0。`ZIG` 可指定 Zig 可执行文件。
+
+```powershell
 pwsh -NoProfile -File ./build.ps1
-~~~
+node validation/storage-check.mjs
+node validation/data-check.mjs
+```
 
-首条命令检查台账状态转换。构建脚本重编 H5 和 WASM，签名并验签 `../交付/传感器配对.apk`。仅改 Java 或资源时可加 `-AssetsOnly` 复用已有 H5 和 WASM。
+[build.ps1](build.ps1) 编译 H5，再由 [build.py](build.py) 编译 WASM 和 Java，打包、签名、验签并检查对齐。默认输出 `../交付/传感器配对.apk`，可用 `PAIR_APK` 改路径。`PAIR_KEYSTORE` 指定签名库，默认 `$HOME/.android/thermopair-v1.p12`，缺失时自动创建。`-AssetsOnly` 复用已编译的 H5 和 WASM。
 
-清单指定最低 API 26、目标 API 36。构建时递归编译 app 下的 Java 源文件，D8 从清单读取最低版本。单张照片优先通过系统 ACTION_PICK_IMAGES 选择，不支持时回退到 ACTION_OPEN_DOCUMENT，无需图库读取权限。识别内核由 WebView 加载 WASM，APK 中没有随包分发的 ELF 共享库。打包和验签后对齐检查使用 zipalign 的 `-P 16` 参数，16 KB 页设备上的运行情况仍需实机或模拟器验证。
+按[根目录说明](../README.md#从源码构建)生成 AH01 样图，安装 Playwright、Sharp 和 Chrome 后运行 `node validation/smoke.cjs`。`PAIR_SAMPLE` 可指定带同名 TXT 清单的 PNG，`PAIR_WEB` 可指向解压 APK 的 `assets` 目录，`RECOVERY=1` 启用失败照片恢复回放。
 
-离线回放前，用制码工具生成 AH01 的摆盘 PNG，将 `PAIR_SAMPLE` 指向该图片，确保同目录有同名 TXT 清单，再运行 `node validation/smoke.cjs`。安装 Playwright、Sharp 和 Chrome 后，默认读取 H5 产物及 assets 目录中的两个识别内核。验证签名包时，解压 APK 并将 `PAIR_WEB` 指向解出的 assets 目录，保留根目录的 pair.wasm、pair-simd.wasm 和 static/sql-wasm.wasm 的相对位置。
-
-密钥库由 `PAIR_KEYSTORE` 指定，默认 `$HOME/.android/thermopair-v1.p12`，缺失时会新建。
-
-槽位映射、设备类型匹配和采样边界已通过 CBMC 有界形式化验证。断言见 [validation/proof.c](validation/proof.c)，运行 `./validation/prove.cmd` 复核，结果写入 `out/proof.txt`。
+CBMC 检查入口包括[槽位映射](validation/proof.c)、[跨帧状态转换](validation/tray/live-proof.c)和[台账提交与差量偏移](validation/data-proof.py)。

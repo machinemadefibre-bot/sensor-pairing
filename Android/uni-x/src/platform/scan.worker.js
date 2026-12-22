@@ -1,4 +1,5 @@
-import {createReader,imageRows} from '../domain/scan.js'
+import {imageRows} from './image.js'
+import {createReader} from '../domain/scan.js'
 import {createSlotPool} from './slots.js'
 
 let live

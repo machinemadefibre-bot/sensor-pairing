@@ -141,9 +141,21 @@ static int parse(Device *p,int parsed_type) {
         if (iscntrl(*a) || isspace(*a) || *a=='|' || *a=='\\') return 0;
     return 1;
 }
+// Both strings are NUL terminated. Reset the visible state without writing
+// two maximum-size QR buffers for each enabled or unused slot.
+static void internal_pairing_callerThread_x_void_function_result_clearDevice_x(Device *parameter_pairing_callerThread_borrowed_device_ptr_output_device_x) {
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->raw[0]=0;
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->id[0]=0;
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->type=0;
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->confirmed=0;
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->valid=0;
+    parameter_pairing_callerThread_borrowed_device_ptr_output_device_x->many=0;
+}
 void begin_pair(void) {
-    memset(devices,0,sizeof devices);
-    for (int i=0;i<19;i++) target[i]=target_type(i,0);
+    for (int i=0;i<19;i++) {
+        internal_pairing_callerThread_x_void_function_result_clearDevice_x(devices+i);
+        target[i]=target_type(i,0);
+    }
 }
 int set_target(int i,int type) {
     if (i<1 || i>18 || type<0 || type>4) return 0;
@@ -154,7 +166,7 @@ int expected(int i) {return inside(i)?target[i]:-1;}
 void assign(int i,int explicit_type,int parsed_type) {
     if (!inside(i)) return;
     Device *p=devices+i;
-    memset(p,0,sizeof *p);
+    internal_pairing_callerThread_x_void_function_result_clearDevice_x(p);
     strcpy(p->raw,incoming);
     p->valid=parse(p,parsed_type);
     if (!p->valid) {p->id[0]=0;p->type=0;}

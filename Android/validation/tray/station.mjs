@@ -1,3 +1,4 @@
+import {bindPairing} from '../../uni-x/src/domain/pairing.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {stripTypeScriptTypes} from 'node:module'
@@ -7,7 +8,9 @@ const {createReader}=await import(url+'domain/scan.js'),{compileCatalog,cabinetF
 let src=stripTypeScriptTypes(read("pages/pair/station.uts")).replace(/import .* from '(vue|.*web.js)'/g,'').replaceAll("'../../","'"+url).replace('return {s,start,','return {destination,receive,get db(){return db},s,start,')
 globalThis.uni={pageScrollTo(){}}
 let {createStation}=await import('data:text/javascript;base64,'+Buffer.from('const reactive=x=>x,connect=()=>globalThis.B;'+src).toString('base64'))
-let reader=createReader(await WebAssembly.compile(fs.readFileSync('assets/pair-simd.wasm'))),projects=JSON.parse(read('domain/projects.json')),catalog=JSON.parse(read('domain/defaults.json')),m=compileCatalog(catalog).plans[3].mold,judge,targets,scan
+let reader=createReader(await WebAssembly.compile(fs.readFileSync('assets/pair-simd.wasm'))),projects=JSON.parse(read('domain/projects.json')),catalog=JSON.parse(read('domain/defaults.json'))
+bindPairing(reader.C)
+let m=compileCatalog(catalog).plans[3].mold,judge,targets,scan
 globalThis.B={...reader,readCabinet,compileCatalog,projects,watchNotice(){},watchTheme(){},inbox:{entries:new Map(),accepted(){}},host:{ready(){},choose(){},discard(){}},openDatabase:state=>({state,save:()=>true,catalog:()=>catalog,revision:()=>1}),capture:(tag,m,t,j)=>{judge=j;targets=t},scan:()=>scan}
 let a=createStation();await a.start();a.shoot("all",false)
 let g=fs.readFileSync('out/AH01-long.rgba').filter((_,i)=>!(i%4))

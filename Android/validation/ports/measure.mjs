@@ -1,3 +1,4 @@
+import "../bind.mjs"
 import {fixture} from "../storage-fixture.mjs"
 import init from "../../uni-x/src/static/sql-wasm.js"
 import {openStore} from "../../uni-x/src/storage/index.js"

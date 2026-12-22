@@ -4,6 +4,7 @@ import {connect} from '../../platform/web.js'
 // #endif
 
 import {scanFailure,shotContext,sameShot,referenced} from '../../domain/recovery.js'
+import {pairing} from '../../domain/pairing.js'
 import {liveTray} from '../../domain/tray.js'
 import {typeNames,cabinetFromCode,isDoorMarker,doorIdentity} from '../../domain/catalog.js'
 export const types = typeNames
@@ -79,8 +80,7 @@ export function createStation():any {
   function assignCode(i:number,raw:string,manual:number,many:number):boolean{
     const data=active.decode(raw)
     if(!bridge.put(data[0]))return false
-    core.assign(i,manual,data[1])
-    if(many)core.mark_multiple(i)
+    pairing.assignPoint(i,manual,data[1],many)
     return true
   }
   function setCode(i:number,raw:string,manual:number,many:number,method:string):boolean{
@@ -120,14 +120,15 @@ export function createStation():any {
     core.begin_pair()
     const rows:any[]=[],flat:any[]=[],slots:number[]=[],names:string[]=[]
     for(let i=0;i<=plan.n;i++){
-      if(i>0)core.set_target(i,d.config[i]?.type??plan.settings[i].type)
-      if(core.expected(i)<0)continue
+      const type=d.config[i]?.type
+      if(pairing.configurePoint(i,type!=null,type,plan.settings[i].type)<0)continue
       const p=d.points[i]
       if(p!=null)setCode(i,p.raw||"",p.manual||0,p.amb||0,p.mode)
       if(i>0){slots.push(i);names.push(slot(i))}
     }
-    s.multiPass=slots.some((n:number)=>n>12)
-    const pending=s.multiPass&&d.stage=="verify"&&!d.photos[1]
+    const state=pairing.reviewState(d.stage=="verify",s.correcting,!!d.photos[0],!!d.photos[1])
+    s.multiPass=!!(state&4)
+    const pending=!!(state&8)
     let good=0
     for(let i=0;i<=plan.n;i++){
       const status=core.status(i),exp=core.expected(i)
@@ -135,8 +136,8 @@ export function createStation():any {
       const label=cfg.label||plan.settings[i].label
       const ph=cfg.phase||plan.settings[i].phase
       const id=bridge.read(core.identity(i))
-      const code=slot(i)
-      const cell:any={i,slot:code,pass:i>12?1:0,physical:slot(i>12?i-12:i),status,exp,label,id,phase:ph,name:i>0?ph+"相"+label:"采集器",
+      const code=slot(i),physical=pairing.physicalSlot(i)
+      const cell:any={i,slot:code,pass:+(physical!=i),physical:slot(physical),status,exp,label,id,phase:ph,name:i>0?ph+"相"+label:"采集器",
         style:status<0?"off":["ok","off","miss","bad","bad","miss","bad","bad"][status],
         result:status<0?"—":status==0?id.slice(-4):["","未绑定","未识别","格式错","","核类型","错型",d.points[i]?.amb==2?"复核":"多码"][status],
         type:exp<0?"停用":types[exp],offset:cfg.offset??plan.settings[i].offset,actual:core.actual(i)}
@@ -157,10 +158,10 @@ export function createStation():any {
     s.rows=pending?rows.slice(0,4):rows;s.flat=flat
     s.slots=pending?slots.filter((n:number)=>n<=12):slots
     s.slotNames=names.slice(0,s.slots.length);s.good=good;s.enabled=s.slots.length
-    s.retakePasses=s.correcting?[]:[0,1].filter(pass=>d.photos[pass]&&[s.gw,...flat].some(c=>c.pass==pass&&c.status>1))
-    s.nextPass=!!pending&&!s.retakePasses.length
+    s.retakePasses=[0,1].filter(pass=>state&(1<<pass))
+    s.nextPass=!!(state&16)
     s.plan=d.mode;s.pass=d.pass;s.photos=copy(d.photos);s.ready=d.stage=="verify"
-    s.complete=core.complete()>0
+    s.complete=!!(state&32)
     s.draftTitle=d.cabinet
   }
   function prepareHome(){
@@ -181,17 +182,21 @@ export function createStation():any {
     const listed=db.queue.find((r:any)=>matches(r,form))
     const row=listed||bridge.projects.find((r:any)=>matches(r,form))
     const level=(rows:any[])=>rows.find((r:any)=>inRoom(r,form)&&r.voltage_level)?.voltage_level
-    const voltage_level=level(db.records)||listed?.voltage_level||level(db.queue)||row?.voltage_level||level(bridge.projects)||""
+    const ledger=level(db.records),imported=listed?.voltage_level
+    const room=ledger||imported?null:level(db.queue)
+    const source=pairing.voltageSource(!!ledger,!!imported,!!room,!!row?.voltage_level)
+    const voltage_level=source===4?level(bridge.projects)||"":[ledger,imported,room,row?.voltage_level][source]
     return {...row,voltage_level}
   }
   function rememberCabinet(){
-    if(!d.project||!d.room||!d.cabinet||d.photos.length)return
     const key=cabinetKey(d),source=cabinetSource(d)
     const values=cabinetValues(d),defaults=cabinetValues(source)
     for(const field of Object.keys(values)){
       if(JSON.stringify(values[field])===JSON.stringify(defaults[field]))delete values[field]
     }
-    if(source.cabinet&&!Object.keys(values).length){
+    const action=pairing.inputAction(!!d.project,!!d.room,!!d.cabinet,d.photos.length,!!source.cabinet,Object.keys(values).length)
+    if(!action)return
+    if(action==1){
       if(db.cabinetInputs)delete db.cabinetInputs[key]
       return
     }
@@ -232,17 +237,19 @@ export function createStation():any {
   }
   function switchCab(form:any,manualEntry:boolean=false,marker:any=null){
     const locked=db.records.find((x:any)=>matches(x,form))
-    if(locked){if(persist())done(locked);return}
-    if(matches(d,form)){
+    const k=db.paused.findIndex((x:any)=>matches(x,form))
+    const action=pairing.switchCabinet(!!locked,matches(d,form),k>=0,!!d.cabinet,inRoom(d,form),
+      !!form.cabinet,!!db.cabinetInputs?.[cabinetKey(form)])
+    if(action==1){if(persist())done(locked);return}
+    if(action==0){
       if(manualEntry)d.name=form.name
     }else{
       if(d.photos.length)db.paused.push(d)
       else rememberCabinet()
-      const k=db.paused.findIndex((x:any)=>matches(x,form))
-      if(k>=0)d=db.paused.splice(k,1)[0]
+      if(action==2)d=db.paused.splice(k,1)[0]
       else{
         const values=savedValues(form)
-        if(!d.cabinet&&(inRoom(d,form)||form.cabinet)&&!db.cabinetInputs?.[cabinetKey(form)]){
+        if(action==4){
           const {mode,operator,base,config}=d
           Object.assign(values,{mode,operator,base,config})
         }
@@ -277,10 +284,9 @@ export function createStation():any {
     return db.records.some((r:any)=>matches(r,d)&&!(s.correcting&&r===record&&r.revision===d.revision))
   }
   function valid(scanning:boolean=false):boolean {
-    if(!scanning&&(!d.cabinet||!d.project||!d.room)){say("请选择项目、配电室和柜号");return false}
-    if(registered()){say("柜号已配对，请查看台账");return false}
-    if(s.enabled==0&&!s.multiPass){say("请启用测温点位");return false}
-    return true
+    const error=pairing.validateDraft(scanning,!!d.project,!!d.room,!!d.cabinet,registered(),s.enabled,s.multiPass)
+    if(error)say(["","请选择项目、配电室和柜号","柜号已配对，请查看台账","请启用测温点位"][error])
+    return !error
   }
   function changePlan(i:number){
     if(d.mode!=i){
@@ -300,7 +306,7 @@ export function createStation():any {
     s.modal="settings"
   }
   function saveSettings():boolean{
-    if(!s.base||!Number.isSafeInteger(Number(s.base))){say("请填写首寄存器");return false}
+    if(!pairing.validField(!!s.base,Number(s.base))){say("请填写首寄存器");return false}
     d.operator=s.operator.trim();d.base=Number(s.base)
     d.voltage_level=s.voltage_level.trim()
     d.cabinet_type=s.cabinet_type.trim()
@@ -315,7 +321,7 @@ export function createStation():any {
   }
   function saveTune(){
     const a=s.edit
-    if(!a.label.trim()||!a.phase.trim()||!a.offset.trim()||!Number.isSafeInteger(Number(a.offset))){say("请填写完整点位");return}
+    if(!pairing.validField(!!(a.label.trim()&&a.phase.trim()&&a.offset.trim()),Number(a.offset))){say("请填写完整点位");return}
     d.config[a.i]={type:a.type,label:a.label.trim(),phase:a.phase.trim(),offset:Number(a.offset)}
     rememberCabinet()
     if(persist()){refresh();s.modal="settings"}
@@ -324,37 +330,38 @@ export function createStation():any {
     if(key!="all")return null
     const targets:any[]=[]
     for(let j=0;j<=12;j++){
-      const i=core.logical_slot(d.pass,j)
-      if(i>=0&&core.expected(i)>=0)targets.push({i,j})
+      const i=pairing.scanTarget(d.pass,j)
+      if(i>=0)targets.push({i,j})
     }
     return targets
   }
   function destination(key:any,result:any):any{
     const error=scanFailure(result)
     if(error)return {error}
-    if(typeof key=="number")return isDoorMarker(result.raw)?{error:"请扫描设备码"}:{form:d}
-    const single=key=="asset"
+    const single=key=="asset",close=typeof key=="number"
     const payload=single?result.raw:result.cabinetId
-    if(!single&&(d.photos.length||d.doorTag)&&(payload!==(d.doorTag??"")||
-       (result.cabinetVersion??(payload?1:0))!==(d.doorVersion??(d.doorTag?1:0))))return {error:"柜门信息不一致"}
-    if(!single&&!payload)return d.cabinet?{form:d}:{error:"请先选柜"}
+    const conflict=!single&&!close&&pairing.doorConflict(d.photos.length,!!d.doorTag,payload===(d.doorTag??""),
+       (result.cabinetVersion??(payload?1:0))===(d.doorVersion??(d.doorTag?1:0)))
+    const decision=pairing.scanDestination(close,close&&isDoorMarker(result.raw),single,conflict,!!payload,!!d.cabinet)
+    if(decision>0)return {form:d}
+    if(decision<0)return {error:["","请扫描设备码","柜门信息不一致","请先选柜"][-decision]}
     const target=cabinetFromCode(payload,bridge.readCabinet,directory(),d,single,result.cabinetVersion)
     if(target.error)return target
     if(single){
       const marker=doorIdentity(payload)
       const selected=matches(d,target.form)?d:db.paused.find((r:any)=>matches(r,target.form))
-      if(marker&&selected&&(selected.photos.length||selected.doorTag)&&
-          (marker.doorTag!==selected.doorTag||marker.doorVersion!==(selected.doorVersion??1)))
+      if(marker&&selected&&pairing.doorConflict(selected.photos.length,!!selected.doorTag,
+          marker.doorTag===selected.doorTag,marker.doorVersion===(selected.doorVersion??1)))
         return {error:"柜门信息不一致"}
       return target
     }
-    if(db.records.some((r:any)=>matches(r,target.form)))return {error:target.form.cabinet+" 已配对"}
-    if(db.paused.some((r:any)=>matches(r,target.form)))return {error:target.form.cabinet+" 已有草稿"}
+    const lock=pairing.trayLock(db.records.some((r:any)=>matches(r,target.form)),db.paused.some((r:any)=>matches(r,target.form)))
+    if(lock)return {error:target.form.cabinet+(lock==1?" 已配对":" 已有草稿")}
     return target
   }
   function liveJudge(request:any,targets:any):any{
     const first=d.pass?(d.firstTray??d.points.map((p:any)=>p?.mode=="整盘"?p.raw:"")):null
-    const tray=targets&&liveTray(targets,first,(frame:any)=>{
+    const tray=targets&&liveTray(core,targets,first,(frame:any)=>{
       const {form,error}=destination("all",frame)
       return error?{error}:{key:cabinetKey(form),label:form.cabinet}
     },(i:number,raw:string)=>assignCode(i,raw,0,0)&&core.status(i)==0)
@@ -377,12 +384,10 @@ export function createStation():any {
         if(status==0){
           points.push(result.point)
           previous=JSON.stringify([cabinetKey(form),result.raw])
-        }else if(status==5){
-          points.push([...result.point,false])
-          action="ready"
         }
+        action=["next","ready","done"][pairing.liveAction(status,!!previous&&previous===prior)]
+        if(action=="ready")points.push([...result.point,false])
       }
-      if(previous&&previous===prior)action="done"
       return {points,action,caption}
     }
   }
@@ -391,8 +396,7 @@ export function createStation():any {
     if(s.scanning||choosing)return
     if(key=="all"&&!valid(true))return
     if(key=="all"){
-      if(pass>=0)d.pass=pass
-      else if(s.ready&&s.retakePasses.length&&!s.retakePasses.includes(d.pass))d.pass=s.retakePasses[0]
+      d.pass=pairing.choosePass(pass,d.pass,s.ready,s.retakePasses.reduce((mask:number,k:number)=>mask|(1<<k),0))
       s.pass=d.pass
     }
     db.intent=key
@@ -413,8 +417,8 @@ export function createStation():any {
     const a=db.failed?.[index]
     if(!a)return
     s.failIndex=index;s.failure=copy(a);s.modal="failure"
-    s.failure.retake=a.key=="all"&&sameShot(a,d,activeRevision)&&!registered()&&
-      (!d.photos[a.pass]||s.retakePasses.includes(a.pass))
+    s.failure.retake=!!pairing.retakeRequest(a.key=="all",sameShot(a,d,activeRevision),registered(),
+      !!d.photos[a.pass],s.retakePasses.includes(a.pass))
     s.failure.destination=typeof a.key=="number"?"补扫 "+slot(a.key):
       a.key=="all"?(a.pass?"第二盘":"第一盘"):a.key=="asset"?"柜号码":"原图"
   }
@@ -434,8 +438,7 @@ export function createStation():any {
   function retry(){
     const a=db.failed?.[s.failIndex]
     if(!a||s.scanning)return
-    if(!sameShot(a,d,activeRevision)||registered()||
-        (typeof a.key=="number"&&core.expected(a.key)<0)){
+    if(!pairing.retryRequest(sameShot(a,d,activeRevision),registered(),typeof a.key=="number",core.expected(a.key)>=0)){
       say(matches(a,d)?"槽位或模板已变更，请重新扫码":"请核对原柜号、模板与盘次");return
     }
     if(bridge.inbox.entries.has(a.file)&&!persist(a.file,a.tag||""))return
@@ -537,9 +540,9 @@ export function createStation():any {
   }
   function apply(){
     const a=s.edit,i=a.i,p=d.points[i]||{},raw=a.raw.trim()
-    if(i&&(!String(a.warn).trim()||!String(a.alarm).trim()||!Number.isFinite(Number(a.warn))||!Number.isFinite(Number(a.alarm)))){say("请填写两项温度");return}
-    const manual=raw==p.raw?a.manual:0
-    const changed=raw!=p.raw||manual!=p.manual
+    if(!pairing.validTemperature(i,!!(String(a.warn).trim()&&String(a.alarm).trim()),Number(a.warn),Number(a.alarm))){say("请填写两项温度");return}
+    const changed=pairing.editPoint(raw==p.raw,a.manual==p.manual)
+    const manual=changed==2?0:a.manual
     if(!setCode(i,raw,manual,changed?0:p.amb,changed?"人工核验":p.mode)){say("原始码过长");return}
     d.points[i].note=a.note
     if(i){d.points[i].warn=Number(a.warn);d.points[i].alarm=Number(a.alarm)}
@@ -580,27 +583,28 @@ export function createStation():any {
   }
   function advance(startNext:boolean=true):boolean{
     refresh()
-    if(s.nextPass){
+    const transition=pairing.advanceDraft(s.nextPass,s.complete,!s.nextPass&&s.complete&&valid(),s.correcting)
+    if(transition==1){
       d.pass=1;d.stage="second"
       if(!persist())return false
       home()
       if(startNext)shoot("all",false,1)
       return true
     }
-    if(!s.complete||!valid())return keepDraft()
-    const r=copy(d),addresses:number[]=[]
+    if(!transition)return keepDraft()
+    const r=copy(d)
+    let ordinal=0
     delete r.firstTray
     r.points=[]
     r.pairedAt=now()
     for(const i of [0,...s.slots]){
       const p=copy(d.points[i]||{}),c=i==0?s.gw:s.flat[i-1]
       const addr=d.base+c.offset
-      if(i && (!Number.isSafeInteger(addr)||addresses.includes(addr))){
+      if(i&&!pairing.appendAddress(ordinal++,typeof addr=="number"?addr:NaN)){
         say("寄存器地址无效或重复")
         return keepDraft()
       }
-      if(i)addresses.push(addr)
-      p.slot=c.slot;p.physical=c.physical;p.pass=i>12?1:0
+      p.slot=c.slot;p.physical=c.physical;p.pass=c.pass
       p.name=c.name;p.type=types[c.actual];p.phase=i>0?c.phase:"";p.addr=i>0?addr:null
       if(i){p.warn=p.warn??core.warn_value(i);p.alarm=p.alarm??core.alarm_value(i)}
       if(s.correcting){
@@ -612,7 +616,7 @@ export function createStation():any {
       r.points.push(p)
     }
     r.events.push({at:r.pairedAt,action:s.correcting?"更正配对":"配对"})
-    if(s.correcting)db.records[db.records.indexOf(record)]=r
+    if(transition==3)db.records[db.records.indexOf(record)]=r
     else{
       r.installed=0
       db.records.unshift(r);db.draft=newDraft(d)

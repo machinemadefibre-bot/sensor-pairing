@@ -1,72 +1,107 @@
 import {pairingSnapshot} from "../contracts/ports.js"
-import {pointRows, workbookRows} from "../contracts/sheets.js"
+import {kinds,typeNames} from "../domain/catalog.js"
+import {pairingCore,pairingCodecs} from "../domain/pairing.js"
+import {withBuffer,readText,decodeText} from "./data.js"
 
-const entities = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}
-const escaped = c => entities[c] ?? ""
-function safe(value) {
-  const text = String(value ?? "")
-  return /[&<>"'\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)
-    ? text.replace(/[&<>"'\x00-\x08\x0b\x0c\x0e-\x1f]/g, escaped) : text
-}
-function quote(value) {
-  const text = String(value ?? "")
-  const start = /^[=+\-@\t\r]/.test(text) ? "\"'" : "\""
-  return start + (text.includes('"') ? text.replace(/"/g,'""') : text) + '"'
+const labels = new Map(kinds.map((code,i) => [code,typeNames[i]]))
+const templateKey = row => row.catalog_revision + ":" + row.template_id
+
+// Wasm32 cell layout is three words followed by the shared UTF-8 payload.
+// Preserve null, missing and numeric kinds for Excel typing and column widths.
+function withCells(C, values, use) {
+  const {encoder} = pairingCodecs()
+  const start = 12*values.length
+  let size = start
+  for (const v of values) if (v != null) size += String(v).length*3
+  return withBuffer(C,Math.max(1,size),(ptr,bytes) => {
+    const words = new Uint32Array(C.memory.buffer,ptr,values.length*3)
+    let pos = start, i = 0
+    for (const value of values) {
+      const text = value == null ? "" : String(value)
+      const offset = pos
+      for (let j=0; j<text.length; j++) {
+        const c = text.charCodeAt(j)
+        if (c < 128) bytes[pos++] = c
+        else {
+          pos += encoder.encodeInto(text.slice(j),bytes.subarray(pos)).written
+          break
+        }
+      }
+      words[i++] = ptr+offset
+      words[i++] = pos-offset
+      words[i++] = value === null ? 2 : value === undefined ? 3 : typeof value === "number" ? 1 : 0
+    }
+    return use(ptr)
+  })
 }
 
-export function exportFiles(store, records, format) {
-  const data = pairingSnapshot(store, records.map(record => record.cabinet_id))
-  if (!data) return false
-  const room = data.t_project_room[0]
-  const prefix = [room.project_name,room.room_name,data.t_cabinet.length === 1 ? data.t_cabinet[0].cabinet_no : ""]
-    .filter(Boolean).join("-")
-  const name = prefix.replace(/[\\/:*?"<>|]/g, "_") + "-测温点表"
-  if (format === 2) {
-    Host.save(name+".json", "application/json", JSON.stringify(data))
-  } else if (format === 1) {
-    const rows = pointRows(data)
-    const csv = rows.map(r => r.map(quote).join(",")).join("\r\n")
-    Host.save(name+".csv", "text/csv", "\uFEFF" + csv + "\r\n")
-  } else {
-    saveWorkbook(name, workbookRows(data))
+function render(C, data, format) {
+  const {t_cabinet:cabinets,t_project_room:rooms,t_pairing_point:points} = data
+  const meta = C.external_serialization_callerThread_borrowed_char_functionPtrConst_result_acquirePlan_byte(format,cabinets.length)
+  if (!meta) throw Error("内存不足")
+  const plan = JSON.parse(readText(C,meta))
+  const output = (split = 0) => {
+    const ptr = C.external_serialization_callerThread_borrowed_char_functionPtrConst_result_acquireOutput_byte() >>> 0
+    const size = C.external_serialization_callerThread_x_uint32T_function_length_acquireOutput_byte() >>> 0
+    return decodeText(C,ptr+split,size-split) + (split ? decodeText(C,ptr,split) : "")
   }
+  const parts = [rooms[0].project_name,rooms[0].room_name,cabinets[0].cabinet_no]
+  if (!withCells(C,parts,p => C.external_serialization_callerThread_x_int_function_result_encodeFileName_x(format,cabinets.length,p)))
+    throw Error("内存不足")
+  const name = output()
+  if (plan.json) return [name,plan.mime,JSON.stringify(data)]
+
+  function sheet(index, values) {
+    const split = withCells(C,values,p => C.external_serialization_callerThread_x_uint32T_function_offset_encodeSheet_byte(
+      index,format,p,values.length)) >>> 0
+    if (split === 0xffffffff) throw Error("内存不足")
+    return output(split)
+  }
+
+  const byId = new Map(cabinets.map(c => [c.cabinet_id,c]))
+  const values = []
+  for (const p of points) {
+    const c = byId.get(p.cabinet_id)
+    values.push(c.cabinet_no,c.cabinet_name,p.slot_code,p.point_name,p.phase,p.device_id,
+      labels.get(p.device_type) ?? p.device_type,c.collector_id,p.reg_addr,p.warn_temp,p.alarm_temp)
+  }
+  const first = sheet(0,values)
+  if (plan.csv) return [name,plan.mime,first]
+
+  const {files,sheets} = plan
+  files[sheets[0]] = first
+  const room = new Map(rooms.map(r => [r.room_id,r]))
+  const templates = new Map(data.t_point_template.map(t => [templateKey(t),t.template_name]))
+  const location = new Map()
+  values.length = 0
+  for (const c of cabinets) {
+    const r = room.get(c.room_id)
+    location.set(c.cabinet_id,[r.project_name,r.room_name,c.cabinet_no])
+    values.push(r.project_name,r.room_name,r.voltage_level,c.cabinet_no,c.cabinet_name,
+      c.cabinet_type,c.collector_id,c.comm_addr,c.base_addr,templates.get(templateKey(c)),c.installed)
+  }
+  files[sheets[1]] = sheet(1,values)
+  values.length = 0
+  for (const e of data.t_operation_log)
+    values.push(e.operator,e.operated_at,...location.get(e.cabinet_id),e.action,"","","","")
+  for (const p of points) {
+    if (C.external_serialization_callerThread_x_int_function_result_includePoint_x(!!p.note,p.verify_mode === "整盘"))
+      values.push(p.operator,p.paired_at,...location.get(p.cabinet_id),plan.lock,p.slot_code,p.verify_mode,p.note,p.raw_code)
+  }
+  files[sheets[2]] = sheet(2,values)
+  return [name,plan.mime,JSON.stringify(files)]
+}
+
+export function exportFiles(store, records, format, host = globalThis.Host) {
+  const data = pairingSnapshot(store,records.map(record => record.cabinet_id))
+  if (!data) return false
+  const C = pairingCore()
+  let file
+  try {
+    file = render(C,data,format)
+  } finally {
+    C.external_serialization_callerThread_x_void_function_x_releaseWorkbook_x()
+  }
+  host.save(...file)
   return true
 }
-
-function saveWorkbook(name, sheets) {
-  const ns="http://schemas.openxmlformats.org/";
-  const office=ns+"officeDocument/2006/relationships",sheet=ns+"spreadsheetml/2006/main";
-  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const files={};
-  const typ="application/vnd.openxmlformats-officedocument.spreadsheetml.";
-  files["[Content_Types].xml"]=xml+'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+typ+'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+typ+'styles+xml"/>'+sheets.map((_,j)=>'<Override PartName="/xl/worksheets/sheet'+(j+1)+'.xml" ContentType="'+typ+'worksheet+xml"/>').join("")+'</Types>';
-  const relationships=items=>xml+'<Relationships xmlns="'+ns+'package/2006/relationships">'+items.map(([type,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+office+'/'+type+'" Target="'+path+'"/>').join("")+'</Relationships>';
-  files["_rels/.rels"]=relationships([["officeDocument","xl/workbook.xml"]]);
-  files["xl/_rels/workbook.xml.rels"]=relationships([...sheets.map((_,j)=>["worksheet","worksheets/sheet"+(j+1)+".xml"]),["styles","styles.xml"]]);
-  files["xl/workbook.xml"]=xml+'<workbook xmlns="'+sheet+'" xmlns:r="'+office+'"><sheets>'+sheets.map(([name],j)=>'<sheet name="'+name+'" sheetId="'+(j+1)+'" r:id="rId'+(j+1)+'"/>').join("")+'</sheets></workbook>';
-  files["xl/styles.xml"]=xml+'<styleSheet xmlns="'+sheet+'"><fonts count="2"><font><sz val="11"/><name val="Microsoft YaHei"/></font><font><b/><sz val="11"/><color rgb="FF082242"/><name val="Microsoft YaHei"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF50C8FF"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFill="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  const letter=i=>String.fromCharCode(65+i);
-  for(let j=0;j<sheets.length;j++){
-    const data=sheets[j][1];
-    const cols=data[0].map((v,i)=>{
-      const wide=Math.max(...data.slice(0,200).map(r=>String(r[i]).replace(/[^\x00-\xff]/g,"XX").length));
-      return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(60,Math.max(8,wide+5))+'" customWidth="1"/>';
-    }).join("");
-    const columns = data[0].map((_,i) => '<c r="' + letter(i))
-    const rows = data.map((values,y) => {
-      const row = String(y+1)
-      const style = row + (y ? '" s="0" ' : '" s="1" ')
-      let xmlRow = '<row r="'+row+'" ht="'+(y?21:29)+'" customHeight="1">'
-      for (let i=0; i<values.length; i++) {
-        const value = values[i]
-        xmlRow += columns[i]+style+(typeof value === "number"
-          ? '><v>'+value+'</v></c>'
-          : 't="inlineStr"><is><t xml:space="preserve">'+safe(value)+'</t></is></c>')
-      }
-      return xmlRow + '</row>'
-    }).join("")
-    files["xl/worksheets/sheet"+(j+1)+".xml"]=xml+'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData><autoFilter ref="A1:'+letter(data[0].length-1)+data.length+'"/></worksheet>';
-  }
-  Host.save(name+".xlsx",typ+"sheet",JSON.stringify(files));
-}
-

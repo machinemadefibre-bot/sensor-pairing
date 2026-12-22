@@ -1,3 +1,4 @@
+import "./bind.mjs"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import init from "../uni-x/src/static/sql-wasm.js"

@@ -1,15 +1,5 @@
-// A live session owns its observations. Only an accepted snapshot is copied
-// to a draft. Positions in the session are in tray mm, never stale pixels.
-function inverse([a,b,c,d,e,f,g,h,i]){
-  // A homography and its nonzero multiples give the same projection.
-  return [e*i-f*h,c*h-b*i,b*f-c*e,f*g-d*i,a*i-c*g,c*d-a*f,d*h-e*g,b*g-a*h,a*e-b*d]
-}
-function project(m,[x,y,r]){
-  const z=m[6]*x+m[7]*y+m[8]
-  const u=(m[0]*x+m[1]*y+m[2])/z,v=(m[3]*x+m[4]*y+m[5])/z
-  const radius=Math.abs(r/(z+m[6]*r))*Math.hypot(m[0]-u*m[6],m[3]-v*m[6])
-  return Number.isFinite(u+v+radius)&&radius>0?[u,v,radius]:null
-}
+// The caller owns the payload strings and opaque session between frames.
+// Coordinates and decisions are computed in the same module as tray fitting.
 function markers(frame){
   const points=[]
   for(let k=0;k<4;k++)if(frame.mask&(1<<k)){
@@ -19,107 +9,101 @@ function markers(frame){
   return points
 }
 
-export function liveTray(targets,first,identify,accept){
-  const devices=new Map(),corners=new Map()
-  let basis,identity,lock,gap=false,changed=!first,scanned=0
+export function liveTray(C,targets,first,identify,accept){
+  const session=new Float64Array(89),raws=[],observed=[],slots=new Map(),corners=new Set()
+  session[3]=first?0:1
+  let active=15<<13,optional=0
+  for(const {i,j} of targets){
+    slots.set(i,j)
+    active|=1<<j
+    if(i===0)optional|=1<<j
+  }
+  const address=C.external_liveTray_workerThread_borrowed_double_functionPtr_result_acquireSession_x()
+  let data=new Float64Array(C.memory.buffer,address,302)
+  let basis,identity,lock
   return (frame,width,height,matches=[])=>{
     const {rc,tracked,matrix,cabinetId,cabinetVersion}=frame
-    const reject=caption=>({points:[],action:"next",caption,clear:true,scanned})
-    // A weak frame may bridge a short gap only while the camera keeps a
-    // real patch from a known slot or marker in continuous view.
-    const visible=matches.some(([i])=>i<0?corners.has(i):devices.get(i)?.world)
-    const linked=lock&&(!gap||visible)
-    if(rc===-1){
-      if(!visible)lock=null
+    const reject=caption=>({points:[],action:"next",caption,clear:true,scanned:session[2]})
+    let visible=0
+    for(const [i] of matches){
+      const j=i<0?12-i:slots.get(i)
+      if(j!==undefined)visible|=1<<j
+    }
+    if(data.buffer!==C.memory.buffer)data=new Float64Array(C.memory.buffer,address,302)
+    data.set(session)
+    const mismatch=basis&&(cabinetId!==basis.cabinetId||cabinetVersion!==basis.cabinetVersion)
+    const gate=C.external_liveTray_workerThread_x_int_function_result_beginFrame_x(rc,+!!tracked,session[2],visible,+!!mismatch)
+    session[0]=data[0];session[1]=data[1]
+    if(gate===0){
+      if(!session[0])lock=null
       else if(lock?.guides)lock={...lock,guides:undefined}
-      gap=true
-      // Before localization the visible corners are only a preview.
-      return {lock,points:markers(frame),action:"track",scanned:basis?scanned:frame.mask<<13,
+      return {lock,points:markers(frame),action:"track",scanned:basis?session[2]:frame.mask<<13,
         caption:basis||!frame.mask?"":"需至少三个角"}
     }
     lock=null
-    gap=false
-    if(tracked&&(!linked||rc!==1))return reject("")
-    // A tracked frame can only extend a prior direct localization in this
-    // same session. Keep the direct observation for downstream validation.
-    if(basis&&(cabinetId!==basis.cabinetId||cabinetVersion!==basis.cabinetVersion)&&rc===1)
-      return reject("柜门信息不一致")
-    const fixed=tracked?basis:frame
-    const {key,label,error}=identify(fixed)
+    if(gate<0)return reject(gate===-2?"柜门信息不一致":"")
+    const {key,label,error}=identify(tracked?basis:frame)
     if(error)return reject(error.replace("定位失败 · ",""))
     if(identity&&key!==identity)return reject("柜门信息不一致")
     if(!matrix||matrix.length!==9||!matrix.every(Number.isFinite))return reject("")
     identity=key
     if(!tracked)basis={rc,mask:frame.mask,corners:frame.corners,cabinetId,cabinetVersion}
-    const unmap=inverse(matrix)
-    const points=markers(frame)
-    const measured=new Map()
+
+    const points=markers(frame),guides=[],anchors=[],batch=[]
+    if(data.buffer!==C.memory.buffer)data=new Float64Array(C.memory.buffer,address,302)
+    data.set(matrix,89)
+    data.fill(0,98)
     for(const p of points){
-      const world=project(unmap,p)
-      if(world)corners.set(p[4],world)
-      measured.set(p[4],p)
+      const offset=98+12*(12-p[4])
+      data[offset]=4
+      data[offset+2]=p[0];data[offset+3]=p[1];data[offset+4]=p[2]
     }
-    for(const [i,world] of corners)if(!measured.has(i))show(i,world)
-    function show(i,world){
-      const p=project(matrix,world)
-      if(p&&p[0]>=0&&p[1]>=0&&p[0]<width&&p[1]<height)points.push([...p,true,i,false])
-    }
-    const seen=[],guides=[]
+    let different=0
     for(const {i,j} of targets){
-      const p=frame.batch.find(v=>v.i===i)
+      const p=observed[j]=frame.batch.find(v=>v.i===i)
       if(!p)continue
-      const {raw,multiple,point}=p
-      const world=point&&project(unmap,point)
-      if(multiple)seen.push({i,j,raw:"",multiple})
-      else if(raw&&world){
-        const item={i,j,raw,multiple:0}
-        if(accept(i,raw)){
-          item.world=world
-          measured.set(i,point)
-        }
-        seen.push(item)
-      }else if(!raw&&p.potential&&changed&&!devices.has(i)){
-        // A crop request lasts for the next registered frame only. It has
-        // no identity and never enters measured, devices or the snapshot.
-        const [x,y,r]=p.potential
-        const center=project(unmap,p.potential),edge=project(unmap,[x+r,y,r])
-        if(center&&edge)guides[j]=[center[0],center[1],edge[0],edge[1]]
+      const offset=98+12*j
+      if(p.multiple){data[offset]=2;data[offset+1]=p.multiple;continue}
+      const point=p.raw?p.point:p.potential
+      if(!point)continue
+      data[offset]=p.raw?1:3
+      data[offset+2]=point[0];data[offset+3]=point[1];data[offset+4]=point[2]
+      if(p.raw){
+        if(first?.[j]&&first[j]!==p.raw)different|=1<<j
+        data[offset+7]=+(raws[j]!==p.raw)
       }
     }
-    // Before the tray has changed, even a valid reused position may still
-    // belong to pass one. Never carry those candidates into a detected swap.
-    if(!changed&&seen.some(p=>p.world&&first[p.j]&&first[p.j]!==p.raw)){
-      devices.clear()
-      changed=true
+    // Validation can mutate the pairing state. Call it only for decoded
+    // observations whose inverse projection has a finite positive radius.
+    const candidates=C.external_liveTray_workerThread_x_unsignedInt_function_result_projectFrame_x()
+    let accepted=0
+    for(const {i,j} of targets)
+      if((candidates&(1<<j))&&accept(i,observed[j].raw))accepted|=1<<j
+    if(data.buffer!==C.memory.buffer)data=new Float64Array(C.memory.buffer,address,302)
+    const action=C.external_liveTray_workerThread_x_int_function_result_mergeFrame_x(active,optional,accepted,different,+!!tracked,width,height)
+    session.set(data.subarray(0,89))
+    const scanned=session[2]
+    for(let j=13;j<17;j++)if(scanned&(1<<j))corners.add(j)
+    for(const j of corners){
+      const offset=98+12*j
+      if(data[offset+1]===1&&!(frame.mask&(1<<(j-13))))
+        points.push([data[offset+2],data[offset+3],data[offset+4],true,12-j,false])
     }
-    for(const p of seen){
-      const old=devices.get(p.i)
-      if(old?.multiple===1)continue
-      if(p.multiple===1||(old?.world&&p.raw&&p.raw!==old.raw)){
-        devices.set(p.i,{i:p.i,raw:"",multiple:1})
-      }else if(!old?.world||(p.world&&!tracked))devices.set(p.i,p)
+    for(const {i,j} of targets){
+      const offset=98+12*j,state=4+5*j
+      if(data[offset])raws[j]=data[offset]>0?observed[j].raw:""
+      const raw=raws[j]||""
+      if(scanned&(1<<j)){
+        const visible=data[offset+1]
+        if(visible)points.push([data[offset+2],data[offset+3],data[offset+4],true,i,visible===2])
+        anchors.push({i,j,raw,world:[data[state+2],data[state+3],data[state+4]]})
+      }
+      if(data[offset+5])guides[j]=Array.from(data.subarray(offset+8,offset+12))
+      batch.push({i,raw,multiple:data[state+1]})
     }
-    const anchors=[],batch=[]
-    let complete=true
-    // Physical slots 0..12 include GW. Corner IDs -1..-4 map to bits
-    // 13..16. Rebuild from accepted observations so conflicts can unlight.
-    scanned=0
-    for(const i of corners.keys())scanned|=1<<(12-i)
-    for(const {i} of targets){
-      const p=devices.get(i)
-      if(p?.world){
-        scanned|=1<<p.j
-        const point=measured.get(i)
-        if(point)points.push([...point,true,i,true])
-        else show(i,p.world)
-        anchors.push({i,j:p.j,raw:p.raw,world:p.world})
-      }else if(i||p)complete=false
-      batch.push({i,raw:p?.raw||"",multiple:p?.multiple||0})
-    }
-    const action=!changed?"swap":complete?"done":"ready"
     lock={matrix,cabinetId,cabinetVersion,anchors}
     if(guides.length)lock.guides=guides
-    return {action,caption:label,points,lock,scanned,
+    return {action:["","swap","ready","done"][action],caption:label,points,lock,scanned,
       snapshot:{...basis,batch,sharp:frame.sharp,size:frame.size}}
   }
 }

@@ -6,7 +6,9 @@ import projects from '../domain/projects.json'
 import {compileCatalog,previewCatalog} from '../domain/catalog.js'
 import {readCatalog,readCabinet} from '../contracts/catalog.js'
 import {exportFiles} from './export.js'
-import {createReader,imageRows} from '../domain/scan.js'
+import {bindPairing} from '../domain/pairing.js'
+import {imageRows} from './image.js'
+import {createReader} from '../domain/scan.js'
 import ScanWorker from './scan.worker.js?worker&inline'
 
 export function fitMenu(){
@@ -105,6 +107,7 @@ export async function connect(received,importList,back,adapters={}){
   }
   const module=await loadCore('/pair-simd.wasm').catch(()=>loadCore('/pair.wasm'))
   const reader=createReader(module)
+  bindPairing(reader.C)
   const host=window.Host
   const capture=liveCamera(host,module,reader,received)
   let active
@@ -257,7 +260,7 @@ function liveCamera(host,module,reader,received){
         const basis=lock&&{...lock,matches}
         // A retained tray transform can span a weak frame. A gyro delta
         // only applies to its specific immediately preceding image.
-        const rotation=reference!=null&&motion?.from===reference?motion.matrix:null
+        const rotation=reference!=null&&motion?.from===reference?motion.axes??motion.matrix:null
         reference=undefined
         const result=background?await submit(gray,width,height,basis,focal,rotation):
           await reader.scanLive(gray,width,height,mold,targets,pause,tag,basis,focal,rotation)

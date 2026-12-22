@@ -1,32 +1,34 @@
-export function imageRows(image){
-  const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height
-  const canvas=typeof OffscreenCanvas==="function" ? new OffscreenCanvas(width,128) : document.createElement("canvas")
-  canvas.width=width;canvas.height=128
-  const ctx=canvas.getContext("2d",{willReadFrequently:true})
-  return {width,height,
-    rows(y,n){
-      if(!ctx)throw Error("图像缓冲不可用")
-      ctx.drawImage(image,0,y,width,n,0,0,width,n)
-      return ctx.getImageData(0,0,width,n).data
-    },
-    close(){
-      canvas.width=canvas.height=0
-      image.close?.()
-    }
+// A fresh reactor owns its imports. Set memory before _initialize calls
+// WASI random_get. randomFill synchronously fills the borrowed byte view.
+export function createReaderRuntime(randomFill=bytes=>crypto.getRandomValues(bytes)){
+  let memory
+  const imports={wasi_snapshot_preview1:{random_get(p,n){
+    const result=randomFill(new Uint8Array(memory.buffer,p,n))
+    if(result?.then)throw TypeError("随机源必须同步填充")
+    return 0
+  }}}
+  function initialize(instance,codecs,module,forkSlots){
+    const C=instance.exports??instance
+    memory=C.memory
+    C._initialize()
+    return bindReader(C,codecs,module,forkSlots)
   }
+  return {imports,initialize}
 }
 
-export function createReader(module,forkSlots) {
-  const C = new WebAssembly.Instance(module, {
-    wasi_snapshot_preview1:{random_get(p,n){
-      crypto.getRandomValues(new Uint8Array(C.memory.buffer,p,n))
-      return 0
-    }}
-  }).exports
-  C._initialize()
-  const codec=new TextDecoder()
-  const markerCodec=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true})
-  const encode=new TextEncoder()
+// Only the browser and its workers construct synchronous WebAssembly instances.
+export function createReader(module,forkSlots){
+  const runtime=createReaderRuntime()
+  return runtime.initialize(new WebAssembly.Instance(module,runtime.imports),undefined,module,forkSlots)
+}
+
+// Accept a host-initialized Instance or exports. The host retains ownership.
+// The marker decoder rejects malformed UTF-8 and preserves a leading BOM.
+export function bindReader(instance,codecs,module,forkSlots){
+  const C=instance.exports??instance
+  const codec=codecs?.qrDecoder??new TextDecoder()
+  const markerCodec=codecs?.markerDecoder??new TextDecoder("utf-8",{fatal:true,ignoreBOM:true})
+  const encode=codecs?.encoder??new TextEncoder()
 
   function read(p,decoder=codec){
     if(!p)return ""
@@ -99,11 +101,13 @@ export function createReader(module,forkSlots) {
     }
     const p=C.photo(width,height)
     if(!p)throw Error("图像内存不足")
-    const buf=new Uint8Array(C.memory.buffer,p,width*128*4)
+    let buf
     for(let y=0;y<height;y+=128){
       if(pause)await pause()
       const n=Math.min(128,height-y)
-      buf.set(await source.rows(y,n))
+      const stripe=await source.rows(y,n)
+      if(buf?.buffer!==C.memory.buffer)buf=new Uint8Array(C.memory.buffer,p,width*128*4)
+      buf.set(stripe)
       if(!C.push_rows(n))throw Error("图像读取失败")
     }
   }
@@ -160,7 +164,7 @@ export function createReader(module,forkSlots) {
           const hit=coordinates(p)??tracks.get(a.i)
           if(hit)pairs.push({world:a.world,point:hit})
         }
-        const fitted=continueTray(lock.matrix,pairs)
+        const fitted=continueTray(C,lock.matrix,pairs)
         if(fitted){
           new Float64Array(C.memory.buffer,C.slot_matrix(),9).set(fitted)
           if(C.slot_resume()){tracked=true;rc=1}
@@ -191,65 +195,33 @@ export function createReader(module,forkSlots) {
   }
 
   function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal,motion){
-    const rotation=lock&&motion?.length===9&&motion.every(Number.isFinite)?motion:null
+    const rotation=lock&&motion?.every(Number.isFinite)?relativeRotation(C,motion,width,height,focal):null
     return scan({gray,width,height,focal},mold,targets,pause,lock,rotation)
   }
   return {C,read,put,scan,scanLive,setVolume,setMarkers,readSlots}
 }
 
-/* The most recent reliable tray transform supplies coordinates, never
-   correspondences. Only freshly decoded identities and camera-verified
-   patches vote. Fit motion in image space to preserve existing perspective. */
-function continueTray(matrix,pairs){
-  function project(x,y){
-    const z=matrix[6]*x+matrix[7]*y+matrix[8]
-    return [(matrix[0]*x+matrix[1]*y+matrix[2])/z,(matrix[3]*x+matrix[4]*y+matrix[5])/z]
+// Older callers already supply K R K^-1. The camera supplies two poses.
+function relativeRotation(C,motion,width,height,focal){
+  if(motion.length===9)return motion
+  if(motion.length!==18||!(focal>0))return null
+  const address=C.external_registration_workerThread_borrowed_double_functionPtr_result_acquireObservation_x()
+  const data=new Float64Array(C.memory.buffer,address,18)
+  data.set(motion)
+  return C.external_registration_workerThread_x_int_function_flag_composeRotation_x(width,height,focal)
+    ?Array.from(data.subarray(0,9)):null
+}
+
+function continueTray(C,matrix,pairs){
+  const address=C.external_registration_workerThread_borrowed_double_functionPtr_result_acquireObservation_x()
+  const data=new Float64Array(C.memory.buffer,address,94)
+  data.set(matrix)
+  let markers=0,offset=9
+  for(const {world:[x,y,r],point:[u,v],corner} of pairs){
+    if(corner)markers|=1<<((offset-9)/5)
+    data[offset++]=x;data[offset++]=y;data[offset++]=r
+    data[offset++]=u;data[offset++]=v
   }
-  const points=pairs.map(({world:[x,y,r],point:[u,v],corner})=>{
-    const [a,b]=project(x,y),[c,d]=project(x+r,y)
-    return {a,b,u,v,corner,r:Math.hypot(a-c,b-d)}
-  })
-  // A similarity has two free coordinates per point. Two matches alone
-  // can always be fit exactly, including a swapped pair.
-  function fit(set){
-    let a=0,b=0,u=0,v=0
-    for(const p of set){a+=p.a;b+=p.b;u+=p.u;v+=p.v}
-    a/=set.length;b/=set.length;u/=set.length;v/=set.length
-    let dot=0,cross=0,norm=0
-    for(const p of set){
-      const x=p.a-a,y=p.b-b
-      dot+=x*(p.u-u)+y*(p.v-v)
-      cross+=x*(p.v-v)-y*(p.u-u)
-      norm+=x*x+y*y
-    }
-    const c=dot/norm,s=cross/norm
-    return {c,s,x:u-c*a+s*b,y:v-s*a-c*b}
-  }
-  function agrees({c,s,x,y},p){
-    return Math.hypot(c*p.a-s*p.b+x-p.u,s*p.a+c*p.b+y-p.v)<=1+p.r*Math.hypot(c,s)
-  }
-  let best=[],ambiguous=false
-  for(const p of points)for(const q of points){
-    if(p===q)continue
-    const dx=q.a-p.a,dy=q.b-p.b
-    const motion=fit([p,q])
-    const set=points.filter(t=>agrees(motion,t))
-    if(set.length<3||set.length<best.length||set.length*2<=points.length)continue
-    if(points.some(t=>t.corner&&!set.includes(t)))continue
-    // Require a third observation outside the uncertainty strip of the
-    // baseline. An almost straight row cannot distinguish a turned tray.
-    if(!set.some(t=>Math.abs(dx*(t.b-p.b)-dy*(t.a-p.a))>
-      Math.hypot(dx,dy)*(t.r+Math.max(p.r,q.r))))continue
-    if(set.length>best.length){best=set;ambiguous=false}
-    else if(set.some(t=>!best.includes(t)))ambiguous=true
-  }
-  if(!best.length||ambiguous)return null
-  const motion=fit(best)
-  if(!best.every(p=>agrees(motion,p)))return null
-  const {c,s,x,y}=motion,m=matrix.slice()
-  for(let j=0;j<3;j++){
-    m[j]=c*matrix[j]-s*matrix[j+3]+x*matrix[j+6]
-    m[j+3]=s*matrix[j]+c*matrix[j+3]+y*matrix[j+6]
-  }
-  return m.every(Number.isFinite)?m:null
+  return C.external_registration_workerThread_x_int_function_flag_continueTray_x(pairs.length,markers)
+    ?data.subarray(0,9):null
 }

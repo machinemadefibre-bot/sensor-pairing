@@ -115,9 +115,9 @@ int main(int argc,char **argv) {
             begin_pair();assert(set_target(1,1));code(1,single(),0);
             assert(!multiple()&&status(1)==ACCEPT&&!strcmp(identity(1),"ABCDEF2600123456789"));
         }
-        else if(strstr(argv[f],"extra_corner.gray")||strstr(argv[f],"bad.gray")||strstr(argv[f],"blank.gray")||strstr(argv[f],"mirror.gray")||strstr(argv[f],"clipped.gray"))assert(locate()<0);
+        else if(strstr(argv[f],"extra_corner.gray")||strstr(argv[f],"bad.gray")||strstr(argv[f],"blank.gray")||strstr(argv[f],"mirror.gray"))assert(locate()<0);
         else {
-            assert(sharp>0&&locate()==1&&corner_mask()==15&&corner_issue()==-1);
+            assert(sharp>0&&locate()==1&&corner_mask()==(strstr(argv[f],"clipped.gray")?14u:15u)&&corner_issue()==-1);
             begin_pair();
             for(int i=1;i<=12;i++)assert(set_target(i,i<=6?1:i<=9?2:3));
             assert(!region(-1)&&!region(13));

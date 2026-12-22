@@ -925,8 +925,8 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         if(gyro!=null && SystemClock.elapsedRealtimeNanos()-frame.stamp<Gyro.WINDOW){
             frame.pose=gyro.pose(frame.stamp);
             if(decoded!=null && !frame.lost){
-                double[] h=gyro.matrix(decoded.pose,frame.pose);
-                if(h!=null)motion="{\"from\":"+decoded.id+",\"matrix\":"+Arrays.toString(h)+"}";
+                double[] axes=gyro.axes(decoded.pose,frame.pose);
+                if(axes!=null)motion="{\"from\":"+decoded.id+",\"axes\":"+Arrays.toString(axes)+"}";
             }
         }
         main.analyze(this,frame.id,width,height,focal,frame.anchors,motion);

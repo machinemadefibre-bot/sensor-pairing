@@ -1,3 +1,4 @@
+import "./bind.mjs"
 import init from "../uni-x/src/static/sql-wasm.js"
 import seed from "../uni-x/src/domain/defaults.json" with {type:"json"}
 import {openStore} from "../uni-x/src/storage/index.js"

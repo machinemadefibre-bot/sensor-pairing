@@ -1,3 +1,4 @@
+import {bindPairing} from '../../uni-x/src/domain/pairing.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {createReader} from '../../uni-x/src/domain/scan.js'
@@ -7,6 +8,7 @@ const spec=JSON.parse(fs.readFileSync('uni-x/src/domain/defaults.json')).t_mold_
 const mold={corners:Object.values(spec.corner_tags_json),roi:Object.values(spec.slot_roi_json)}
 const targets=mold.roi.map((_,i)=>({i,j:i}))
 const engine=createReader(new WebAssembly.Module(fs.readFileSync(process.argv[2])))
+bindPairing(engine.C)
 const failures=[]
 let baseline
 for(const file of ['full',...fs.readdirSync('out/tray').map(s=>s.slice(0,-5)).filter(s=>s!=='full')]){

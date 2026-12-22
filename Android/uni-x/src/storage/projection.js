@@ -1,10 +1,11 @@
+import {pairingCore,fillRandom} from "../domain/pairing.js"
 import {kinds} from "../domain/catalog.js"
 import {rows} from "./schema.js"
 
 const stringify = JSON.stringify
 const slot = i => "ABC"[(i-1)%3] + Math.ceil(i/3)
 function id() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  const bytes = fillRandom(new Uint8Array(16))
   bytes[6] = (bytes[6] & 15) | 64
   bytes[8] = (bytes[8] & 63) | 128
   const s = Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("")
@@ -46,9 +47,10 @@ export function frame(state, previous, reading = false) {
     const sig = stringify(data(r))
     const role = locked ? "paired" : section === "queue" ? "queued" : section
     let cabinet = cabinets.get(nativeKey)
-    if (locked && !r.cabinet) throw Error("台账缺少柜号")
+    const error = pairingCore().external_storage_callerThread_x_int_function_result_validateRecord_x(
+      locked,!!r.cabinet,!!cabinet?.locked)
+    if (error) throw Error(error === 1 ? "台账缺少柜号" : "台账重复")
     if (r.cabinet) {
-      if (locked && cabinet?.locked) throw Error("台账重复")
       const cabinetId = reading ? r.cabinet_id : old?.id ?? cabinet?.id ?? id()
       cabinet = {key:nativeKey, id:cabinetId, room, row:r, sig, role, locked, position, operator:r.operator,
         revision:reading ? r.revision : old?.revision ?? 0}
@@ -168,8 +170,11 @@ export function applyFrame(run, next, before, current, catalog, syncRoom) {
   }
   for (const e of next.cabinets.values()) {
     const r = e.row, old = before?.cabinets.get(e.key)
-    if (old?.sig === e.sig && old.role === e.role && old.room.voltage === e.room.voltage) {
-      if (e.locked && old.position !== e.position)
+    const action = pairingCore().external_storage_callerThread_x_int_function_result_selectCabinet_x(
+      old?.sig === e.sig,old?.role === e.role,old?.room.voltage === e.room.voltage,
+      e.locked,old?.position !== e.position,r.installed === r.points?.length-1)
+    if (action < 2) {
+      if (action === 1)
         run("UPDATE local_record SET sort_index=? WHERE cabinet_id=?",e.position,e.id)
       e.pointKey = old.pointKey
       e.eventKeys = old.eventKeys
@@ -178,7 +183,7 @@ export function applyFrame(run, next, before, current, catalog, syncRoom) {
     const version = r.catalog_revision ?? current
     const templateId = template(run, e, version, catalog)
     const gateway = e.locked ? r.points[0] : null
-    const status = e.locked && r.installed === r.points.length-1 ? "installed" : e.role
+    const status = action === 3 ? "installed" : e.role
     if (e.locked) e.revision++
     run(`INSERT INTO t_cabinet VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT (cabinet_id) DO UPDATE SET cabinet_name=excluded.cabinet_name,

@@ -1,6 +1,7 @@
 package net.chint.testsensorpairing;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 
 // Camera-thread only. The overlay is short-lived. Analysis frames can be
 // farther apart and use relative rotations from one continuous sensor stream.
@@ -100,23 +101,12 @@ final class Gyro {
         for(Rate rate:rates)if(rate.time>=stamp)return rate.at(stamp);
         return null;
     }
-    double[] matrix(Pose from,Pose to){
+    double[] axes(Pose from,Pose to){
         if(from==null || to==null || current==null || from.stream!=to.stream ||
                 to.stream!=current.stream || from.time>=to.time || !(focal>0))return null;
-        // Raw NV21 pixels: K * R(to) * R(from)^T * K^-1.
-        double[] h=new double[9];
-        for(int i=0;i<3;i++)for(int j=0;j<3;j++)
-            for(int k=0;k<3;k++)h[3*i+j]+=to.axes[3*i+k]*from.axes[3*j+k];
-        for(int i=0;i<9;i+=3){
-            h[i]/=focal;h[i+1]/=focal;
-            h[i+2]-=h[i]*cx+h[i+1]*cy;
-        }
-        for(int i=0;i<3;i++){
-            h[i]=focal*h[i]+cx*h[6+i];
-            h[3+i]=focal*h[3+i]+cy*h[6+i];
-        }
-        for(double value:h)if(!Double.isFinite(value))return null;
-        return h;
+        double[] pair=Arrays.copyOf(from.axes,18);
+        System.arraycopy(to.axes,0,pair,9,9);
+        return pair;
     }
     private float[] project(){
         if(visual==null || rates.isEmpty() || latest<=time || latest-time>WINDOW || !(focal>0))return null;

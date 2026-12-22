@@ -1,19 +1,23 @@
 # Windows 制码工具
 
-按托盘模板和设备清单（TXT 或自定义 TSV）离线生成定位码、设备码和整盘贴纸。PDF 按实际大小打印，核对 50 mm 标尺。摆盘 PNG 供 Android 相册识别和人工核对。
+读取 UTF-8 设备清单或[自定义 TSV](../交付/制码工具/样张/分盘与自定义/CUSTOM.tsv)，按托盘模板生成打印贴纸和摆盘图。
 
-`WinUI/App.xaml.cs` 按参数分流。无参数打开 `WinUI/MainWindow.xaml.cs`，带参数执行 `src/cli.c` 的 `marks`、`device` 或 `plate`。两者共用 LabelCore.dll，由 `src/job.c` 处理清单，内嵌 WASM 执行 `src/encoder.c` 的编码逻辑。
+- [App.xaml.cs](WinUI/App.xaml.cs) 无参数时启动 [MainWindow](WinUI/MainWindow.xaml.cs)，有参数时调用 [cli.c](src/cli.c) 的 `marks`、`device`、`plate` 或 `print`。
+- 界面和命令行共用 `LabelCore.dll`。[job.c](src/job.c) 解析清单，[draw.c](src/draw.c) 排版，[factory.c](src/factory.c) 提交打印任务。盘面尺寸与[托盘布局](../交付/托盘/layout.json)对应。
+- [native.ps1](native.ps1) 将 [encoder.c](src/encoder.c) 和 qrcodegen 编译为 `labels.wasm`，嵌入 DLL，由 WASM3 执行。自定义位置文字参与摆盘图绘制，二维码保留设备原文。
 
-改盘面时对照 `../交付/托盘/layout.json` 核查 `src/draw.c`、`src/job.h` 的 260 × 340 mm 尺寸。改编码器后重编 WASM。
+## 构建与制码
 
-在本目录用 PowerShell 7 构建。依赖 Windows x64、.NET 10 SDK、Windows SDK 26100、MSYS2 UCRT64（GCC、ar、windres、静态 zlib）和 Zig 0.13.0。
+在 Windows x64 本目录使用 PowerShell 7、.NET 10 SDK、Windows SDK 26100、Zig 0.13.0 和 MSYS2 UCRT64。将 GCC、ar、windres 加入 PATH，安装静态 zlib。
 
 ```powershell
-./build.ps1 -Zig zig
+pwsh -File ./build.ps1 -Zig zig
 $bin = './build/制码工具.exe'
-$list = '../交付/制码工具/样张/12B.txt'
-& $bin plate 12B+GW $list build/stickers.pdf | Out-Null
-& $bin plate 12B+GW $list build/tray.png | Out-Null
+$list = '../交付/项目制码数据/东厂区/AH01.txt'
+& $bin plate --cabinet AH01 12B+GW $list ./build/AH01.pdf | Out-Null
+& $bin plate --cabinet AH01 12B+GW $list ./build/AH01.png | Out-Null
 ```
 
-构建后运行 `./verification/check.ps1` 检查覆盖率、CBMC 模型和样张回读。运行时用 `-Samples` 指向完整样张目录，目录中需包含 `12B.txt`、`12B.png` 以及定位码和设备码的 PDF、PNG 文件。
+`12B+GW` 清单首行为采集器，随后按 A1、B1、C1 至 A4、B4、C4 排列。参数和打印回执见[制码说明](../交付/制码工具/使用说明.txt)和[工厂接口](../交付/制码工具/工厂接口/工厂接口说明.txt)。
+
+[verification/check.ps1](verification/check.ps1) 执行 GCC 覆盖率检查、CBMC 验证和图码回读。`-Samples` 指向包含 `12B.txt`、`12B.png` 及定位码和设备码 PDF、PNG 的样张目录。

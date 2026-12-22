@@ -1,3 +1,5 @@
+import {pairingCore} from "../domain/pairing.js"
+import {readText} from "../platform/data.js"
 import {schemaVersion} from "./catalog.js"
 
 // The store returns a relational projection, never an editable UI draft.
@@ -16,16 +18,11 @@ export function pairingSnapshot(store, cabinetIds) {
     snapshot.t_pairing_point.sort(compare)
     snapshot.t_operation_log.sort(compare)
   }
-  return {
-    schema_version: schemaVersion,
-    t_project_room: snapshot.t_project_room,
-    t_cabinet: cabinets,
-    t_mold_spec: snapshot.t_mold_spec,
-    t_point_template: snapshot.t_point_template,
-    t_pairing_point: snapshot.t_pairing_point,
-    t_qr_rule: snapshot.t_qr_rule,
-    t_operation_log: snapshot.t_operation_log
-  }
+  const C = pairingCore()
+  const data = {schema_version:schemaVersion}
+  for (const table of readText(C,C.external_storage_callerThread_borrowed_char_functionPtrConst_result_acquireSnapshotField_x()).split(" "))
+    data[table] = snapshot[table]
+  return data
 }
 
 export function createPorts(store, adapters = {}) {
@@ -47,8 +44,9 @@ export function createPorts(store, adapters = {}) {
       const data = pairingSnapshot(store, [cabinet_id])
       if (!data || data.t_cabinet[0].revision !== revision) continue
       const ack = await send({event_id, cabinet_id, revision, snapshot:data})
-      if (ack?.accepted === true && ack.event_id === event_id &&
-          ack.cabinet_id === cabinet_id && ack.revision === revision && store.ack(event_id)) {
+      if (pairingCore().external_storage_callerThread_x_int_function_result_acceptReceipt_x(
+        ack?.accepted === true,ack?.event_id === event_id,
+        ack?.cabinet_id === cabinet_id,ack?.revision === revision) && store.ack(event_id)) {
         confirmed.push(event_id)
       }
     }
