@@ -25,9 +25,9 @@ export function receiverReview(d,records,bridge,catalog,correcting){
   for(const tray of trays)for(const c of tray.cells)if(c.i){
     const p=d.points[c.i]
     const read=sensorReading(bridge,catalog,p?.raw||"",p?.manual||0,p?.amb||0)
-    const phase=c.phase==="环境温度"?c.phase:c.phase+"相"
+    const phase=!c.phase?"":c.phase==="环境温度"?c.phase:c.phase+"相"
     const label=[c.part,c.spec].filter(Boolean).join(" ")
-    Object.assign(c,read,{name:[c.cabinet,c.position,phase,label].join(" · "),label,phaseTag:"",
+    Object.assign(c,read,{name:[c.cabinet,c.position,phase,label].filter(Boolean).join(" · "),label,phaseTag:"",
       type:typeNames[read.actual],offset:c.i-1,source:c.cabinet+" · "+c.slot})
     if(c.id&&c.actual!==5){
       const prior=seen.get(c.id)

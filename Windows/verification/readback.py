@@ -66,6 +66,9 @@ for f in (base/'分盘与自定义').glob('*.png'):
 if len(sys.argv)>2:
  for face,prefix in [('front','MF'),('back','MB')]:
   with Image.open(Path(sys.argv[2]).parent/(face+'.png')) as image:
+   if face=='back':
+    header=image.crop((0,350,image.width,430)).convert('RGB')
+    assert all(lo==hi for lo,hi in header.getextrema()),'unexpected back phase strip'
    symbols=z.read_barcodes(image,formats=z.QRCode)
    expected=(base/('FRONT16.txt' if face=='front' else 'BACK24.txt')).read_text('utf-8-sig').splitlines()
    assert sorted(x.text for x in symbols if not x.text.startswith(prefix))==sorted(expected)

@@ -39,10 +39,9 @@ for(const sample of [false,true]){
   const items=i<3 ? sample?[...new Set(rows.map(r=>r[i]))]:[] : choices[i-3]
   if(items.length)dict.getRangeByIndexes(3,i,items.length,1).values=items.map(x=>[x])
   const ref=`"'基础信息'!$${col}$4:$${col}$"&MAX(4,3+COUNTA(INDIRECT("'基础信息'!$${col}$4:$${col}$1048576")))`
-  const formula1=col==='G'
-    ? `INDIRECT(IF(OR($E4="螺帽",$E4="垫片",$E4="L型垫片"),${ref},"'基础信息'!$H$4"))`
-    : `INDIRECT(${ref})`
-  main.dataValidations.add({range:col+'4:'+col+'1048576',rule:{type:'list',formula1}})
+  const condition={F:'$E4<>"柔性标签"',G:'OR($E4="螺帽",$E4="垫片",$E4="L型垫片")'}[col]
+  const formula1=condition ? `INDIRECT(IF(${condition},${ref},"'基础信息'!$H$4"))` : `INDIRECT(${ref})`
+  main.dataValidations.add({range:col+'4:'+col+'1048576',ignoreBlanks:Boolean(condition),rule:{type:'list',formula1}})
  }
  wb.recalculate()
  const file=out+'/'+(sample?'配对点表示例':'通用配对点表')+'.xlsx'

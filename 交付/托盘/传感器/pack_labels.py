@@ -47,8 +47,9 @@ for i,name in enumerate(("front","back")):
         y+=page.rect.height*25.4/144-layout['height_mm']/2
         bounds=pymupdf.Rect(x-w/2-.5,y-h/2-.5,x+w/2+.5,y+h/2+.5)
         texture.copy(raster,(bounds*(raster.xres/25.4)).irect)
-    for cx in side["col_x"]:
-        stamp(cx,21,44,9) if name=="front" else stamp(cx,39,24,6)
+    if name=="front":
+        for cx in side["col_x"]:
+            stamp(cx,21,44,9)
     for slot in side['slots']:
         stamp(slot['x'],slot['y']+(55 if name=="front" else 67),16,5.8)
     texture.save(out/(mold+".png"))

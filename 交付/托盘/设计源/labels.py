@@ -64,19 +64,16 @@ def labels(face,sheet):
         x,y=pos((35+46*list(face['corner_tags']).index(k),36),(at['x'],at['y']))
         anchor(x,y,at['payload'],sheet)
         if sheet:label(x,y+19,k,3.8,ink)
-    for col,cx in enumerate(face['col_x']):
-        i=col%4
-        w,h=(44,9) if front else (24,6)
-        sx=33+col%4*48
-        sy=87+col//4*17
-        x,y=pos((sx,sy),(cx,21 if front else 39))
-        box(x,y,w,h,1.4,phase[i])
-        label(x,y,['A 相','B 相','C 相','N / 环境'][i],3.8 if front else 3,ink if not i else white)
+    if front:
+        for i,cx in enumerate(face['col_x']):
+            x,y=pos((33+i*48,87),(cx,21))
+            box(x,y,44,9,1.4,phase[i])
+            label(x,y,['A 相','B 相','C 相','N / 环境'][i],3.8,ink if not i else white)
     for i,slot in enumerate(face['slots']):
         x,y=pos((33+i%4*48,133+i//4*17),(slot['x'],slot['y']+(55 if front else 67)))
         box(x,y,16,5.8,1)
-        box(x-5.2,y,1.6,3.4,.3,phase[i%4])
-        label(x+1,y,slot['code'],3)
+        if front:box(x-5.2,y,1.6,3.4,.3,phase[i%4])
+        label(x+1 if front else x,y,slot['code'],3)
     if sheet:
         label(105,12,face['mold_code'],4,ink)
         ruler(55,260)

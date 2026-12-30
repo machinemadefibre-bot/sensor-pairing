@@ -175,8 +175,9 @@ def badge(x,y,w,h):
     for i,(u,v,z) in enumerate(vertices):
         layer.data[i].uv=(.5+u/page_w/mm,.5+v/page_h/mm)
     link('Badge',m)
-for x in layout['col_x']:
-    badge(x,21,44,9) if front else badge(x,39,24,6)
+if front:
+    for x in layout['col_x']:
+        badge(x,21,44,9)
 for s in layout['slots']:
     badge(s['x'],s['y']+(55 if front else 67),16,5.8)
 resin=mat('Grey polymer',(.56,.61,.64),rough=.39,grain=1200)

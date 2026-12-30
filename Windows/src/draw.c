@@ -365,11 +365,12 @@ static void int_graphics_call_draw_tray_x_x_void_x(
             const int loc_graphics_call_x_int_val_idx_columnIndex_col = loc_graphics_call_x_int_val_idx_sensorIndex_elem % loc_graphics_call_x_int_val_cnt_columnCount_col;
             const double loc_graphics_call_x_dbl_val_res_horizontalCenter_mm = loc_graphics_call_x_bool_val_flag_isBack_x ? 30.5 + 57*loc_graphics_call_x_int_val_idx_columnIndex_col : 59 + 114*loc_graphics_call_x_int_val_idx_columnIndex_col;
             const double loc_graphics_call_x_dbl_val_res_verticalCenter_mm = loc_graphics_call_x_bool_val_flag_isBack_x ? 106 + 150*(loc_graphics_call_x_int_val_idx_sensorIndex_elem/loc_graphics_call_x_int_val_cnt_columnCount_col) : 85 + 114*(loc_graphics_call_x_int_val_idx_sensorIndex_elem/loc_graphics_call_x_int_val_cnt_columnCount_col);
-            if(loc_graphics_call_x_int_val_idx_sensorIndex_elem < loc_graphics_call_x_int_val_cnt_columnCount_col) {
-                wchar_t loc_graphics_call_own_wChr_arr2_buffer_phaseName_elem[] = {L"ABCN"[loc_graphics_call_x_int_val_idx_columnIndex_col%4],0};
-                int_graphics_call_draw_rectangle_x_x_void_x(prm_graphics_call_bor_page_ptr_io_page_x, loc_graphics_call_x_dbl_val_res_horizontalCenter_mm-(loc_graphics_call_x_bool_val_flag_isBack_x?12:22), loc_graphics_call_x_bool_val_flag_isBack_x?36:16.5, loc_graphics_call_x_bool_val_flag_isBack_x?24:44, loc_graphics_call_x_bool_val_flag_isBack_x?6:9,
-                    loc_graphics_call_x_int_val_idx_columnIndex_col%4 == 3 ? RGB(230,230,230) : int_graphics_call_x_colorref_arr3C_cnst_phaseColor_elem[loc_graphics_call_x_int_val_idx_columnIndex_col%4]);
-                int_graphics_call_draw_text_x_x_void_x(prm_graphics_call_bor_page_ptr_io_page_x,loc_graphics_call_x_dbl_val_res_horizontalCenter_mm,loc_graphics_call_x_bool_val_flag_isBack_x?39:21,20,loc_graphics_call_x_bool_val_flag_isBack_x?4:6,loc_graphics_call_own_wChr_arr2_buffer_phaseName_elem,mac_graphics_call_x_colorref_val_cnst_inkColor_x);
+            if(!loc_graphics_call_x_bool_val_flag_isBack_x &&
+               loc_graphics_call_x_int_val_idx_sensorIndex_elem < loc_graphics_call_x_int_val_cnt_columnCount_col) {
+                wchar_t loc_graphics_call_own_wChr_arr2_buffer_phaseName_elem[] = {L"ABCN"[loc_graphics_call_x_int_val_idx_columnIndex_col],0};
+                int_graphics_call_draw_rectangle_x_x_void_x(prm_graphics_call_bor_page_ptr_io_page_x, loc_graphics_call_x_dbl_val_res_horizontalCenter_mm-22, 16.5, 44, 9,
+                    loc_graphics_call_x_int_val_idx_columnIndex_col == 3 ? RGB(230,230,230) : int_graphics_call_x_colorref_arr3C_cnst_phaseColor_elem[loc_graphics_call_x_int_val_idx_columnIndex_col]);
+                int_graphics_call_draw_text_x_x_void_x(prm_graphics_call_bor_page_ptr_io_page_x,loc_graphics_call_x_dbl_val_res_horizontalCenter_mm,21,20,6,loc_graphics_call_own_wChr_arr2_buffer_phaseName_elem,mac_graphics_call_x_colorref_val_cnst_inkColor_x);
             }
             int_graphics_call_draw_traySlot_x_x_void_x(prm_graphics_call_bor_page_ptr_io_page_x,loc_graphics_call_x_dbl_val_res_horizontalCenter_mm,loc_graphics_call_x_dbl_val_res_verticalCenter_mm,loc_graphics_call_x_bool_val_flag_isBack_x?32:94,loc_graphics_call_x_bool_val_flag_isBack_x?124:94,10);
             wchar_t loc_graphics_call_own_wChr_arr4_buffer_slotName_elem[4];

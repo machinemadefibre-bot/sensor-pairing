@@ -1,6 +1,8 @@
 # Android 配对端
 
-Android 2.1.3（72），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+Android 2.1.4（73），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+
+正面按相别摆放。背面柔性标签无相别，按柜分组，从左到右、从上到下连续使用 F01 至 F24。剩余槽位不足时整柜另开一盘，单柜超过 24 个标签才独立拆盘。
 
 双面托盘的角标从左上角顺时针排列，正面用 `MFTL MFTR MFBR MFBL`，背面用 `MBTL MBTR MBBR MBBL`。角标采用 QR Version 1、H 级纠错，21 × 21 格，墨区 18 mm，四边各留白 4 mm。初次定位需要当前面至少三个不同角标。切面时清空跟踪，混入另一面的角标会拒绝本帧。
 
@@ -11,7 +13,7 @@ Android 2.1.3（72），包名 `net.chint.testsensorpairing`，最低 API 26，�
 | 宿主 | [Main.java](app/Main.java) 加载 WebView 并提供文件接口。`LiveCamera.java` 采集画面，`CodeTrack.java` 逐帧匹配已读码的位置，`DatabaseFile.java` 写台账。 |
 | 页面 | [station.uts](uni-x/src/pages/pair/station.uts) 调度配对流程。[defaults.json](uni-x/src/domain/defaults.json) 定义模具、槽位、模板和码制。 |
 | 扫码 | [scan.worker.js](uni-x/src/platform/scan.worker.js) 接收灰度帧或照片，[scan.js](uni-x/src/domain/scan.js) 调用 `engine/vision.c`。[slots.js](uni-x/src/platform/slots.js) 在定位复核期间并行读取槽位，复核通过后才采用结果。`registration.c` 拟合轨迹，`live.c` 判断跟踪和跨帧冲突。 |
-| 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。[placement.js](uni-x/src/domain/placement.js) 按柜和相别分盘，[receiver.js](uni-x/src/domain/receiver.js) 汇总逐点读数与冲突。 |
+| 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。[placement.js](uni-x/src/domain/placement.js) 按柜分盘，正面按相别，背面柔性标签依次放入 F01–F24，[receiver.js](uni-x/src/domain/receiver.js) 汇总逐点读数与冲突。 |
 | 台账 | [storage/index.js](uni-x/src/storage/index.js) 管理 SQL 事务与恢复。`engine/storage.c` 判断提交和回执，编码差量页与 CRC。详见[存储格式](数据存储.md)。 |
 | 导出 | [export.js](uni-x/src/platform/export.js) 整理字段并序列化 JSON。`engine/workbook.c` 输出文件名、CSV 和 OOXML 工作表。 |
 

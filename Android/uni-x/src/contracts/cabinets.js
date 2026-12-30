@@ -105,14 +105,18 @@ function readPlan(table) {
     const values = columns.map(c => row[c])
     if (sharedProject) values.unshift(table.project)
     if (!clean(values[2]) || !values[2].trim()) return {error:`第${number}行缺少收发器编号`}
-    const missing = values.findIndex(v => !v || !clean(v))
+    const missing = values.slice(0,-1).findIndex(v => !v || !clean(v))
     if (missing >= 0) return {error:`请检查第${number}行的${plan[missing]}`}
     const [project,room,receiver,kind,cabinet,position,label] = values
     const part = partNames.get(kind) ?? kind
     const spec = sizedParts.has(part) ? row[specColumn] ?? "" : ""
     if (!clean(spec)) return {error:`请检查第${number}行的规格`}
-    const phase = label.toUpperCase().replace(/^([ABCN])相$/, "$1")
-    if (!["A","B","C","N","环境温度"].includes(phase)) return {error:`第${number}行相别无法识别`}
+    let phase = ""
+    if (part !== "柔性标签") {
+      if (!label || !clean(label)) return {error:`请检查第${number}行的相别`}
+      phase = label.toUpperCase().replace(/^([ABCN])相$/, "$1")
+      if (!["A","B","C","N","环境温度"].includes(phase)) return {error:`第${number}行相别无法识别`}
+    }
     const key = JSON.stringify([project,room,receiver])
     if (!receivers.has(key)) receivers.set(key,{
       project,room,receiver,cabinet:receiver,name:"",comm_addr:receiver,cabinet_type:"",voltage_level:"",layout:[]

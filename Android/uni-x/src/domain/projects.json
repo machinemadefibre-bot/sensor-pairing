@@ -82,49 +82,49 @@
         "spec": "",
         "cabinet": "03",
         "position": "电缆头",
-        "phase": "A"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "03",
         "position": "电缆头",
-        "phase": "B"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "03",
         "position": "电缆头",
-        "phase": "C"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "04",
         "position": "母排",
-        "phase": "A"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "04",
         "position": "母排",
-        "phase": "B"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "04",
         "position": "母排",
-        "phase": "C"
+        "phase": ""
       },
       {
         "part": "柔性标签",
         "spec": "",
         "cabinet": "04",
         "position": "母排",
-        "phase": "N"
+        "phase": ""
       }
     ]
   }
