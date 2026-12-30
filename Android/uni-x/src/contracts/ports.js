@@ -1,4 +1,4 @@
-import {pairingCore} from "../domain/pairing.js"
+import {pairingCore,pairingCodecs} from "../domain/pairing.js"
 import {readText} from "../platform/data.js"
 import {schemaVersion} from "./catalog.js"
 
@@ -25,7 +25,31 @@ export function pairingSnapshot(store, cabinetIds) {
   return data
 }
 
+export function pairingEventId(cabinet_id, revision) {
+  return cabinet_id+":"+revision
+}
+
+function accepted(ack, {event_id,cabinet_id,revision}) {
+  return pairingCore().external_storage_callerThread_x_int_function_result_acceptReceipt_x(
+    ack?.accepted === true,ack?.event_id === event_id,
+    ack?.cabinet_id === cabinet_id,ack?.revision === revision)
+}
+
+// The host owns origin, credentials and transport. Only the committed JSON leaves this port.
+function pairingUpload(request) {
+  return async event => {
+    const {status,body} = await request({
+      method:"POST",url:"/v1/pairing-events",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(event)
+    })
+    if (status !== 200) throw Object.assign(new Error("配对上传失败"),{code:"UPLOAD_FAILED",status})
+    return JSON.parse(body)
+  }
+}
+
 export function createPorts(store, adapters = {}) {
+  if (!adapters.sync && typeof adapters.request === "function")
+    adapters = {...adapters,sync:pairingUpload(adapters.request)}
   function adapter(name) {
     if (typeof adapters[name] !== "function") {
       throw Object.assign(new Error("未配置接口 " + name), {code:"NOT_CONFIGURED"})
@@ -37,23 +61,49 @@ export function createPorts(store, adapters = {}) {
     if (!data) throw Object.assign(new Error("未找到所选点表"), {code:"NOT_FOUND"})
     return data
   }
-  async function synchronize() {
+  let inFlight
+  function synchronize() {
+    if (!inFlight) inFlight = Promise.resolve().then(flush).finally(() => { inFlight = null })
+    return inFlight
+  }
+  async function flush() {
     const send = adapter("sync")
     const confirmed = []
-    for (const {event_id, cabinet_id, revision} of store.pending()) {
-      const data = pairingSnapshot(store, [cabinet_id])
-      if (!data || data.t_cabinet[0].revision !== revision) continue
-      const ack = await send({event_id, cabinet_id, revision, snapshot:data})
-      if (pairingCore().external_storage_callerThread_x_int_function_result_acceptReceipt_x(
-        ack?.accepted === true,ack?.event_id === event_id,
-        ack?.cabinet_id === cabinet_id,ack?.revision === revision) && store.ack(event_id)) {
-        confirmed.push(event_id)
-      }
+    for (const event of store.pending()) {
+      const data = pairingSnapshot(store, [event.cabinet_id])
+      if (!data || data.t_cabinet[0].revision !== event.revision) continue
+      const ack = await send({...event,snapshot:data})
+      if (accepted(ack,event) && store.ack(event.event_id)) confirmed.push(event.event_id)
+    }
+    return confirmed
+  }
+  function bluetoothCabinets(room) {
+    const {project_id,room_id} = room ?? {}
+    return typeof project_id === "string" && typeof room_id === "string"
+      ? store.roomCabinets(project_id,room_id) : []
+  }
+  async function sendBluetooth(selection) {
+    const send = adapter("bluetooth")
+    const {project_id,room_id,cabinet_ids} = selection ?? {}
+    const target = Object.freeze({project_id,room_id})
+    const available = new Set(bluetoothCabinets(target).map(row => row.cabinet_id))
+    const ids = Array.isArray(cabinet_ids) ? Array.from(new Set(cabinet_ids)) : []
+    if (!ids.length || ids.some(id => !available.has(id)))
+      throw Object.assign(new Error("未找到所选点表"),{code:"NOT_FOUND"})
+    const confirmed = []
+    for (const cabinet_id of ids) {
+      const data = snapshot([cabinet_id])
+      const {revision} = data.t_cabinet[0]
+      const event = {event_id:pairingEventId(cabinet_id,revision),cabinet_id,revision,snapshot:data}
+      const ack = await send(pairingCodecs().encoder.encode(JSON.stringify(event)),target)
+      if (!accepted(ack,event)) throw Object.assign(new Error("蓝牙发送未确认"),{code:"NOT_CONFIRMED"})
+      confirmed.push(event.event_id)
     }
     return confirmed
   }
   return {
-    snapshot, synchronize,
+    snapshot, synchronize, bluetoothCabinets, sendBluetooth,
+    bluetoothAvailable: () => typeof adapters.bluetooth === "function",
     recognize: input => adapter("recognize")(input),
     project: project_id => adapter("project")({project_id}),
     publish: ids => adapter("publish")(snapshot(ids)),

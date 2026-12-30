@@ -3,64 +3,81 @@
    thirteen triples hold unique visual anchors in slot_hint order.
    These coordinates select pixels only. They never become matches. */
 double *external_motion_workerThread_borrowed_double_functionPtr_result_acquireProjection_x(void) {
-    return internal_motion_workerThread_owned_double_array57_state_projection_x;
+    return int_motion_wrk_own_dbl_arr57_stat_projection_x;
 }
 
-static Point internal_motion_workerThread_x_point_function_result_project_pixel(
-    const double *parameter_motion_workerThread_borrowed_double_ptrConst_input_matrix_x,
-    Point parameter_motion_workerThread_owned_point_value_input_position_x) {
-    double local_motion_workerThread_owned_double_value_state_depth_x=affine(
-        parameter_motion_workerThread_borrowed_double_ptrConst_input_matrix_x+6,parameter_motion_workerThread_owned_point_value_input_position_x.x,parameter_motion_workerThread_owned_point_value_input_position_x.y);
-    if (!(local_motion_workerThread_owned_double_value_state_depth_x>0)) return (Point){NAN,NAN};
-    return (Point){
-        affine(parameter_motion_workerThread_borrowed_double_ptrConst_input_matrix_x,parameter_motion_workerThread_owned_point_value_input_position_x.x,parameter_motion_workerThread_owned_point_value_input_position_x.y)/local_motion_workerThread_owned_double_value_state_depth_x,
-        affine(parameter_motion_workerThread_borrowed_double_ptrConst_input_matrix_x+3,parameter_motion_workerThread_owned_point_value_input_position_x.x,parameter_motion_workerThread_owned_point_value_input_position_x.y)/local_motion_workerThread_owned_double_value_state_depth_x};
+static file_vision_any_x_recPoint_val_als_point_x int_motion_wrk_project_point_x_x_point_px(
+    const double *prm_motion_wrk_bor_dbl_ptrC_in_matrix_x,
+    file_vision_any_x_recPoint_val_als_point_x prm_motion_wrk_x_point_val_in_position_x) {
+    double loc_motion_wrk_x_dbl_val_stat_depth_x =
+        int_vision_wrk_apply_affineTransform_x_x_dbl_x(prm_motion_wrk_bor_dbl_ptrC_in_matrix_x + 6,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
+    if (!(loc_motion_wrk_x_dbl_val_stat_depth_x>0)) return (file_vision_any_x_recPoint_val_als_point_x){NAN,NAN};
+    return (file_vision_any_x_recPoint_val_als_point_x){
+        int_vision_wrk_apply_affineTransform_x_x_dbl_x(prm_motion_wrk_bor_dbl_ptrC_in_matrix_x,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) /
+            loc_motion_wrk_x_dbl_val_stat_depth_x,
+        int_vision_wrk_apply_affineTransform_x_x_dbl_x(prm_motion_wrk_bor_dbl_ptrC_in_matrix_x + 3,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+            prm_motion_wrk_x_point_val_in_position_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) /
+            loc_motion_wrk_x_dbl_val_stat_depth_x};
 }
 
-static Point internal_motion_workerThread_x_point_function_result_predict_pixel(
-    Point parameter_motion_workerThread_owned_point_value_input_position_x,
-    int parameter_motion_workerThread_owned_int_value_flag_tray_x) {
-    if (parameter_motion_workerThread_owned_int_value_flag_tray_x)
-        parameter_motion_workerThread_owned_point_value_input_position_x=internal_motion_workerThread_x_point_function_result_project_pixel(
-            internal_motion_workerThread_owned_double_array57_state_projection_x+9,parameter_motion_workerThread_owned_point_value_input_position_x);
-    return internal_motion_workerThread_x_point_function_result_project_pixel(
-        internal_motion_workerThread_owned_double_array57_state_projection_x,parameter_motion_workerThread_owned_point_value_input_position_x);
+static file_vision_any_x_recPoint_val_als_point_x int_motion_wrk_predict_point_x_x_point_px(
+    file_vision_any_x_recPoint_val_als_point_x prm_motion_wrk_x_point_val_in_position_x,
+    int prm_motion_wrk_x_int_val_flag_isTray_x) {
+    if (prm_motion_wrk_x_int_val_flag_isTray_x)
+        prm_motion_wrk_x_point_val_in_position_x=int_motion_wrk_project_point_x_x_point_px(
+            int_motion_wrk_own_dbl_arr57_stat_projection_x+9,prm_motion_wrk_x_point_val_in_position_x);
+    return int_motion_wrk_project_point_x_x_point_px(
+        int_motion_wrk_own_dbl_arr57_stat_projection_x,prm_motion_wrk_x_point_val_in_position_x);
 }
 
 /* Preserve all full-frame conflict checks. Rescue missing markers
    before the costlier full-frame retries. If still short of three
    corners, seek only registered identities not already observed. */
-static void internal_motion_workerThread_x_void_function_result_search_x(void) {
-    for (int local_motion_workerThread_owned_int_value_index_reference_element=-4;
-         local_motion_workerThread_owned_int_value_index_reference_element<internal_tray_workerThread_owned_int_value_count_reference_element &&
-             __builtin_popcount(count)<3 && !fatal;
-         ++local_motion_workerThread_owned_int_value_index_reference_element) {
-        Point local_motion_workerThread_owned_point_value_state_center_millimeter;
-        double local_motion_workerThread_owned_double_value_length_radius_millimeter;
-        if (local_motion_workerThread_owned_int_value_index_reference_element<0) {
-            if (count&corner_flag(-1-local_motion_workerThread_owned_int_value_index_reference_element)) continue;
-            local_motion_workerThread_owned_point_value_state_center_millimeter=metric[-1-local_motion_workerThread_owned_int_value_index_reference_element];
-            local_motion_workerThread_owned_double_value_length_radius_millimeter=20./sqrt(8.);
+static void int_motion_wrk_search_region_x_x_void_x(void) {
+    for (int loc_motion_wrk_x_int_val_idx_reference_elem=-4;
+         loc_motion_wrk_x_int_val_idx_reference_elem<int_tray_wrk_x_int_val_cnt_reference_elem &&
+             __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3 && !int_vision_wrk_x_int_val_err_fatalError_x;
+         ++loc_motion_wrk_x_int_val_idx_reference_elem) {
+        file_vision_any_x_recPoint_val_als_point_x loc_motion_wrk_x_point_val_stat_center_mm;
+        double loc_motion_wrk_x_dbl_val_len_radius_mm;
+        if (loc_motion_wrk_x_int_val_idx_reference_elem<0) {
+            if (int_vision_wrk_x_uint_val_mask_cornerPresence_bit &
+                ext_binding_call_get_cornerBit_x_x_uint_bit(-1 - loc_motion_wrk_x_int_val_idx_reference_elem))
+                continue;
+            loc_motion_wrk_x_point_val_stat_center_mm=int_vision_wrk_own_point_arr4_stat_metricCorner_mm[-1-loc_motion_wrk_x_int_val_idx_reference_elem];
+            loc_motion_wrk_x_dbl_val_len_radius_mm=20./sqrt(8.);
         } else {
-            if (internal_tray_workerThread_owned_detection_array13_result_center_pixel[local_motion_workerThread_owned_int_value_index_reference_element].radius) continue;
-            const double *local_motion_workerThread_borrowed_double_ptrConst_input_anchor_millimeter=
-                internal_motion_workerThread_owned_double_array57_state_projection_x+18+3*local_motion_workerThread_owned_int_value_index_reference_element;
-            local_motion_workerThread_owned_point_value_state_center_millimeter=(Point){
-                local_motion_workerThread_borrowed_double_ptrConst_input_anchor_millimeter[0],local_motion_workerThread_borrowed_double_ptrConst_input_anchor_millimeter[1]};
-            local_motion_workerThread_owned_double_value_length_radius_millimeter=local_motion_workerThread_borrowed_double_ptrConst_input_anchor_millimeter[2];
+            if (int_tray_wrk_own_detection_arr13_res_center_px[loc_motion_wrk_x_int_val_idx_reference_elem].fld_vision_wrk_x_dbl_val_dim_radius_x) continue;
+            const double *loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm=
+                int_motion_wrk_own_dbl_arr57_stat_projection_x+18+3*loc_motion_wrk_x_int_val_idx_reference_elem;
+            loc_motion_wrk_x_point_val_stat_center_mm=(file_vision_any_x_recPoint_val_als_point_x){
+                loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[0],loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[1]};
+            loc_motion_wrk_x_dbl_val_len_radius_mm=loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[2];
         }
-        Point local_motion_workerThread_owned_point_value_state_center_pixel=internal_motion_workerThread_x_point_function_result_predict_pixel(
-            local_motion_workerThread_owned_point_value_state_center_millimeter,1);
-        local_motion_workerThread_owned_point_value_state_center_millimeter.x+=local_motion_workerThread_owned_double_value_length_radius_millimeter;
-        Point local_motion_workerThread_owned_point_value_state_edge_pixel=internal_motion_workerThread_x_point_function_result_predict_pixel(
-            local_motion_workerThread_owned_point_value_state_center_millimeter,1);
-        double local_motion_workerThread_owned_double_value_length_reach_pixel=3.*hypot(
-            local_motion_workerThread_owned_point_value_state_edge_pixel.x-local_motion_workerThread_owned_point_value_state_center_pixel.x,
-            local_motion_workerThread_owned_point_value_state_edge_pixel.y-local_motion_workerThread_owned_point_value_state_center_pixel.y);
-        if (!(local_motion_workerThread_owned_point_value_state_center_pixel.x>=0 && local_motion_workerThread_owned_point_value_state_center_pixel.x<width &&
-              local_motion_workerThread_owned_point_value_state_center_pixel.y>=0 && local_motion_workerThread_owned_point_value_state_center_pixel.y<height &&
-              local_motion_workerThread_owned_double_value_length_reach_pixel>0 && isfinite(local_motion_workerThread_owned_double_value_length_reach_pixel))) continue;
-        internal_tray_workerThread_x_void_function_search_region_x(
-            local_motion_workerThread_owned_point_value_state_center_pixel,local_motion_workerThread_owned_double_value_length_reach_pixel,1.);
+        file_vision_any_x_recPoint_val_als_point_x loc_motion_wrk_x_point_val_stat_center_px=int_motion_wrk_predict_point_x_x_point_px(
+            loc_motion_wrk_x_point_val_stat_center_mm,1);
+        loc_motion_wrk_x_point_val_stat_center_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x+=loc_motion_wrk_x_dbl_val_len_radius_mm;
+        file_vision_any_x_recPoint_val_als_point_x loc_motion_wrk_x_point_val_stat_edge_px=int_motion_wrk_predict_point_x_x_point_px(
+            loc_motion_wrk_x_point_val_stat_center_mm,1);
+        double loc_motion_wrk_x_dbl_val_len_reach_px =
+            3. * hypot(loc_motion_wrk_x_point_val_stat_edge_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
+                           loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+                     loc_motion_wrk_x_point_val_stat_edge_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
+                         loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
+        if (!(loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x >= 0 &&
+                loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x <
+                    int_vision_wrk_x_uint_val_dim_width_px &&
+                loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x >= 0 &&
+                loc_motion_wrk_x_point_val_stat_center_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x <
+                    int_vision_wrk_x_uint_val_dim_height_px &&
+                loc_motion_wrk_x_dbl_val_len_reach_px > 0 && isfinite(loc_motion_wrk_x_dbl_val_len_reach_px)))
+            continue;
+        int_tray_wrk_get_region_x_x_void_x(
+            loc_motion_wrk_x_point_val_stat_center_px,loc_motion_wrk_x_dbl_val_len_reach_px,1.);
     }
 }

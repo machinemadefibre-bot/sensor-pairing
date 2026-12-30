@@ -12,12 +12,12 @@ frame=Image.open(sample).convert("L")
 expected=sample.with_suffix(".txt").read_text(encoding="utf-8-sig").splitlines()
 out.joinpath("expect.json").write_text(json.dumps(expected),encoding="utf8")
 def warp(deg):
-    # project the plate about its vertical axis. F=4000px, working distance 400mm.
+    # project the plate about its vertical axis. F=5120px, extend distance to keep all corners in frame.
     t=math.radians(deg)
     c=math.cos(t)
-    s=math.sin(t)/4000
-    d=c+1500*s
-    a=((1-1500*s)/d,0,1500-1500/d,-2000*s/d,c/d,2000-2000*c/d,-s/d,0)
+    s=math.sin(t)/5120
+    d=c/(1+2150*abs(s))+2150*s
+    a=((1-2150*s)/d,0,2150-2150/d,-2560*s/d,c/d,2560-2560*c/d,-s/d,0)
     return frame.transform(frame.size,Image.Transform.PERSPECTIVE,a,Image.Resampling.BICUBIC,fillcolor=255)
 def jpeg(im):
     buf=io.BytesIO()
@@ -28,32 +28,32 @@ def fixtures():
     yield "base",frame
     for angle in (90,180,270):
         yield "r"+str(angle),frame.rotate(angle,expand=True)
-    yield "oblique",jpeg(warp(30).resize((2400,3200),Image.Resampling.LANCZOS))
+    yield "oblique",jpeg(warp(30).resize((3440,4096),Image.Resampling.LANCZOS))
     yield "oblique2",jpeg(warp(-30).rotate(90,expand=True))
     empty=frame.copy()
-    ImageDraw.Draw(empty).rectangle((1300,1580,1700,1980),fill=50)
+    ImageDraw.Draw(empty).rectangle((1960,1800,2340,2180),fill=50)
     yield "gap",empty
     wrong=frame.copy()
-    wrong.paste(frame.crop((280,380,540,640)),(2460,380))
+    wrong.paste(frame.crop((80,80,340,340)),(3960,80))
     yield "bad",wrong
     clipped=frame.copy()
-    ImageDraw.Draw(clipped).rectangle((260,365,560,650),fill=30)
+    ImageDraw.Draw(clipped).rectangle((60,60,360,360),fill=30)
     yield "clipped",clipped
     yield "mirror",ImageOps.mirror(frame.resize((1500,2000)))
-    yield "tagonly",frame.crop((230,320,590,700))
+    yield "tagonly",frame.crop((50,50,370,370))
     double=frame.copy()
-    device=frame.crop((555,1045,725,1215))
-    double.paste(device,(1600,505))
-    double.paste(device,(725,1045))
+    device=frame.crop((645,765,815,935))
+
+    double.paste(device,(850,765))
     yield "double",double
     yield "blank",Image.new("L",(128,128),32)
-    one=frame.crop((400,900,900,1400))
+    one=frame.crop((480,600,980,1100))
     yield "one",one
     # A single label across all three close-up passes, including the last resize.
     yield "wide-one",ImageOps.expand(one,border=(2000,0),fill=255)
-    yield "two",frame.crop((400,900,1800,1400))
+    yield "two",frame.crop((480,600,2400,1100))
     # Tighter framing fits the first scan density without downsampling.
-    yield "near-two",frame.crop((400,900,1600,1400))
+    yield "near-two",frame.crop((620,600,2260,1100))
     # A single ordinary device URL with byte, alphanumeric and numeric QR segments.
     label=qrcode.QRCode()
     label.add_data("https://a/?sn=ABCDEF2600123456789&type=S1",optimize=4)

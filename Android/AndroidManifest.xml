@@ -1,9 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chint.testsensorpairing" android:versionCode="43" android:versionName="2.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chint.testsensorpairing" android:versionCode="68" android:versionName="2.0.23">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <application android:enableOnBackInvokedCallback="true" android:label="传感器配对" android:icon="@drawable/ic_pair" android:theme="@style/Pair" android:allowBackup="false" android:hardwareAccelerated="true">
+        <provider android:name=".InstallPhoto" android:authorities="net.chint.testsensorpairing.install"
+            android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

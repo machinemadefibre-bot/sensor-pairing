@@ -3,12 +3,14 @@ import {createReader} from '../domain/scan.js'
 import {createSlotPool} from './slots.js'
 
 let live
-async function scan({module,blob,gray,width,height,mold,targets,lock,focal,motion}){
+function prepare({module,targets}){
+  live??=createReader(module,targets ? createSlotPool(module,targets).forkSlots : null)
+}
+async function scan({module,blob,gray,width,height,mold,targets,lock,focal,motion,previewId}){
   if(gray){
-    // The camera posts the next frame only after consuming this result.
-    // Keep this worker and its slot workers for the full preview session.
-    live??=createReader(module,targets ? createSlotPool(module,targets).forkSlots : null)
-    return live.scanLive(gray,width,height,mold,targets,undefined,undefined,lock,focal,motion)
+    prepare({module,targets})
+    const preview=previewId==null?undefined:dots=>self.postMessage({previewId,dots})
+    return live.scanLive(gray,width,height,mold,targets,undefined,undefined,lock,focal,motion,preview)
   }
   if(blob){
     if(typeof createImageBitmap!=="function" || typeof OffscreenCanvas!=="function")return null
@@ -28,5 +30,8 @@ async function scan({module,blob,gray,width,height,mold,targets,lock,focal,motio
 }
 
 self.addEventListener('messageerror',()=>self.postMessage(null))
-self.onmessage=event=>scan(event.data).then(data=>self.postMessage(data),
-  error=>self.postMessage({error:error.message}))
+self.onmessage=event=>{
+  if(event.data.prepare)return prepare(event.data)
+  scan(event.data).then(data=>self.postMessage(data),
+    error=>self.postMessage({error:error.message}))
+}

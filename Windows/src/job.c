@@ -5,167 +5,319 @@
 #include <stdlib.h>
 #include <string.h>
 
-const char *const anchors[]={"MOLD|12P_V1|TL","MOLD|12P_V1|TR","MOLD|12P_V1|BR","MOLD|12P_V1|BL"};
-const char *const types[]={"S1","S2","S3","S4","GW",NULL};
-const int slots[LAYOUTS]={3,3,6,9,12,12,3,6,12};
+const char *const ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[] = {
+    "MOLD|12P_V1|TL", "MOLD|12P_V1|TR", "MOLD|12P_V1|BR", "MOLD|12P_V1|BL"};
+const char *const ext_job_any_bor_char_arr6CPtrC_cnst_deviceType_elem[]={"S1","S2","S3","S4","GW",NULL};
+const int ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[file_job_call_x_int_val_cnst_layoutCount_elem]={3,3,6,9,12,12,3,6,12};
 
-void release_job(Job *job){
-    for (size_t i=0;i<job->count;i++) free(job->codes[i].text);
-    free(job->codes);
-    for(int local_job_callerThread_x_int_value_index_sensor_x=0;local_job_callerThread_x_int_value_index_sensor_x<ROWS*PHASES;local_job_callerThread_x_int_value_index_sensor_x++)free(job->member_job_callerThread_owned_wcharT_arrayPtr_caption_positions_x[local_job_callerThread_x_int_value_index_sensor_x]);
-    free(job->member_job_callerThread_owned_char_ptr_caption_cabinet_x);
-    *job=(Job){0};
+void ext_job_call_release_job_x_x_void_x(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_io_job_x){
+    for(size_t loc_job_call_x_size_val_idx_codeIndex_elem = 0;
+        loc_job_call_x_size_val_idx_codeIndex_elem < prm_job_call_bor_job_ptr_io_job_x->fld_job_call_x_size_val_cnt_codeCount_elem;
+        loc_job_call_x_size_val_idx_codeIndex_elem++)
+        free(prm_job_call_bor_job_ptr_io_job_x
+                ->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[loc_job_call_x_size_val_idx_codeIndex_elem]
+                .fld_job_call_own_char_ptr_encoding_codeText_byte);
+    free(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem);
+    for(int loc_job_call_x_int_val_idx_sensorIndex_elem = 0;
+        loc_job_call_x_int_val_idx_sensorIndex_elem <
+        file_job_call_x_int_val_cnst_trayRowCount_row * file_job_call_x_int_val_cnst_phaseCount_elem;
+        loc_job_call_x_int_val_idx_sensorIndex_elem++)
+        free(prm_job_call_bor_job_ptr_io_job_x
+                ->fld_job_call_own_wChr_arr12Ptr_buffer_installationPosition_elem[loc_job_call_x_int_val_idx_sensorIndex_elem]);
+    free(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte);
+    *prm_job_call_bor_job_ptr_io_job_x=(file_job_call_x_recJob_val_als_job_x){0};
 }
 
-static const wchar_t *put(Code *dest, const char *line, const char *type, bool quality, bool parameter_qr_callerThread_x_bool_value_flag_marker_x){
-    if (!*line || !strcmp(line,"-")) return NULL;
-    if (strpbrk(line,"|{:/")) type=NULL;
-    size_t n=strlen(line);
-    if (n>CODE_LIMIT) return L"超过二维码容量";
-    size_t bytes=n+1+(type?6:0);
-    dest->text=malloc(bytes);
-    if (!dest->text) return L"内存不足";
-    if (type) snprintf(dest->text,bytes,"YT|%s|%s",type,line);
-    else memcpy(dest->text,line,bytes);
-    return qr_make(dest->bits,dest->text,quality,parameter_qr_callerThread_x_bool_value_flag_marker_x) ? NULL : L"无法编码，请检查数据长度";
+static const wchar_t *int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
+    file_job_call_x_recMatrixCode_val_als_matrixCode_x *prm_job_call_bor_matrixCode_ptr_out_destinationCode_x,
+    const char *prm_job_call_bor_char_ptrC_in_manifestRow_byte,
+    const char *prm_job_call_bor_char_ptrC_in_deviceType_byte,
+    bool prm_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
+    bool prm_job_call_x_bool_val_flag_isMarker_x) {
+    if (!*prm_job_call_bor_char_ptrC_in_manifestRow_byte || !strcmp(prm_job_call_bor_char_ptrC_in_manifestRow_byte,"-")) return NULL;
+    if (strpbrk(prm_job_call_bor_char_ptrC_in_manifestRow_byte,"|{:/")) prm_job_call_bor_char_ptrC_in_deviceType_byte=NULL;
+    size_t loc_job_call_x_size_val_len_length_byte=strlen(prm_job_call_bor_char_ptrC_in_manifestRow_byte);
+    if (loc_job_call_x_size_val_len_length_byte>file_job_call_x_int_val_cnst_maximumCodeLength_byte) return L"超过二维码容量";
+    size_t loc_job_call_x_size_val_cap_capacity_byte =
+        loc_job_call_x_size_val_len_length_byte + 1 + (prm_job_call_bor_char_ptrC_in_deviceType_byte ? 6 : 0);
+    prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte =
+        malloc(loc_job_call_x_size_val_cap_capacity_byte);
+    if (!prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte) return L"内存不足";
+    if(prm_job_call_bor_char_ptrC_in_deviceType_byte)
+        snprintf(prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte,
+            loc_job_call_x_size_val_cap_capacity_byte,
+            "YT|%s|%s",
+            prm_job_call_bor_char_ptrC_in_deviceType_byte,
+            prm_job_call_bor_char_ptrC_in_manifestRow_byte);
+    else
+        memcpy(prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte,
+            prm_job_call_bor_char_ptrC_in_manifestRow_byte,
+            loc_job_call_x_size_val_cap_capacity_byte);
+    return ext_encoding_call_encode_matrixCode_x_x_bool_x(
+               prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_uChr_arr3918_buffer_moduleBuffer_byte,
+               prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte,
+               prm_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
+               prm_job_call_x_bool_val_flag_isMarker_x)
+               ? NULL
+               : L"无法编码，请检查数据长度";
 }
 
-/* V2 prefixes the UTF-8 cabinet byte count. The remaining bytes are opaque. */
-static const wchar_t *internal_job_callerThread_borrowed_wcharT_functionPtrConst_build_markers_x(Job *job,Config cfg){
-    const char *local_job_callerThread_borrowed_char_ptrConst_input_id_x=cfg.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x;
-    const char *local_job_callerThread_borrowed_char_ptrConst_input_data_x=cfg.member_job_callerThread_borrowed_char_ptrConst_input_payload_x;
-    bool local_job_callerThread_x_bool_value_flag_extended_x=local_job_callerThread_borrowed_char_ptrConst_input_data_x && *local_job_callerThread_borrowed_char_ptrConst_input_data_x;
-    if(local_job_callerThread_borrowed_char_ptrConst_input_id_x && *local_job_callerThread_borrowed_char_ptrConst_input_id_x){
-        job->member_job_callerThread_owned_char_ptr_caption_cabinet_x=_strdup(local_job_callerThread_borrowed_char_ptrConst_input_id_x);
-        if(!job->member_job_callerThread_owned_char_ptr_caption_cabinet_x)return L"内存不足";
-    }else if(local_job_callerThread_x_bool_value_flag_extended_x)return L"请填写柜号";
-    for(int a=0;a<CORNERS;a++){
-        char local_job_callerThread_owned_char_array_payload_corner_x[CODE_LIMIT+1];
-        const char *local_job_callerThread_borrowed_char_ptrConst_input_position_x=anchors[a];
-        if(job->member_job_callerThread_owned_char_ptr_caption_cabinet_x){
-            local_job_callerThread_borrowed_char_ptrConst_input_position_x+=sizeof("MOLD|12P_V1|")-1;
-            int local_job_callerThread_owned_int_value_length_used_byte=local_job_callerThread_x_bool_value_flag_extended_x ?
-                snprintf(local_job_callerThread_owned_char_array_payload_corner_x,sizeof local_job_callerThread_owned_char_array_payload_corner_x,
-                    "V2:%s:%zu:%s%s",local_job_callerThread_borrowed_char_ptrConst_input_position_x,strlen(local_job_callerThread_borrowed_char_ptrConst_input_id_x),
-                    local_job_callerThread_borrowed_char_ptrConst_input_id_x,local_job_callerThread_borrowed_char_ptrConst_input_data_x) :
-                snprintf(local_job_callerThread_owned_char_array_payload_corner_x,sizeof local_job_callerThread_owned_char_array_payload_corner_x,
-                    "V1:%s:%s",local_job_callerThread_borrowed_char_ptrConst_input_position_x,local_job_callerThread_borrowed_char_ptrConst_input_id_x);
-            if((unsigned)local_job_callerThread_owned_int_value_length_used_byte>CODE_LIMIT)return L"定位码超过二维码容量";
-            local_job_callerThread_borrowed_char_ptrConst_input_position_x=local_job_callerThread_owned_char_array_payload_corner_x;
+/* V3 counts UTF-8 model bytes before the optional shared tray data. */
+static const wchar_t *int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
+    file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_io_job_x,
+    file_job_call_x_recConfiguration_val_als_configuration_x prm_job_call_x_configuration_val_cfg_configuration_x) {
+    const char *loc_job_call_bor_char_ptrC_res_cabinetModel_byte =
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_bor_char_ptrC_setting_cabinetModel_byte;
+    const char *loc_job_call_bor_char_ptrC_res_additionalPayload_byte =
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_bor_char_ptrC_setting_extraPayload_byte;
+    bool loc_job_call_x_bool_val_flag_hasAdditionalPayload_x =
+        loc_job_call_bor_char_ptrC_res_additionalPayload_byte && *loc_job_call_bor_char_ptrC_res_additionalPayload_byte;
+    if(loc_job_call_bor_char_ptrC_res_cabinetModel_byte && *loc_job_call_bor_char_ptrC_res_cabinetModel_byte){
+        prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte =
+            _strdup(loc_job_call_bor_char_ptrC_res_cabinetModel_byte);
+        if(!prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte)return L"内存不足";
+    }else if(loc_job_call_x_bool_val_flag_hasAdditionalPayload_x)return L"请填写柜型";
+    for(int loc_job_call_x_int_val_idx_cornerIndex_elem = 0;
+        loc_job_call_x_int_val_idx_cornerIndex_elem < file_job_call_x_int_val_cnst_cornerCount_elem;
+        loc_job_call_x_int_val_idx_cornerIndex_elem++) {
+        char loc_job_call_own_char_arr3919_buffer_cornerPayload_byte[file_job_call_x_int_val_cnst_maximumCodeLength_byte+1];
+        const char *loc_job_call_bor_char_ptrC_res_markerText_byte =
+            ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[loc_job_call_x_int_val_idx_cornerIndex_elem];
+        if(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte){
+            loc_job_call_bor_char_ptrC_res_markerText_byte+=sizeof("MOLD|12P_V1|")-1;
+            int loc_job_call_x_int_val_len_payloadLength_byte =
+                snprintf(loc_job_call_own_char_arr3919_buffer_cornerPayload_byte,
+                    sizeof loc_job_call_own_char_arr3919_buffer_cornerPayload_byte,
+                    "V3:%s:%zu:%s%s",
+                    loc_job_call_bor_char_ptrC_res_markerText_byte,
+                    strlen(loc_job_call_bor_char_ptrC_res_cabinetModel_byte),
+                    loc_job_call_bor_char_ptrC_res_cabinetModel_byte,
+                    loc_job_call_x_bool_val_flag_hasAdditionalPayload_x ? loc_job_call_bor_char_ptrC_res_additionalPayload_byte : "");
+            if((unsigned)loc_job_call_x_int_val_len_payloadLength_byte > file_job_call_x_int_val_cnst_maximumCodeLength_byte)
+                return L"定位码超过二维码容量";
+            loc_job_call_bor_char_ptrC_res_markerText_byte=loc_job_call_own_char_arr3919_buffer_cornerPayload_byte;
         }
-        const wchar_t *error=put(job->codes+job->count++,local_job_callerThread_borrowed_char_ptrConst_input_position_x,NULL,
-            cfg.quality,job->member_job_callerThread_owned_char_ptr_caption_cabinet_x!=NULL);
-        if(error)return error;
+        const wchar_t *loc_job_call_bor_wChr_ptrC_err_errorMessage_elem = int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
+            prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem +
+                prm_job_call_bor_job_ptr_io_job_x->fld_job_call_x_size_val_cnt_codeCount_elem++,
+            loc_job_call_bor_char_ptrC_res_markerText_byte,
+            NULL,
+            prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
+            prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte != NULL);
+        if(loc_job_call_bor_wChr_ptrC_err_errorMessage_elem)return loc_job_call_bor_wChr_ptrC_err_errorMessage_elem;
     }
     return NULL;
 }
 
 /* Only the structured list escapes literal percent and tab, once. */
-static void internal_job_callerThread_x_void_function_decode_unescape_x(char *parameter_job_callerThread_borrowed_char_ptr_input_field_x){
-    char *local_job_callerThread_borrowed_char_ptr_output_cursor_x=parameter_job_callerThread_borrowed_char_ptr_input_field_x;
-    while(*parameter_job_callerThread_borrowed_char_ptr_input_field_x){
-        if(!strncmp(parameter_job_callerThread_borrowed_char_ptr_input_field_x,"%09",3)){
-            *local_job_callerThread_borrowed_char_ptr_output_cursor_x++='\t';
-            parameter_job_callerThread_borrowed_char_ptr_input_field_x+=3;
-        }else if(!strncmp(parameter_job_callerThread_borrowed_char_ptr_input_field_x,"%25",3)){
-            *local_job_callerThread_borrowed_char_ptr_output_cursor_x++='%';
-            parameter_job_callerThread_borrowed_char_ptr_input_field_x+=3;
-        }else *local_job_callerThread_borrowed_char_ptr_output_cursor_x++=*parameter_job_callerThread_borrowed_char_ptr_input_field_x++;
+static void int_job_call_decode_escapedField_inPl_x_void_x(char *prm_job_call_bor_char_ptr_io_escapedField_byte){
+    char *loc_job_call_bor_char_ptr_res_writeCursor_byte=prm_job_call_bor_char_ptr_io_escapedField_byte;
+    while(*prm_job_call_bor_char_ptr_io_escapedField_byte){
+        if(!strncmp(prm_job_call_bor_char_ptr_io_escapedField_byte,"%09",3)){
+            *loc_job_call_bor_char_ptr_res_writeCursor_byte++='\t';
+            prm_job_call_bor_char_ptr_io_escapedField_byte+=3;
+        }else if(!strncmp(prm_job_call_bor_char_ptr_io_escapedField_byte,"%25",3)){
+            *loc_job_call_bor_char_ptr_res_writeCursor_byte++='%';
+            prm_job_call_bor_char_ptr_io_escapedField_byte+=3;
+        }else *loc_job_call_bor_char_ptr_res_writeCursor_byte++=*prm_job_call_bor_char_ptr_io_escapedField_byte++;
     }
-    *local_job_callerThread_borrowed_char_ptr_output_cursor_x=0;
+    *loc_job_call_bor_char_ptr_res_writeCursor_byte=0;
 }
 
 /* Negative slot denotes the separate gateway row. */
-static const wchar_t *internal_job_callerThread_borrowed_wcharT_functionPtrConst_parse_row_x(
-        char **parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x,int parameter_job_callerThread_x_int_value_index_slot_x,bool parameter_job_callerThread_x_bool_value_flag_gateway_x,wchar_t **parameter_job_callerThread_borrowed_wcharT_ptrPtr_output_caption_x){
-    char local_job_callerThread_owned_char_array_caption_name_x[]={'A'+parameter_job_callerThread_x_int_value_index_slot_x%PHASES,'1'+parameter_job_callerThread_x_int_value_index_slot_x/PHASES,0};
-    const char *local_job_callerThread_borrowed_char_ptrConst_input_key_x=
-        parameter_job_callerThread_x_int_value_index_slot_x<0?(parameter_job_callerThread_x_bool_value_flag_gateway_x?"GW":"-"):local_job_callerThread_owned_char_array_caption_name_x;
-    char *local_job_callerThread_borrowed_char_ptr_input_position_x=strchr(*parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x,'\t');
-    if(!local_job_callerThread_borrowed_char_ptr_input_position_x)return L"请核对自定义清单列";
-    *local_job_callerThread_borrowed_char_ptr_input_position_x++=0;
-    if(strcmp(*parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x,local_job_callerThread_borrowed_char_ptrConst_input_key_x))return L"请核对槽位顺序和采集器选项";
-    *parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x=local_job_callerThread_borrowed_char_ptr_input_position_x;
-    local_job_callerThread_borrowed_char_ptr_input_position_x=strchr(*parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x,'\t');
-    if(!local_job_callerThread_borrowed_char_ptr_input_position_x)return L"请核对自定义清单列";
-    *local_job_callerThread_borrowed_char_ptr_input_position_x++=0;
-    local_job_callerThread_borrowed_char_ptr_input_position_x[strcspn(local_job_callerThread_borrowed_char_ptr_input_position_x,"\r")]=0;
-    if(strchr(local_job_callerThread_borrowed_char_ptr_input_position_x,'\t'))return L"请核对自定义清单列";
-    internal_job_callerThread_x_void_function_decode_unescape_x(*parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x);
-    if(parameter_job_callerThread_x_int_value_index_slot_x<0)return (*local_job_callerThread_borrowed_char_ptr_input_position_x || (!parameter_job_callerThread_x_bool_value_flag_gateway_x && **parameter_job_callerThread_borrowed_char_ptrPtr_input_id_x))?L"请核对采集器行":NULL;
-    if(!*local_job_callerThread_borrowed_char_ptr_input_position_x)return NULL;
-    internal_job_callerThread_x_void_function_decode_unescape_x(local_job_callerThread_borrowed_char_ptr_input_position_x);
-    int local_job_callerThread_x_int_value_length_count_units=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,local_job_callerThread_borrowed_char_ptr_input_position_x,-1,NULL,0);
-    if(!local_job_callerThread_x_int_value_length_count_units)return L"请使用 UTF-8 清单";
-    *parameter_job_callerThread_borrowed_wcharT_ptrPtr_output_caption_x=malloc((size_t)local_job_callerThread_x_int_value_length_count_units*sizeof(wchar_t));
-    if(!*parameter_job_callerThread_borrowed_wcharT_ptrPtr_output_caption_x)return L"内存不足";
-    MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,local_job_callerThread_borrowed_char_ptr_input_position_x,-1,*parameter_job_callerThread_borrowed_wcharT_ptrPtr_output_caption_x,local_job_callerThread_x_int_value_length_count_units);
+static const wchar_t *int_job_call_parse_manifestRow_x_bor_wChrPtrC_elem(char **prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte,
+    int prm_job_call_x_int_val_idx_slotIndex_elem,
+    bool prm_job_call_x_bool_val_flag_hasCollector_x,
+    wchar_t **prm_job_call_bor_wChr_ptrPtr_out_positionCaption_elem) {
+    char loc_job_call_own_char_arr3_buffer_slotName_byte[] = {
+        'A' + prm_job_call_x_int_val_idx_slotIndex_elem % file_job_call_x_int_val_cnst_phaseCount_elem,
+        '1' + prm_job_call_x_int_val_idx_slotIndex_elem / file_job_call_x_int_val_cnst_phaseCount_elem,
+        0};
+    const char *loc_job_call_bor_char_ptrC_res_slotKey_byte = prm_job_call_x_int_val_idx_slotIndex_elem < 0
+                                                                  ? (prm_job_call_x_bool_val_flag_hasCollector_x ? "GW" : "-")
+                                                                  : loc_job_call_own_char_arr3_buffer_slotName_byte;
+    char *loc_job_call_bor_char_ptr_res_separator_byte=strchr(*prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte,'\t');
+    if(!loc_job_call_bor_char_ptr_res_separator_byte)return L"请核对自定义清单列";
+    *loc_job_call_bor_char_ptr_res_separator_byte++=0;
+    if(strcmp(*prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte, loc_job_call_bor_char_ptrC_res_slotKey_byte))
+        return L"请核对槽位顺序和采集器选项";
+    *prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte=loc_job_call_bor_char_ptr_res_separator_byte;
+    loc_job_call_bor_char_ptr_res_separator_byte=strchr(*prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte,'\t');
+    if(!loc_job_call_bor_char_ptr_res_separator_byte)return L"请核对自定义清单列";
+    *loc_job_call_bor_char_ptr_res_separator_byte++=0;
+    loc_job_call_bor_char_ptr_res_separator_byte[strcspn(loc_job_call_bor_char_ptr_res_separator_byte,"\r")]=0;
+    if(strchr(loc_job_call_bor_char_ptr_res_separator_byte,'\t'))return L"请核对自定义清单列";
+    int_job_call_decode_escapedField_inPl_x_void_x(*prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte);
+    if(prm_job_call_x_int_val_idx_slotIndex_elem < 0)
+        return (*loc_job_call_bor_char_ptr_res_separator_byte ||
+                   (!prm_job_call_x_bool_val_flag_hasCollector_x && **prm_job_call_bor_char_ptrPtr_io_deviceIdentifier_byte))
+                   ? L"请核对采集器行"
+                   : NULL;
+    if(!*loc_job_call_bor_char_ptr_res_separator_byte)return NULL;
+    int_job_call_decode_escapedField_inPl_x_void_x(loc_job_call_bor_char_ptr_res_separator_byte);
+    int loc_job_call_x_int_val_len_captionLength_elem =
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, loc_job_call_bor_char_ptr_res_separator_byte, -1, NULL, 0);
+    if(!loc_job_call_x_int_val_len_captionLength_elem)return L"请使用 UTF-8 清单";
+    *prm_job_call_bor_wChr_ptrPtr_out_positionCaption_elem =
+        malloc((size_t)loc_job_call_x_int_val_len_captionLength_elem * sizeof(wchar_t));
+    if(!*prm_job_call_bor_wChr_ptrPtr_out_positionCaption_elem)return L"内存不足";
+    MultiByteToWideChar(CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        loc_job_call_bor_char_ptr_res_separator_byte,
+        -1,
+        *prm_job_call_bor_wChr_ptrPtr_out_positionCaption_elem,
+        loc_job_call_x_int_val_len_captionLength_elem);
     return NULL;
 }
 
 /* Consume mutable UTF-8. Empty lines in a tray retain physical positions. */
-const wchar_t *make_job(Job *job, Config cfg, char *input){
-    *job=(Job){.cfg=cfg};
-    job->cfg.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=NULL;
-    job->cfg.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=NULL;
-    if (!strncmp(input,"\xef\xbb\xbf",3)) input+=3;
-    size_t len=strlen(input);
-    static const char local_job_callerThread_x_char_arrayConst_caption_header_x[]="槽位\t设备ID\t安装位置";
-    bool local_job_callerThread_x_bool_value_flag_tsv_x=cfg.mode==PLATE && cfg.pattern==TCUSTOM &&
-        !strncmp(input,local_job_callerThread_x_char_arrayConst_caption_header_x,sizeof local_job_callerThread_x_char_arrayConst_caption_header_x-1) &&
-        (input[sizeof local_job_callerThread_x_char_arrayConst_caption_header_x-1]=='\n' || !strncmp(input+sizeof local_job_callerThread_x_char_arrayConst_caption_header_x-1,"\r\n",2));
-    while(len && strchr(local_job_callerThread_x_bool_value_flag_tsv_x?"\r\n":" \t\r\n",input[len-1]))input[--len]=0;
-    size_t lines=(len>0);
-    for(const char *p=input;*p;p++) lines+=*p=='\n';
-    if(local_job_callerThread_x_bool_value_flag_tsv_x){
-        if(lines!=2+ROWS*PHASES)return L"请核对自定义清单行数";
-        input=strchr(input,'\n')+1;
-        lines--;
+const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_out_job_x,
+    file_job_call_x_recConfiguration_val_als_configuration_x prm_job_call_x_configuration_val_cfg_configuration_x,
+    char *prm_job_call_bor_char_ptr_io_manifestText_byte) {
+    *prm_job_call_bor_job_ptr_out_job_x = (file_job_call_x_recJob_val_als_job_x){
+        .fld_job_call_x_configuration_val_cfg_configuration_x = prm_job_call_x_configuration_val_cfg_configuration_x};
+    prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_configuration_val_cfg_configuration_x
+        .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = NULL;
+    prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_configuration_val_cfg_configuration_x
+        .fld_job_call_bor_char_ptrC_setting_extraPayload_byte = NULL;
+    if (!strncmp(prm_job_call_bor_char_ptr_io_manifestText_byte,"\xef\xbb\xbf",3)) prm_job_call_bor_char_ptr_io_manifestText_byte+=3;
+    size_t loc_job_call_x_size_val_len_lineLength_byte=strlen(prm_job_call_bor_char_ptr_io_manifestText_byte);
+    static const char loc_job_call_x_char_arr29C_buffer_columnHeader_byte[]="槽位\t设备ID\t安装位置";
+    bool loc_job_call_x_bool_val_flag_isStructuredManifest_x =
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+            file_job_call_x_int_val_cnst_plateMode_x &&
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem ==
+            file_job_call_x_int_val_cnst_customLayout_x &&
+        !strncmp(prm_job_call_bor_char_ptr_io_manifestText_byte,
+            loc_job_call_x_char_arr29C_buffer_columnHeader_byte,
+            sizeof loc_job_call_x_char_arr29C_buffer_columnHeader_byte - 1) &&
+        (prm_job_call_bor_char_ptr_io_manifestText_byte[sizeof loc_job_call_x_char_arr29C_buffer_columnHeader_byte - 1] == '\n' ||
+            !strncmp(prm_job_call_bor_char_ptr_io_manifestText_byte + sizeof loc_job_call_x_char_arr29C_buffer_columnHeader_byte - 1,
+                "\r\n",
+                2));
+    while(loc_job_call_x_size_val_len_lineLength_byte &&
+          strchr(loc_job_call_x_bool_val_flag_isStructuredManifest_x ? "\r\n" : " \t\r\n",
+              prm_job_call_bor_char_ptr_io_manifestText_byte[loc_job_call_x_size_val_len_lineLength_byte - 1]))
+        prm_job_call_bor_char_ptr_io_manifestText_byte[--loc_job_call_x_size_val_len_lineLength_byte] = 0;
+    size_t loc_job_call_x_size_val_cnt_lineCount_row=(loc_job_call_x_size_val_len_lineLength_byte>0);
+    for(const char *loc_job_call_bor_char_ptrC_res_readCursor_byte = prm_job_call_bor_char_ptr_io_manifestText_byte;
+        *loc_job_call_bor_char_ptrC_res_readCursor_byte;
+        loc_job_call_bor_char_ptrC_res_readCursor_byte++)
+        loc_job_call_x_size_val_cnt_lineCount_row += *loc_job_call_bor_char_ptrC_res_readCursor_byte == '\n';
+    if(loc_job_call_x_bool_val_flag_isStructuredManifest_x){
+        if(loc_job_call_x_size_val_cnt_lineCount_row !=
+            2 + file_job_call_x_int_val_cnst_trayRowCount_row * file_job_call_x_int_val_cnst_phaseCount_elem)
+            return L"请核对自定义清单行数";
+        prm_job_call_bor_char_ptr_io_manifestText_byte=strchr(prm_job_call_bor_char_ptr_io_manifestText_byte,'\n')+1;
+        loc_job_call_x_size_val_cnt_lineCount_row--;
     }
-    if (cfg.mode==MARKS) lines=4;
-    if (cfg.mode==PLATE && !local_job_callerThread_x_bool_value_flag_tsv_x && lines>(size_t)(slots[cfg.pattern]+cfg.gw))
+    if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+        file_job_call_x_int_val_cnst_markerMode_x)
+        loc_job_call_x_size_val_cnt_lineCount_row = 4;
+    if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+            file_job_call_x_int_val_cnst_plateMode_x &&
+        !loc_job_call_x_bool_val_flag_isStructuredManifest_x &&
+        loc_job_call_x_size_val_cnt_lineCount_row >
+            (size_t)(ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[prm_job_call_x_configuration_val_cfg_configuration_x
+                             .fld_job_call_x_int_val_idx_templateIndex_elem] +
+                     prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x))
         return L"数据行数超过所选槽位，请核对模板和主机";
-    if (!lines && cfg.mode!=PLATE) return L"请输入设备 ID";
-    size_t n=cfg.mode==PLATE?TRAY_CODES:lines;
-    job->codes=calloc(n,sizeof(Code));
-    if (!job->codes) return L"内存不足";
-    const wchar_t *error=NULL;
-    if (cfg.mode!=DEVICE){
-        error=internal_job_callerThread_borrowed_wcharT_functionPtrConst_build_markers_x(job,cfg);
-        if(error)return error;
-        if(cfg.mode==MARKS)return NULL;
-        job->count=TRAY_CODES;
+    if(!loc_job_call_x_size_val_cnt_lineCount_row &&
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x !=
+            file_job_call_x_int_val_cnst_plateMode_x)
+        return L"请输入设备 ID";
+    size_t loc_job_call_x_size_val_cap_codeCapacity_elem =
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+                file_job_call_x_int_val_cnst_plateMode_x
+            ? file_job_call_x_int_val_cnst_trayCodeCount_elem
+            : loc_job_call_x_size_val_cnt_lineCount_row;
+    prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem =
+        calloc(loc_job_call_x_size_val_cap_codeCapacity_elem, sizeof(file_job_call_x_recMatrixCode_val_als_matrixCode_x));
+    if (!prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem) return L"内存不足";
+    const wchar_t *loc_job_call_bor_wChr_ptrC_err_errorMessage_elem=NULL;
+    if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x !=
+        file_job_call_x_int_val_cnst_deviceMode_x) {
+        loc_job_call_bor_wChr_ptrC_err_errorMessage_elem = int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
+            prm_job_call_bor_job_ptr_out_job_x, prm_job_call_x_configuration_val_cfg_configuration_x);
+        if(loc_job_call_bor_wChr_ptrC_err_errorMessage_elem)return loc_job_call_bor_wChr_ptrC_err_errorMessage_elem;
+        if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+            file_job_call_x_int_val_cnst_markerMode_x)
+            return NULL;
+        prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_cnt_codeCount_elem=file_job_call_x_int_val_cnst_trayCodeCount_elem;
     }
-    for (size_t i=0;i<lines;i++){
-        char *line=input;
-        input=strchr(line,'\n');
-        if(input)*input++=0;
-        if(local_job_callerThread_x_bool_value_flag_tsv_x){
-            error=internal_job_callerThread_borrowed_wcharT_functionPtrConst_parse_row_x(&line,(int)i-1,
-                cfg.gw,i?&job->member_job_callerThread_owned_wcharT_arrayPtr_caption_positions_x[i-1]:NULL);
-            if(error)return error;
-            if(!i && !cfg.gw)continue;
+    for(size_t loc_job_call_x_size_val_idx_lineIndex_row = 0;
+        loc_job_call_x_size_val_idx_lineIndex_row < loc_job_call_x_size_val_cnt_lineCount_row;
+        loc_job_call_x_size_val_idx_lineIndex_row++) {
+        char *loc_job_call_bor_char_ptr_res_manifestRow_byte=prm_job_call_bor_char_ptr_io_manifestText_byte;
+        prm_job_call_bor_char_ptr_io_manifestText_byte=strchr(loc_job_call_bor_char_ptr_res_manifestRow_byte,'\n');
+        if(prm_job_call_bor_char_ptr_io_manifestText_byte)*prm_job_call_bor_char_ptr_io_manifestText_byte++=0;
+        if(loc_job_call_x_bool_val_flag_isStructuredManifest_x){
+            loc_job_call_bor_wChr_ptrC_err_errorMessage_elem = int_job_call_parse_manifestRow_x_bor_wChrPtrC_elem(
+                &loc_job_call_bor_char_ptr_res_manifestRow_byte,
+                (int)loc_job_call_x_size_val_idx_lineIndex_row - 1,
+                prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x,
+                loc_job_call_x_size_val_idx_lineIndex_row
+                    ? &prm_job_call_bor_job_ptr_out_job_x
+                          ->fld_job_call_own_wChr_arr12Ptr_buffer_installationPosition_elem[loc_job_call_x_size_val_idx_lineIndex_row -
+                                                                                            1]
+                    : NULL);
+            if(loc_job_call_bor_wChr_ptrC_err_errorMessage_elem)return loc_job_call_bor_wChr_ptrC_err_errorMessage_elem;
+            if(!loc_job_call_x_size_val_idx_lineIndex_row &&
+                !prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x)
+                continue;
         }
-        line+=strspn(line," \t\r");
-        len=strlen(line);
-        while(len && strchr(" \t\r",line[len-1])) line[--len]=0;
-        const char *type;
-        size_t k;
-        if(cfg.mode==PLATE){
-            k=local_job_callerThread_x_bool_value_flag_tsv_x?GATEWAY+i:SENSOR+i-cfg.gw;
-            type=k==GATEWAY?"GW":type_at(cfg.pattern,(int)k-SENSOR);
-        }else{
-            if (!*line || !strcmp(line,"-")) continue;
-            k=job->count++;
-            type=types[cfg.type];
+        loc_job_call_bor_char_ptr_res_manifestRow_byte+=strspn(loc_job_call_bor_char_ptr_res_manifestRow_byte," \t\r");
+        loc_job_call_x_size_val_len_lineLength_byte=strlen(loc_job_call_bor_char_ptr_res_manifestRow_byte);
+        while(loc_job_call_x_size_val_len_lineLength_byte &&
+              strchr(" \t\r", loc_job_call_bor_char_ptr_res_manifestRow_byte[loc_job_call_x_size_val_len_lineLength_byte - 1]))
+            loc_job_call_bor_char_ptr_res_manifestRow_byte[--loc_job_call_x_size_val_len_lineLength_byte] = 0;
+        const char *loc_job_call_bor_char_ptrC_res_deviceType_byte;
+        size_t loc_job_call_x_size_val_idx_codeIndex_elem;
+        if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+            file_job_call_x_int_val_cnst_plateMode_x) {
+            loc_job_call_x_size_val_idx_codeIndex_elem =
+                loc_job_call_x_bool_val_flag_isStructuredManifest_x
+                    ? file_job_call_x_int_val_cnst_collectorIndex_elem + loc_job_call_x_size_val_idx_lineIndex_row
+                    : file_job_call_x_int_val_cnst_firstSensorIndex_elem + loc_job_call_x_size_val_idx_lineIndex_row -
+                          prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x;
+            loc_job_call_bor_char_ptrC_res_deviceType_byte =
+                loc_job_call_x_size_val_idx_codeIndex_elem == file_job_call_x_int_val_cnst_collectorIndex_elem
+                    ? "GW"
+                    : int_job_call_get_deviceType_x_bor_charPtrC_byte(
+                          prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem,
+                          (int)loc_job_call_x_size_val_idx_codeIndex_elem - file_job_call_x_int_val_cnst_firstSensorIndex_elem);
+        } else {
+            if(!*loc_job_call_bor_char_ptr_res_manifestRow_byte || !strcmp(loc_job_call_bor_char_ptr_res_manifestRow_byte, "-"))
+                continue;
+            loc_job_call_x_size_val_idx_codeIndex_elem=prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_cnt_codeCount_elem++;
+            loc_job_call_bor_char_ptrC_res_deviceType_byte =
+                ext_job_any_bor_char_arr6CPtrC_cnst_deviceType_elem[prm_job_call_x_configuration_val_cfg_configuration_x
+                        .fld_job_call_x_int_val_idx_deviceTypeIndex_elem];
         }
-        job->codes[k].source=i+1;
-        error=put(job->codes+k,line,type,cfg.quality,false);
-        if(error){
-            job->errorLine=i+1;
-            return error;
+        /* Shape is a print attribute, independent of the business code. */
+        char *shape = strrchr(loc_job_call_bor_char_ptr_res_manifestRow_byte, '\t');
+        if(shape && (!strcmp(shape+1,"卡扣") || !strcmp(shape+1,"螺母") || !strcmp(shape+1,"垫片") ||
+                     !strcmp(shape+1,"直垫片") || !strcmp(shape+1,"L型垫片") || !strcmp(shape+1,"套环") ||
+                     !strcmp(shape+1,"柔性标签"))) {
+            *shape++ = 0;
+            prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[
+                loc_job_call_x_size_val_idx_codeIndex_elem].clip = !strcmp(shape,"卡扣");
+        }
+        prm_job_call_bor_job_ptr_out_job_x
+            ->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[loc_job_call_x_size_val_idx_codeIndex_elem]
+            .fld_job_call_x_size_val_encoding_manifestLine_row = loc_job_call_x_size_val_idx_lineIndex_row + 1;
+        loc_job_call_bor_wChr_ptrC_err_errorMessage_elem = int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
+            prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem +
+                loc_job_call_x_size_val_idx_codeIndex_elem,
+            loc_job_call_bor_char_ptr_res_manifestRow_byte,
+            loc_job_call_bor_char_ptrC_res_deviceType_byte,
+            prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
+            false);
+        if(loc_job_call_bor_wChr_ptrC_err_errorMessage_elem){
+            prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_job_errorLine_row=loc_job_call_x_size_val_idx_lineIndex_row+1;
+            return loc_job_call_bor_wChr_ptrC_err_errorMessage_elem;
         }
     }
-    if(!job->count)return L"请输入设备 ID";
+    if(!prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_cnt_codeCount_elem)return L"请输入设备 ID";
     return NULL;
 }

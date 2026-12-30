@@ -5,7 +5,11 @@ from math import pi,tan,sqrt
 from tempfile import TemporaryDirectory
 from getpass import getuser
 
-from OCP.gp import gp_Pnt, gp_Vec, gp_Trsf, gp_Ax1, gp_Dir
+from OCP.BRepLib import BRepLib
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Sewing, BRepBuilderAPI_MakeSolid
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
+from OCP.gp import gp_Elips, gp_Ax2, gp_Pnt, gp_Vec, gp_Trsf, gp_Ax1, gp_Dir
 from OCP.GC import GC_MakeArcOfCircle
 from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire,
                                  BRepBuilderAPI_MakeFace, BRepBuilderAPI_Transform)
@@ -31,17 +35,19 @@ A = getuser()
 MID = T - src['pocket_depth_mm']
 EDGE = W/2,H/2,W,H,src['corner_r']
 GRIP = tuple(src['handle'])
-GW = src['slots'][0]
-TAG = GW['x'],GW['y'],*src['gw_wh'],src['gw_r']
-UP = [(p['x'],p['y'],*src['slot_wh'],src['slot_r']) for p in src['slots'][1:]]
+INSET = src['pocket_inset_mm']
+DEPTH = src['pocket_depth_mm']
+UP = [(p['x'],p['y'],*src['slot_wh'],src['slot_r']) for p in src['slots']]
 WALL = src['fdm_base_wall']
 RIM = [(EDGE,src['fdm_edge_r'])]
-LIP = src['fdm_lip_r']
-FRONT = RIM+[(GRIP,src['fdm_handle_front_r'])]+[(p,LIP) for p in [TAG,*UP]]
+FRONT = RIM+[(GRIP,src['fdm_handle_front_r'])]
 BACK = RIM+[(GRIP,src['fdm_handle_back_r'])]
 X1, X2 = [(a+b)/2 for a,b in zip(src['col_x'], src['col_x'][1:])]
-Y = sum(src['row_y'][1:3])/2
-D = src['gap']/4
+# Stagger all seam lines between the two printable layers.
+PITCH_Y = [(a+b)/2 for a,b in zip(src['row_y'],src['row_y'][1:])]
+TOP_Y = [v+4 for v in PITCH_Y]
+BASE_Y = [v-4 for v in PITCH_Y]
+TOP_X, BASE_X = [X1,X2], [X1-4,X2+4]
 FDM = ROOT/'01 打印件'
 EVA = ROOT/'02 EVA分层'
 CAD = ROOT/'03 实体模型'
@@ -164,10 +170,39 @@ def dxf(path,rects):
         sp.add_lwpolyline(outline(r),format='xyb',close=True,dxfattribs={'layer':'CUT'})
     doc.saveas(path)
 
+def pocket(rect):
+    # The major axis points down and the minor axis points outwards.
+    # Sweep the same exact quarter ellipse along each side and around each corner.
+    x,y,w,h,r = rect
+    a,b = w/2-r, h/2-r
+    sew = BRepBuilderAPI_Sewing()
+    sew.Add(BRepBuilderAPI_MakeFace(wire(rect,T)).Face())
+    sew.Add(BRepBuilderAPI_MakeFace(wire(offset(rect,-INSET),MID)).Face())
+    for dx,dy,length in [(0,-1,2*a),(1,0,2*b),(0,1,2*a),(-1,0,2*b)]:
+        u,v = x+a*(dx-dy), H-y+b*(dy+dx)
+        centre = gp_Pnt(u+(r-INSET)*dx,v+(r-INSET)*dy,T)
+        frame = gp_Ax2(centre,gp_Dir(dy,-dx,0),gp_Dir(0,0,-1))
+        arc = BRepBuilderAPI_MakeEdge(gp_Elips(frame,DEPTH,INSET),0,pi/2).Edge()
+        axis = gp_Ax1(gp_Pnt(u,v,T),gp_Dir(0,0,1))
+        sew.Add(BRepPrimAPI_MakeRevol(arc,axis,pi/2).Shape())
+        sew.Add(BRepPrimAPI_MakePrism(arc,gp_Vec(dy*length,-dx*length,0)).Shape())
+    sew.Perform()
+    solid = BRepBuilderAPI_MakeSolid(TopoDS.Shell(sew.SewedShape())).Solid()
+    BRepLib.OrientClosedSolid_s(solid)
+    return solid
+
+
+def cut_pockets(shape,slots):
+    for rect in slots:
+        shape=BRepAlgoAPI_Cut(shape,pocket(rect)).Shape()
+    return shape
+
+
 def foam():
     pieces = []
-    for name,z1,z2,cuts in [('01_ABS_1',0,BASE,[GRIP]),('02_EVA_13',BASE,MID,[GRIP]),
-                            ('03_EVA_4',MID,T,[GRIP,TAG,*UP])]:
+    for name,z1,z2,cuts in [('01_ABS_1',0,BASE,[GRIP]),('02_EVA_9',BASE,MID,[GRIP]),
+                            ('03_EVA_4',MID,MID+4,[GRIP,*(offset(r,-INSET) for r in UP)]),
+                            ('04_EVA_4',MID+4,T,[GRIP,*UP])]:
         layer=slab(EDGE,z1,z2,cuts)
         pieces.append(layer)
         dxf(EVA/(name+'.dxf'),[EDGE,*cuts])
@@ -179,75 +214,77 @@ def foam():
         dxf(EVA/f'Mask_{n}.dxf',[(w/2,H-h/2,w,h,4)])
 
 def make_shell():
-    holes=[GRIP,TAG,*UP]
-    face=slab(EDGE,T-SKIN,T,holes)
+    face=slab(EDGE,T-SKIN,T,[GRIP])
     def support(rect):
         return slab(rect,MID,T-SKIN)
-    rail=[slab(EDGE,MID,T-SKIN,[offset(EDGE,-RIB)])]
-    rail += [slab(offset(h,RIB if h!=GRIP else 2.8),MID,T-SKIN,[h]) for h in holes]
-    # Double walls at the two perpendicular parting lines of each plate.
-    for px in [X1,X2]:
-        rail.append(support((px,H/2,2*RIB,H-2*RIB,0)))
-    for py in [Y-D,Y+D]:
+    rail=[slab(EDGE,MID,T-SKIN,[offset(EDGE,-RIB)]),
+          slab(offset(GRIP,2.8),MID,T-SKIN,[GRIP])]
+    rail.extend(support(offset(r,RIB)) for r in UP)
+    for px in TOP_X:
+        rail.append(support((px,H/2,2*RIB,H,0)))
+    for py in TOP_Y:
         rail.append(support((W/2,py,W-2*RIB,2*RIB,0)))
-    for px in [UP[0][0],UP[2][0]]:
-        rail.append(support((px,TAG[1],76,2*RIB,0)))
-    return round_face(join(face,*rail),T,FRONT,-1)
+    return cut_pockets(round_face(join(face,*rail),T,FRONT,-1),UP)
 
 def make_base():
-    # All 13 pockets share a single smooth top face. No ribs break through it.
+    # All 12 pockets share a single smooth top face. No ribs break through it.
     bottom = MID-src['lower_skin']
     plate=slab(EDGE,bottom,MID,[GRIP])
     rail=[slab(EDGE,0,bottom,[offset(EDGE,-WALL)]),
           slab(offset(GRIP,2.8),0,bottom,[GRIP])]
-    for px in [*src['col_x'],X1,X2]:
+    for px in src['col_x']:
         at_handle=abs(px-GRIP[0])<GRIP[2]/2
         depth=GRIP[1]-GRIP[3]/2-2 if at_handle else H-WALL
-        rail.append(slab((px,(depth+WALL)/2,2*RIB if px==X2 else RIB,depth-WALL,0),0,bottom))
+        rail.append(slab((px,(depth+WALL)/2,RIB,depth-WALL,0),0,bottom))
+    for px in BASE_X:
+        rail.append(slab((px,H/2,2*RIB,H-2*WALL,0),0,bottom))
     ys=src['row_y']
-    for py in [*ys,TAG[1],(ys[0]+TAG[1])/2,(ys[0]+ys[1])/2,Y-D,(ys[2]+ys[3])/2,303]:
-        rail.append(slab((W/2,py,W-2*WALL,2*RIB if py==Y-D else RIB,0),0,bottom))
+    for py in [*ys,ys[0]-UP[0][3]/2,*BASE_Y,ys[-1]+UP[-1][3]/2]:
+        rail.append(slab((W/2,py,W-2*WALL,2*RIB if py in BASE_Y else RIB,0),0,bottom))
     for px in (GRIP[0]-GRIP[2]/4,GRIP[0]+GRIP[2]/4):
         a,b=GRIP[1]+GRIP[3]/2+2,H-WALL
         rail.append(slab((px,(a+b)/2,2*RIB,b-a,0),0,bottom))
     return round_face(join(plate,*rail),0,BACK)
 
-def split(part,name,x,y,flip):
+def split(part,name,columns,rows,flip):
     write_stl(FULL/(name+'.stl'),part,flip)
-    for suffix,a,b,c,d in [('TL',0,0,x,y),('TR',x,0,W,y),('BL',0,y,x,H),('BR',x,y,W,H)]:
-        piece=section(part,a,b,c,d)
-        write_stl(SMALL/(name+'_'+suffix+'.stl'),piece,flip)
+    limits = [0,*rows,H]
+    for row,(a,b) in enumerate(zip(limits,limits[1:]),1):
+        xs=[0,*columns,W]
+        for col,left,right in zip('ABC',xs,xs[1:]):
+            piece=section(part,left,a,right,b)
+            write_stl(SMALL/f'{name}_{row}{col}.stl',piece,flip)
 
 def accessories():
-    rim=offset(UP[0],-.25)
-    lid=join(slab(offset(UP[0],1.5),T,T+1.2),slab(rim,MID+.8,T,[offset(rim,-RIB)]))
+    rim=offset(UP[0],-.5)
+    lid=join(slab(offset(UP[0],1.5),T,T+1.2),slab(rim,T-3.2,T,[offset(rim,-RIB)]))
     write_stl(ADD/'Mask.stl',lid,T+1.2)
     coupon=offset(UP[0],5)
     rim=[(coupon,src['fdm_edge_r'])]
-    mouth=rim+[(UP[0],LIP)]
-    fit=join(slab(coupon,0,MID),slab(coupon,MID,T,[UP[0]]))
+    mouth=rim
+    fit=cut_pockets(slab(coupon,0,T),UP[:1])
     fit=round_face(round_face(fit,0,rim,1),T,mouth)
     write_stl(ADD/'Fit.stl',fit)
-    sample=join(slab(coupon,T-SKIN,T,[UP[0]]),
-                slab(offset(UP[0],RIB),MID,T-SKIN,[UP[0]]),
+    sample=join(slab(coupon,T-SKIN,T),
+                slab(offset(UP[0],RIB),MID,T-SKIN),
                 slab(coupon,MID,T-SKIN,[offset(coupon,-RIB)]))
     z=MID-src['lower_skin']
     foot=join(slab(coupon,z,MID),slab(coupon,0,z,[offset(coupon,-WALL)]),
               slab((*UP[0][:2],RIB,coupon[3]-2*WALL,0),0,z),
               slab((*UP[0][:2],coupon[2]-2*WALL,RIB,0),0,z))
-    write_stl(ADD/'Fit_Top.stl',round_face(sample,T,mouth,-1),T)
+    write_stl(ADD/'Fit_Top.stl',cut_pockets(round_face(sample,T,mouth,-1),UP[:1]),T)
     write_stl(ADD/'Fit_Base.stl',round_face(foot,0,rim),MID)
 
 def create():
     foam()
-    single=join(slab(EDGE,0,MID,[GRIP]),slab(EDGE,MID,T,[GRIP,TAG,*UP]))
+    single=cut_pockets(slab(EDGE,0,T,[GRIP]),UP)
     single=round_face(round_face(single,0,BACK,1),T,FRONT)
     write_stl(FDM/'12P_V1.stl',single)
     write_step(CAD/'12P_V1.step',single)
     shell,back=make_shell(),make_base()
     write_step(CAD/'12P_V1_FDM.step',shell,back)
-    split(shell,'Top',X1,Y+D,T)
-    split(back,'Base',X2,Y-D,MID)
+    split(shell,'Top',TOP_X,TOP_Y,T)
+    split(back,'Base',BASE_X,BASE_Y,MID)
     accessories()
 
 if __name__=='__main__':

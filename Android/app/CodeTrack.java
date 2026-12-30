@@ -6,14 +6,18 @@ final class CodeTrack {
     private static final int HALF=5, N=(HALF*2+1)*(HALF*2+1);
     private final int w,h,step,cx,cy;
     private final byte[] pattern;
-    private final int[] sample=new int[N];
+    private final int[] sample;
+    private final boolean display;
     private final double energy;
     private final float x,y;
     private int dx,dy;
-    private boolean visible=true,first=true;
+    private volatile boolean visible;
+    private boolean first=true;
+    boolean visible(){return visible;}
 
     CodeTrack(byte[] source,int w,int h,float x,float y,float radius){
         this.x=x;this.y=y;this.w=w;this.h=h;
+        display=false;sample=new int[N];
         cx=Math.round(x);cy=Math.round(y);
         step=Math.max(1,Math.round(radius/HALF));
         visible=inside(cx,cy);
@@ -34,6 +38,14 @@ final class CodeTrack {
         if(visible)for(int j=-margin;j<=margin;j+=stride)for(int i=-margin;i<=margin;i+=stride)
             pattern[k++]=(byte)value(source,(cy+j)*w+cx+i);
     }
+    // The overlay and decoder share immutable samples, never a search position.
+    private CodeTrack(CodeTrack source){
+        w=source.w;h=source.h;step=source.step;cx=source.cx;cy=source.cy;
+        x=source.x;y=source.y;
+        sample=source.sample;pattern=source.pattern;energy=source.energy;
+        display=true;visible=inside(cx,cy);
+    }
+    CodeTrack dot(){return new CodeTrack(this);}
     void predict(float u,float v){dx=Math.round(u-x);dy=Math.round(v-y);}
     private boolean inside(int u,int v){
         int margin=HALF*step;
@@ -68,7 +80,7 @@ final class CodeTrack {
         a=Math.abs(a);b=Math.abs(b);
         int margin=HALF*step-1,stride=Math.max(1,margin/16);
         int to=v*w+u;
-        double meanA=0,meanB=0,balance=0,horizontal=0,vertical=0;
+        double meanA=0,meanB=0,balance=0,horizontal=0,vertical=0,sum=0,total=0;
         int n=0;
         for(int pass=0;pass<2;pass++){
             int index=0;
@@ -80,6 +92,10 @@ final class CodeTrack {
                 if(pass==0){meanA+=old;meanB+=now;n++;}
                 else{
                     double product=(old-meanA)*(now-meanB);
+                    if(display){
+                        sum+=product;total+=Math.abs(product);
+                        continue;
+                    }
                     double vote=product-.90*Math.abs(product);
                     balance+=vote;
                     horizontal+=Integer.signum(i)*vote;
@@ -88,6 +104,7 @@ final class CodeTrack {
             }
             if(pass==0){meanA/=n;meanB/=n;}
         }
+        if(display)return sum>.90*total;
         // Apply the same polarity test to both halves of each axis. The two
         // half scores are (balance +/- difference)/2, sharing the centre line.
         return balance>Math.max(Math.abs(horizontal),Math.abs(vertical));
@@ -114,7 +131,8 @@ final class CodeTrack {
             int stride=Math.max(1,step/2);
             // A queued callback can be skipped while awaiting a fresh frame.
             // Retry from the last verified position within the original search radius.
-            visible=(!first && match(frame,stride,3)) || match(frame,stride,HALF*step/stride);
+            visible=match(frame,stride,first?HALF*step/stride:3) ||
+                (!display && !first && match(frame,stride,HALF*step/stride));
             first=false;
             if(!visible)return false;
         }

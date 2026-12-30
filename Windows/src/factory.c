@@ -4,164 +4,305 @@
 #include <stdlib.h>
 
 enum {
-    PRINTER_FAILED=20, START_FAILED, PRINT_UNCERTAIN,
-    REPORT_FAILED, REPORT_UNCERTAIN, SUBMITTED_WITHOUT_REPORT
+    file_factory_call_x_int_val_cnst_printerFailure_x = 20,
+    file_factory_call_x_int_val_cnst_startFailure_x,
+    file_factory_call_x_int_val_cnst_uncertainPrint_x,
+    file_factory_call_x_int_val_cnst_receiptFailure_x,
+    file_factory_call_x_int_val_cnst_uncertainReceipt_x,
+    file_factory_call_x_int_val_cnst_submissionWithoutReceipt_x
 };
 
 typedef struct {
-    HANDLE file;
-    LARGE_INTEGER offset;
+    HANDLE fld_factory_call_own_handle_val_hdl_file_x;
+    LARGE_INTEGER fld_factory_call_x_largeInteger_val_off_fileOffset_byte;
     const char *stage;
-    int id;
-    size_t pages,labels,codes,completed;
-    DWORD error;
+    int fld_factory_call_x_int_val_receipt_spoolerJobIdentifier_x;
+    size_t pages,labels,fld_factory_call_x_size_val_cnt_matrixCodeCount_elem,fld_factory_call_x_size_val_cnt_completedPageCount_page;
+    DWORD fld_factory_call_x_dword_val_receipt_systemError_x;
     bool aborted;
-} Receipt;
+} file_factory_call_x_recReceipt_val_als_receipt_x;
 
-static bool write_bytes(HANDLE file,const char *data,DWORD length){
-    DWORD written;
-    return WriteFile(file,data,length,&written,NULL) && written==length;
+static bool int_factory_call_write_byteSequence_x_x_bool_x(HANDLE prm_factory_call_bor_handle_val_hdl_file_x,
+    const char *prm_factory_call_bor_char_ptrC_in_buffer_byte,
+    DWORD prm_factory_call_x_dword_val_len_length_byte) {
+    DWORD loc_factory_call_x_dword_val_len_writtenLength_byte;
+    return WriteFile(prm_factory_call_bor_handle_val_hdl_file_x,
+               prm_factory_call_bor_char_ptrC_in_buffer_byte,
+               prm_factory_call_x_dword_val_len_length_byte,
+               &loc_factory_call_x_dword_val_len_writtenLength_byte,
+               NULL) &&
+           loc_factory_call_x_dword_val_len_writtenLength_byte == prm_factory_call_x_dword_val_len_length_byte;
 }
 
-static bool write_name(HANDLE file,const wchar_t *name){
-    int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,name,-1,NULL,0,NULL,NULL);
-    if(!n)return false;
-    char *s=malloc((size_t)n);
-    if(!s)return false;
-    bool ok=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,name,-1,s,n,NULL,NULL)==n;
-    int start=0;
-    for(int i=0;ok && i<n-1;i++){
-        unsigned char c=(unsigned char)s[i];
-        if(c<32 || c=='"' || c=='\\'){
-            char escape[7];
-            snprintf(escape,sizeof(escape),"\\u%04x",(unsigned)c);
-            ok=write_bytes(file,s+start,(DWORD)(i-start)) && write_bytes(file,escape,6);
-            start=i+1;
+static bool int_factory_call_write_escapedName_x_x_bool_x(
+    HANDLE prm_factory_call_bor_handle_val_hdl_file_x, const wchar_t *prm_factory_call_bor_wChr_ptrC_in_fieldValue_elem) {
+    int loc_factory_call_x_int_val_len_length_byte =
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, prm_factory_call_bor_wChr_ptrC_in_fieldValue_elem, -1, NULL, 0, NULL, NULL);
+    if(!loc_factory_call_x_int_val_len_length_byte)return false;
+    char *loc_factory_call_own_char_ptr_res_encodedName_byte=malloc((size_t)loc_factory_call_x_int_val_len_length_byte);
+    if(!loc_factory_call_own_char_ptr_res_encodedName_byte)return false;
+    bool loc_factory_call_x_bool_val_flag_isSuccessful_x = WideCharToMultiByte(CP_UTF8,
+                                                               WC_ERR_INVALID_CHARS,
+                                                               prm_factory_call_bor_wChr_ptrC_in_fieldValue_elem,
+                                                               -1,
+                                                               loc_factory_call_own_char_ptr_res_encodedName_byte,
+                                                               loc_factory_call_x_int_val_len_length_byte,
+                                                               NULL,
+                                                               NULL) == loc_factory_call_x_int_val_len_length_byte;
+    int loc_factory_call_x_int_val_off_startOffset_byte=0;
+    for(int loc_factory_call_x_int_val_off_readOffset_byte = 0;
+        loc_factory_call_x_bool_val_flag_isSuccessful_x &&
+        loc_factory_call_x_int_val_off_readOffset_byte < loc_factory_call_x_int_val_len_length_byte - 1;
+        loc_factory_call_x_int_val_off_readOffset_byte++) {
+        unsigned char loc_factory_call_x_uChr_val_res_character_byte =
+            (unsigned char)loc_factory_call_own_char_ptr_res_encodedName_byte[loc_factory_call_x_int_val_off_readOffset_byte];
+        if(loc_factory_call_x_uChr_val_res_character_byte < 32 || loc_factory_call_x_uChr_val_res_character_byte == '"' ||
+            loc_factory_call_x_uChr_val_res_character_byte == '\\') {
+            char loc_factory_call_own_char_arr7_buffer_escapeSequence_byte[7];
+            snprintf(loc_factory_call_own_char_arr7_buffer_escapeSequence_byte,
+                sizeof(loc_factory_call_own_char_arr7_buffer_escapeSequence_byte),
+                "\\u%04x",
+                (unsigned)loc_factory_call_x_uChr_val_res_character_byte);
+            loc_factory_call_x_bool_val_flag_isSuccessful_x =
+                int_factory_call_write_byteSequence_x_x_bool_x(prm_factory_call_bor_handle_val_hdl_file_x,
+                    loc_factory_call_own_char_ptr_res_encodedName_byte + loc_factory_call_x_int_val_off_startOffset_byte,
+                    (DWORD)(loc_factory_call_x_int_val_off_readOffset_byte - loc_factory_call_x_int_val_off_startOffset_byte)) &&
+                int_factory_call_write_byteSequence_x_x_bool_x(
+                    prm_factory_call_bor_handle_val_hdl_file_x, loc_factory_call_own_char_arr7_buffer_escapeSequence_byte, 6);
+            loc_factory_call_x_int_val_off_startOffset_byte=loc_factory_call_x_int_val_off_readOffset_byte+1;
         }
     }
-    ok=ok && write_bytes(file,s+start,(DWORD)(n-1-start));
-    free(s);
-    return ok;
+    loc_factory_call_x_bool_val_flag_isSuccessful_x =
+        loc_factory_call_x_bool_val_flag_isSuccessful_x &&
+        int_factory_call_write_byteSequence_x_x_bool_x(prm_factory_call_bor_handle_val_hdl_file_x,
+            loc_factory_call_own_char_ptr_res_encodedName_byte + loc_factory_call_x_int_val_off_startOffset_byte,
+            (DWORD)(loc_factory_call_x_int_val_len_length_byte - 1 - loc_factory_call_x_int_val_off_startOffset_byte));
+    free(loc_factory_call_own_char_ptr_res_encodedName_byte);
+    return loc_factory_call_x_bool_val_flag_isSuccessful_x;
 }
 
 /* The exclusive file and the immutable name prefix survive a lost process. */
-static bool begin_receipt(Receipt *r,const wchar_t *printer,const wchar_t *order){
-    static const char a[]="{\"order\":\"",b[]="\",\"printer\":\"",c[]="\",";
-    return GetFileType(r->file)==FILE_TYPE_DISK &&
-        write_bytes(r->file,a,sizeof(a)-1) && write_name(r->file,order) &&
-        write_bytes(r->file,b,sizeof(b)-1) && write_name(r->file,printer) &&
-        write_bytes(r->file,c,sizeof(c)-1) &&
-        SetFilePointerEx(r->file,(LARGE_INTEGER){0},&r->offset,FILE_CURRENT);
+static bool int_factory_call_initialize_receipt_x_x_bool_x(
+    file_factory_call_x_recReceipt_val_als_receipt_x *prm_factory_call_bor_receipt_ptr_io_receipt_x,
+    const wchar_t *printer,
+    const wchar_t *order) {
+    static const char loc_factory_call_x_char_arr11C_buffer_orderPrefix_byte[] = "{\"order\":\"",
+                      loc_factory_call_x_char_arr14C_buffer_printerPrefix_byte[] = "\",\"printer\":\"",
+                      loc_factory_call_x_char_arr3C_buffer_fieldSeparator_byte[] = "\",";
+    return GetFileType(prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x) == FILE_TYPE_DISK &&
+           int_factory_call_write_byteSequence_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               loc_factory_call_x_char_arr11C_buffer_orderPrefix_byte,
+               sizeof(loc_factory_call_x_char_arr11C_buffer_orderPrefix_byte) - 1) &&
+           int_factory_call_write_escapedName_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x, order) &&
+           int_factory_call_write_byteSequence_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               loc_factory_call_x_char_arr14C_buffer_printerPrefix_byte,
+               sizeof(loc_factory_call_x_char_arr14C_buffer_printerPrefix_byte) - 1) &&
+           int_factory_call_write_escapedName_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x, printer) &&
+           int_factory_call_write_byteSequence_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               loc_factory_call_x_char_arr3C_buffer_fieldSeparator_byte,
+               sizeof(loc_factory_call_x_char_arr3C_buffer_fieldSeparator_byte) - 1) &&
+           SetFilePointerEx(prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               (LARGE_INTEGER){0},
+               &prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_largeInteger_val_off_fileOffset_byte,
+               FILE_CURRENT);
 }
 
-static bool checkpoint(const Receipt *r,int status){
-    char tail[320];
-    const char *submitted=status==0?"true":r->id || status==REPORT_UNCERTAIN?"null":"false";
-    int length=snprintf(tail,sizeof(tail),
+static bool int_factory_call_write_receiptCheckpoint_x_x_bool_x(
+    const file_factory_call_x_recReceipt_val_als_receipt_x *prm_factory_call_bor_receipt_ptrC_in_receipt_x, int status) {
+    char loc_factory_call_own_char_arr320_buffer_receiptSuffix_byte[320];
+    const char *submitted =
+        status == 0 ? "true"
+        : prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_int_val_receipt_spoolerJobIdentifier_x ||
+                status == file_factory_call_x_int_val_cnst_uncertainReceipt_x
+            ? "null"
+            : "false";
+    int loc_factory_call_x_int_val_len_length_byte = snprintf(loc_factory_call_own_char_arr320_buffer_receiptSuffix_byte,
+        sizeof(loc_factory_call_own_char_arr320_buffer_receiptSuffix_byte),
         "\"status\":%d,\"stage\":\"%s\",\"submitted\":%s,\"jobId\":%d,"
         "\"pages\":%zu,\"labels\":%zu,\"qrCodes\":%zu,\"pagesCompleted\":%zu,"
         "\"win32Error\":%lu,\"aborted\":%s}\n",
-        status,r->stage,submitted,r->id,r->pages,r->labels,r->codes,r->completed,
-        r->error,r->aborted?"true":"false");
-    return length>0 && (size_t)length<sizeof(tail) &&
-        SetFilePointerEx(r->file,r->offset,NULL,FILE_BEGIN) &&
-        write_bytes(r->file,tail,(DWORD)length) &&
-        SetEndOfFile(r->file) && FlushFileBuffers(r->file);
+        status,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->stage,
+        submitted,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_int_val_receipt_spoolerJobIdentifier_x,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->pages,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->labels,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_size_val_cnt_matrixCodeCount_elem,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_size_val_cnt_completedPageCount_page,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_dword_val_receipt_systemError_x,
+        prm_factory_call_bor_receipt_ptrC_in_receipt_x->aborted ? "true" : "false");
+    return loc_factory_call_x_int_val_len_length_byte > 0 &&
+           (size_t)loc_factory_call_x_int_val_len_length_byte < sizeof(loc_factory_call_own_char_arr320_buffer_receiptSuffix_byte) &&
+           SetFilePointerEx(prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_x_largeInteger_val_off_fileOffset_byte,
+               NULL,
+               FILE_BEGIN) &&
+           int_factory_call_write_byteSequence_x_x_bool_x(
+               prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_own_handle_val_hdl_file_x,
+               loc_factory_call_own_char_arr320_buffer_receiptSuffix_byte,
+               (DWORD)loc_factory_call_x_int_val_len_length_byte) &&
+           SetEndOfFile(prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_own_handle_val_hdl_file_x) &&
+           FlushFileBuffers(prm_factory_call_bor_receipt_ptrC_in_receipt_x->fld_factory_call_own_handle_val_hdl_file_x);
 }
 
-static void stage(Receipt *r,const char *name){
-    r->stage=name;
+static void int_factory_call_set_printStage_x_x_void_x(
+    file_factory_call_x_recReceipt_val_als_receipt_x *prm_factory_call_bor_receipt_ptr_io_receipt_x,
+    const char *prm_factory_call_bor_char_ptrC_in_stageName_byte) {
+    prm_factory_call_bor_receipt_ptr_io_receipt_x->stage=prm_factory_call_bor_char_ptrC_in_stageName_byte;
     SetLastError(ERROR_SUCCESS);
 }
 
 /* Merge this job's sheet settings with the driver's private DEVMODE. */
-static HDC printer_dc(Receipt *r,wchar_t *name){
-    HANDLE printer;
-    stage(r,"openPrinter");
-    if(!OpenPrinterW(name,&printer,NULL)){
-        r->error=GetLastError();
+static HDC int_factory_call_create_printerContext_x_give_hdc_x(
+    file_factory_call_x_recReceipt_val_als_receipt_x *prm_factory_call_bor_receipt_ptr_io_receipt_x,
+    wchar_t *prm_factory_call_bor_wChr_ptr_io_printerName_elem) {
+    HANDLE loc_factory_call_own_handle_val_hdl_printerHandle_x;
+    int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"openPrinter");
+    if(!OpenPrinterW(prm_factory_call_bor_wChr_ptr_io_printerName_elem,&loc_factory_call_own_handle_val_hdl_printerHandle_x,NULL)){
+        prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_dword_val_receipt_systemError_x=GetLastError();
         return NULL;
     }
-    stage(r,"documentProperties");
-    LONG bytes=DocumentPropertiesW(NULL,printer,name,NULL,NULL,0);
-    DEVMODEW *mode=bytes>0?calloc(1,max((size_t)bytes,sizeof(*mode))):NULL;
-    HDC dc=NULL;
-    if(mode && DocumentPropertiesW(NULL,printer,name,mode,NULL,DM_OUT_BUFFER)==IDOK){
-        mode->dmFields=DM_ORIENTATION|DM_PAPERSIZE|DM_COPIES|DM_SCALE|DM_DUPLEX;
-        mode->dmOrientation=DMORIENT_PORTRAIT;
-        mode->dmPaperSize=DMPAPER_A4;
-        mode->dmCopies=1;
-        mode->dmScale=100;
-        mode->dmDuplex=DMDUP_SIMPLEX;
-        if(DocumentPropertiesW(NULL,printer,name,mode,mode,DM_IN_BUFFER|DM_OUT_BUFFER)==IDOK){
-            stage(r,"createDC");
-            dc=CreateDCW(NULL,name,NULL,mode);
+    int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"documentProperties");
+    LONG loc_factory_call_x_long_val_cnt_byteCount_byte = DocumentPropertiesW(
+        NULL, loc_factory_call_own_handle_val_hdl_printerHandle_x, prm_factory_call_bor_wChr_ptr_io_printerName_elem, NULL, NULL, 0);
+    DEVMODEW *loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x =
+        loc_factory_call_x_long_val_cnt_byteCount_byte > 0
+            ? calloc(1,
+                  max((size_t)loc_factory_call_x_long_val_cnt_byteCount_byte,
+                      sizeof(*loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x)))
+            : NULL;
+    HDC loc_factory_call_own_hdc_val_hdl_deviceContext_x=NULL;
+    if(loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x && DocumentPropertiesW(NULL,
+                                                                           loc_factory_call_own_handle_val_hdl_printerHandle_x,
+                                                                           prm_factory_call_bor_wChr_ptr_io_printerName_elem,
+                                                                           loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x,
+                                                                           NULL,
+                                                                           DM_OUT_BUFFER) == IDOK) {
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmFields=DM_ORIENTATION|DM_PAPERSIZE|DM_COPIES|DM_SCALE|DM_DUPLEX;
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmOrientation=DMORIENT_PORTRAIT;
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmPaperSize=DMPAPER_A4;
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmCopies=1;
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmScale=100;
+        loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x->dmDuplex=DMDUP_SIMPLEX;
+        if(DocumentPropertiesW(NULL,
+               loc_factory_call_own_handle_val_hdl_printerHandle_x,
+               prm_factory_call_bor_wChr_ptr_io_printerName_elem,
+               loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x,
+               loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x,
+               DM_IN_BUFFER | DM_OUT_BUFFER) == IDOK) {
+            int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"createDC");
+            loc_factory_call_own_hdc_val_hdl_deviceContext_x = CreateDCW(NULL,
+                prm_factory_call_bor_wChr_ptr_io_printerName_elem,
+                NULL,
+                loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x);
         }
     }
-    if(!dc)r->error=bytes>0 && !mode?ERROR_NOT_ENOUGH_MEMORY:GetLastError();
-    free(mode);
-    ClosePrinter(printer);
-    return dc;
+    if(!loc_factory_call_own_hdc_val_hdl_deviceContext_x)
+        prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_dword_val_receipt_systemError_x =
+            loc_factory_call_x_long_val_cnt_byteCount_byte > 0 && !loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x
+                ? ERROR_NOT_ENOUGH_MEMORY
+                : GetLastError();
+    free(loc_factory_call_own_devmodew_ptr_res_printerConfiguration_x);
+    ClosePrinter(loc_factory_call_own_handle_val_hdl_printerHandle_x);
+    return loc_factory_call_own_hdc_val_hdl_deviceContext_x;
 }
 
-static int submit(Receipt *r,HDC dc,const wchar_t *order,const Job *job){
-    DOCINFOW info={.cbSize=sizeof(info),.lpszDocName=order};
-    stage(r,"startDoc");
-    int id=StartDocW(dc,&info);
-    if(id<=0){
-        r->error=GetLastError();
-        return START_FAILED;
+static int int_factory_call_submit_printJob_x_x_int_x(
+    file_factory_call_x_recReceipt_val_als_receipt_x *prm_factory_call_bor_receipt_ptr_io_receipt_x,
+    HDC prm_factory_call_bor_hdc_val_hdl_deviceContext_x,
+    const wchar_t *order,
+    const file_job_call_x_recJob_val_als_job_x *prm_factory_call_bor_job_ptrC_in_job_x) {
+    DOCINFOW loc_factory_call_x_docinfow_val_res_documentInformation_x = {
+        .cbSize = sizeof(loc_factory_call_x_docinfow_val_res_documentInformation_x), .lpszDocName = order};
+    int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"startDoc");
+    int loc_factory_call_x_int_val_res_printJobIdentifier_x =
+        StartDocW(prm_factory_call_bor_hdc_val_hdl_deviceContext_x, &loc_factory_call_x_docinfow_val_res_documentInformation_x);
+    if(loc_factory_call_x_int_val_res_printJobIdentifier_x<=0){
+        prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_dword_val_receipt_systemError_x=GetLastError();
+        return file_factory_call_x_int_val_cnst_startFailure_x;
     }
-    r->id=id;
-    stage(r,"report");
-    int status=REPORT_UNCERTAIN;
-    if(!checkpoint(r,status))goto abort;
-    status=PRINT_UNCERTAIN;
-    for(;r->completed<r->pages;r->completed++){
-        stage(r,"startPage");
-        if(StartPage(dc)<=0)goto abort;
-        stage(r,"draw");
-        if(!draw_stickers(dc,job,r->completed))goto abort;
-        stage(r,"endPage");
-        if(EndPage(dc)<=0)goto abort;
+    prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_int_val_receipt_spoolerJobIdentifier_x =
+        loc_factory_call_x_int_val_res_printJobIdentifier_x;
+    int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"report");
+    int status=file_factory_call_x_int_val_cnst_uncertainReceipt_x;
+    if(!int_factory_call_write_receiptCheckpoint_x_x_bool_x(prm_factory_call_bor_receipt_ptr_io_receipt_x, status))
+        goto lbl_factory_call_x_x_x_control_abortPrintJob_x;
+    status=file_factory_call_x_int_val_cnst_uncertainPrint_x;
+    for(; prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_size_val_cnt_completedPageCount_page <
+          prm_factory_call_bor_receipt_ptr_io_receipt_x->pages;
+        prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_size_val_cnt_completedPageCount_page++) {
+        int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"startPage");
+        if(StartPage(prm_factory_call_bor_hdc_val_hdl_deviceContext_x)<=0)goto lbl_factory_call_x_x_x_control_abortPrintJob_x;
+        int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"draw");
+        if(!ext_graphics_call_draw_stickerSheet_x_x_bool_x(prm_factory_call_bor_hdc_val_hdl_deviceContext_x,
+               prm_factory_call_bor_job_ptrC_in_job_x,
+               prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_size_val_cnt_completedPageCount_page))
+            goto lbl_factory_call_x_x_x_control_abortPrintJob_x;
+        int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"endPage");
+        if(EndPage(prm_factory_call_bor_hdc_val_hdl_deviceContext_x)<=0)goto lbl_factory_call_x_x_x_control_abortPrintJob_x;
     }
-    stage(r,"endDoc");
-    if(EndDoc(dc)>0){
-        r->stage="submitted";
+    int_factory_call_set_printStage_x_x_void_x(prm_factory_call_bor_receipt_ptr_io_receipt_x,"endDoc");
+    if(EndDoc(prm_factory_call_bor_hdc_val_hdl_deviceContext_x)>0){
+        prm_factory_call_bor_receipt_ptr_io_receipt_x->stage="submitted";
         return 0;
     }
-abort:
-    r->error=GetLastError();
-    r->aborted=AbortDoc(dc)>0;
+lbl_factory_call_x_x_x_control_abortPrintJob_x:
+    prm_factory_call_bor_receipt_ptr_io_receipt_x->fld_factory_call_x_dword_val_receipt_systemError_x=GetLastError();
+    prm_factory_call_bor_receipt_ptr_io_receipt_x->aborted=AbortDoc(prm_factory_call_bor_hdc_val_hdl_deviceContext_x)>0;
     return status;
 }
 
-int factory_print(const wchar_t *printer,const wchar_t *order,const wchar_t *report,
-                  const Job *job,int status){
-    if(!report || !*report)return 2;
+int ext_factory_call_process_printJob_x_x_int_x(const wchar_t *printer,
+    const wchar_t *order,
+    const wchar_t *prm_factory_call_bor_wChr_ptrC_in_receiptPath_elem,
+    const file_job_call_x_recJob_val_als_job_x *prm_factory_call_bor_job_ptrC_in_job_x,
+    int status) {
+    if(!prm_factory_call_bor_wChr_ptrC_in_receiptPath_elem || !*prm_factory_call_bor_wChr_ptrC_in_receiptPath_elem)return 2;
     if(!printer)printer=L"";
     if(!order)order=L"";
-    if(!status && (!*printer || !*order || !job))status=2;
-    Receipt r={.stage="input"};
-    r.file=CreateFileW(report,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
-    if(r.file==INVALID_HANDLE_VALUE)return REPORT_FAILED;
-    bool ok=begin_receipt(&r,printer,order);
-    if(ok && !status){
-        r.pages=pages(job);
-        r.labels=sticker_count(job);
-        r.codes=qr_count(job);
-        r.stage="pending";
-        ok=checkpoint(&r,REPORT_UNCERTAIN);
-        if(ok){
-            HDC dc=printer_dc(&r,(wchar_t *)printer);
-            status=dc?submit(&r,dc,order,job):PRINTER_FAILED;
-            if(dc)DeleteDC(dc);
+    if(!status && (!*printer || !*order || !prm_factory_call_bor_job_ptrC_in_job_x))status=2;
+    file_factory_call_x_recReceipt_val_als_receipt_x loc_factory_call_x_receipt_val_res_receipt_x={.stage="input"};
+    loc_factory_call_x_receipt_val_res_receipt_x.fld_factory_call_own_handle_val_hdl_file_x = CreateFileW(
+        prm_factory_call_bor_wChr_ptrC_in_receiptPath_elem, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if(loc_factory_call_x_receipt_val_res_receipt_x.fld_factory_call_own_handle_val_hdl_file_x == INVALID_HANDLE_VALUE)
+        return file_factory_call_x_int_val_cnst_receiptFailure_x;
+    bool loc_factory_call_x_bool_val_flag_isSuccessful_x =
+        int_factory_call_initialize_receipt_x_x_bool_x(&loc_factory_call_x_receipt_val_res_receipt_x, printer, order);
+    if(loc_factory_call_x_bool_val_flag_isSuccessful_x && !status){
+        loc_factory_call_x_receipt_val_res_receipt_x.pages =
+            ext_graphics_call_calculate_pageCount_x_x_size_page(prm_factory_call_bor_job_ptrC_in_job_x);
+        loc_factory_call_x_receipt_val_res_receipt_x.labels =
+            int_job_call_calculate_stickerCount_x_x_size_elem(prm_factory_call_bor_job_ptrC_in_job_x);
+        loc_factory_call_x_receipt_val_res_receipt_x.fld_factory_call_x_size_val_cnt_matrixCodeCount_elem =
+            int_job_call_calculate_matrixCodeCount_x_x_size_elem(prm_factory_call_bor_job_ptrC_in_job_x);
+        loc_factory_call_x_receipt_val_res_receipt_x.stage="pending";
+        loc_factory_call_x_bool_val_flag_isSuccessful_x = int_factory_call_write_receiptCheckpoint_x_x_bool_x(
+            &loc_factory_call_x_receipt_val_res_receipt_x, file_factory_call_x_int_val_cnst_uncertainReceipt_x);
+        if(loc_factory_call_x_bool_val_flag_isSuccessful_x){
+            HDC loc_factory_call_own_hdc_val_hdl_deviceContext_x =
+                int_factory_call_create_printerContext_x_give_hdc_x(&loc_factory_call_x_receipt_val_res_receipt_x, (wchar_t *)printer);
+            status = loc_factory_call_own_hdc_val_hdl_deviceContext_x
+                         ? int_factory_call_submit_printJob_x_x_int_x(&loc_factory_call_x_receipt_val_res_receipt_x,
+                               loc_factory_call_own_hdc_val_hdl_deviceContext_x,
+                               order,
+                               prm_factory_call_bor_job_ptrC_in_job_x)
+                         : file_factory_call_x_int_val_cnst_printerFailure_x;
+            if(loc_factory_call_own_hdc_val_hdl_deviceContext_x)DeleteDC(loc_factory_call_own_hdc_val_hdl_deviceContext_x);
         }
     }
-    ok=ok && checkpoint(&r,status);
-    if(!CloseHandle(r.file) || !ok){
-        if(!r.id)return REPORT_FAILED;
-        return status?REPORT_UNCERTAIN:SUBMITTED_WITHOUT_REPORT;
+    loc_factory_call_x_bool_val_flag_isSuccessful_x =
+        loc_factory_call_x_bool_val_flag_isSuccessful_x &&
+        int_factory_call_write_receiptCheckpoint_x_x_bool_x(&loc_factory_call_x_receipt_val_res_receipt_x, status);
+    if(!CloseHandle(loc_factory_call_x_receipt_val_res_receipt_x.fld_factory_call_own_handle_val_hdl_file_x) ||
+        !loc_factory_call_x_bool_val_flag_isSuccessful_x) {
+        if(!loc_factory_call_x_receipt_val_res_receipt_x.fld_factory_call_x_int_val_receipt_spoolerJobIdentifier_x)
+            return file_factory_call_x_int_val_cnst_receiptFailure_x;
+        return status?file_factory_call_x_int_val_cnst_uncertainReceipt_x:file_factory_call_x_int_val_cnst_submissionWithoutReceipt_x;
     }
     return status;
 }

@@ -110,8 +110,8 @@
                     <x:String>采集器(GW)</x:String>
                     <x:String>原文</x:String>
                 </ComboBox>
-                <Grid x:Name="CabinetFields" Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="8">
-                    <TextBox x:Name="Cabinet" PlaceholderText="柜号" AutomationProperties.Name="柜号"
+                <Grid x:Name="TrayModelFields" Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="8">
+                    <TextBox x:Name="TrayModel" PlaceholderText="柜型" AutomationProperties.Name="柜型"
                              AcceptsReturn="False" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                              ScrollViewer.VerticalScrollBarVisibility="Hidden" Padding="10,6"/>
                     <TextBox x:Name="Payload" Grid.Column="1" PlaceholderText="扩展数据" AutomationProperties.Name="扩展数据"
@@ -124,7 +124,7 @@
                                 MinHeight="36" Padding="8,5" Content="保存" AutomationProperties.Name="保存自定义清单"/>
                         <TextBlock x:Name="DeviceHeading" Text="设备 ID" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}"/>
                         <CheckBox Grid.Column="1" x:Name="Gateway" Margin="10,0,0,0" MinWidth="0"
-                                  MinHeight="44" FontSize="16" Content="采集器" IsChecked="True"/>
+                                  MinHeight="44" FontSize="16" Content="首行另印 GW" IsChecked="False"/>
                         <Button x:Name="Open" Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" MinHeight="36"
                                 Padding="8,5" HorizontalAlignment="Right">
                             <Button.KeyboardAccelerators>

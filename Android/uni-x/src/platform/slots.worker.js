@@ -6,12 +6,18 @@ self.onmessage=({data:{module}})=>{
   self.onmessage=({data})=>scan(reader,data)
   self.postMessage({ready:true})
 }
-function scan({C,setMarkers,readSlots},{mold,targets,width,left,first,rows,matrix,volume}){
+function scan({C,setMarkers,readSlots,put},{mold,targets,width,left,first,rows,matrix,volume,check}){
   setMarkers(mold)
-  const p=C.slot_begin(width,rows.length/width,left,first)
+  const p=check?C.frame(width,rows.length/width):C.slot_begin(width,rows.length/width,left,first)
   if(!p)throw Error("图像内存不足")
   try{
     new Uint8Array(C.memory.buffer,p,rows.length).set(rows)
+    if(check){
+      new Float64Array(C.memory.buffer,C.slot_volume(),8).set(check.points)
+      const ok=put(check.id)&&C.external_tray_workerThread_x_int_function_result_verifyProjection_x(check.version)
+      self.postMessage(ok?new Float64Array(C.memory.buffer,C.slot_volume()+64,4).slice():null)
+      return
+    }
     new Float64Array(C.memory.buffer,C.slot_matrix(),9).set(matrix)
     new Float64Array(C.memory.buffer,C.slot_volume(),55).set(volume)
     self.postMessage(readSlots(mold,targets))

@@ -41,7 +41,15 @@ export function createSlotPool(module,targets){
   if(typeof Worker==="function")
     for(let n=1;n<count;n++)lanes.push(startLane(module,workers).catch(()=>null))
 
-  async function forkSlots(module,C,mold,targets,readSlots){
+  let checking
+  async function project(mold,width,rows,check){
+    const send=await lanes[0]
+    if(!send)return null
+    checking={send,done:send({mold,width,rows,check})}
+    try{return await checking.done}
+    finally{checking=null}
+  }
+  async function forkSlots(module,C,mold,targets,readSlots,verify,report){
     const available=(await Promise.all(lanes)).filter(Boolean)
     if(!available.length)return null
     const volume=new Float64Array(C.memory.buffer,C.slot_volume(),55).slice()
@@ -58,6 +66,7 @@ export function createSlotPool(module,targets){
     // earliest available lane take the next complete slot.
     pending.sort((a,b)=>a.cost-b.cost)
     async function remote(send){
+      if(checking?.send===send)await checking.done
       while(pending.length){
         const job=pending.pop(),{target,index,box}=job
         const part=crop(C,box)
@@ -69,10 +78,12 @@ export function createSlotPool(module,targets){
           return
         }
         batch[index]=item
+        report?.(item)
       }
     }
     function here({target,index}){
       batch[index]=readSlots(mold,[target])[0]
+      report?.(batch[index])
     }
     async function scanHere(){
       while(local.length || pending.length){
@@ -81,14 +92,26 @@ export function createSlotPool(module,targets){
         if(pending.length)await new Promise(resolve=>setTimeout(resolve,0))
       }
     }
-    if(!local.length)local.push(pending.pop())
+    if(!verify&&!local.length)local.push(pending.pop())
     const runs=available.map(remote)
-    runs.push(scanHere())
-    const results=await Promise.allSettled(runs)
+    // Only independent workers can read while this instance still locates.
+    // Drain every in-flight job before the next image can reuse a lane.
+    const workersDone=Promise.allSettled(runs)
+    let verified=!verify,results
+    try{
+      if(verify)verified=await verify(matrix,()=>pending.length)
+      if(verified)await scanHere()
+    }finally{
+      pending.length=0
+      results=await workersDone
+    }
+    if(!verified)return null
     if(results.some(result=>result.status==="rejected"))return null
     local.forEach(here)
     return batch
   }
+  forkSlots.overlap=lanes.length>0
+  if(lanes.length)forkSlots.project=project
   function close(){workers.forEach(w=>w.terminate())}
   return {forkSlots,close}
 }

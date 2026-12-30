@@ -3,17 +3,17 @@ package net.chint.testsensorpairing;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 
-// Camera-thread only. The overlay is short-lived. Analysis frames can be
-// farther apart and use relative rotations from one continuous sensor stream.
+// Exposure-time rotations supply search hints to the decoder.
 final class Gyro {
     static final long WINDOW=100_000_000L;
+    // Retain exposure history independently of the maximum valid sensor gap.
+    private static final long HISTORY=500_000_000L;
     private static final double[] IDENTITY={1,0,0,0,1,0,0,0,1};
-    private final double cx,cy,focal,cos,sin,side;
+    private final double cos,sin,side;
     private final ArrayDeque<Rate> rates=new ArrayDeque<>();
     private long latest=-1;
     private Pose current;
-    long time;
-    float[] visual;
+    private double[] orientation=IDENTITY;
 
     static final class Pose {
         final long time;
@@ -52,35 +52,26 @@ final class Gyro {
             return out;
         }
     }
-    Gyro(int width,int height,double focal,int orientation,boolean front){
-        cx=width*.5;cy=height*.5;this.focal=focal;
+    Gyro(int orientation,boolean front){
         cos=Math.cos(Math.toRadians(orientation));
         sin=Math.sin(Math.toRadians(orientation));
         side=front?-1:1;
     }
-    void clear(){
-        visual=null;
+    synchronized void clear(){
+        if(current!=null)orientation=current.axes;
         rates.clear();
         current=null;
     }
-    float[] anchor(long stamp,float[] points){
-        if(stamp<time)return null;
-        time=stamp;
-        visual=points.length==0?null:points;
-        // Samples may have arrived while the callback was queued. Retain
-        // only the part of their integration after this visual observation.
-        return project();
-    }
-    float[] sample(long stamp,float x,float y,float z){
-        if(stamp<=latest)return null;
+    synchronized void sample(long stamp,float x,float y,float z){
+        if(stamp<=latest)return;
         if(!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)){
             latest=stamp;
             clear();
-            return null;
+            return;
         }
         if(current==null || stamp-latest>WINDOW){
             rates.clear();
-            current=new Pose(stamp,new Object(),IDENTITY);
+            current=new Pose(stamp,new Object(),current==null?orientation:current.axes);
         }
         latest=stamp;
         // Device axes are fixed to the natural display. Transform the inverse
@@ -89,41 +80,25 @@ final class Gyro {
         Rate rate=new Rate(current,stamp,sin*y-side*cos*x,cos*y+side*sin*x,side*z);
         current=rate.at(stamp);
         rates.addLast(rate);
-        while(rates.peekFirst().time<=stamp-WINDOW)rates.removeFirst();
-        return stamp<=time?null:project();
+        while(rates.peekFirst().time<=stamp-HISTORY)rates.removeFirst();
     }
-    boolean pending(long stamp){
-        return current!=null && stamp>latest && stamp-latest<WINDOW;
+    synchronized boolean hasSamples(long now){
+        return current!=null && now-latest<=WINDOW;
     }
-    Pose pose(long stamp){
-        if(current==null || stamp>latest || latest-stamp>WINDOW)return null;
+    synchronized Pose pose(long stamp){
+        return latest-stamp>WINDOW?null:exposurePose(stamp);
+    }
+    synchronized Pose exposurePose(long stamp){
+        if(current==null || stamp>latest)return null;
         if(stamp==latest)return current;
         for(Rate rate:rates)if(rate.time>=stamp)return rate.at(stamp);
         return null;
     }
-    double[] axes(Pose from,Pose to){
+    synchronized double[] axes(Pose from,Pose to){
         if(from==null || to==null || current==null || from.stream!=to.stream ||
-                to.stream!=current.stream || from.time>=to.time || !(focal>0))return null;
+                to.stream!=current.stream || from.time>=to.time)return null;
         double[] pair=Arrays.copyOf(from.axes,18);
         System.arraycopy(to.axes,0,pair,9,9);
         return pair;
-    }
-    private float[] project(){
-        if(visual==null || rates.isEmpty() || latest<=time || latest-time>WINDOW || !(focal>0))return null;
-        double[] a=IDENTITY;
-        long start=time;
-        for(Rate r:rates)if(r.time>start){
-            a=r.rotate(a,r.time-start);
-            start=r.time;
-        }
-        float[] out=new float[visual.length];
-        for(int i=0;i<out.length;i+=2){
-            double x=visual[i]-cx,y=visual[i+1]-cy;
-            double depth=a[6]*x+a[7]*y+a[8]*focal;
-            if(!(depth>0))return null;
-            out[i]=(float)(cx+focal*(a[0]*x+a[1]*y+a[2]*focal)/depth);
-            out[i+1]=(float)(cy+focal*(a[3]*x+a[4]*y+a[5]*focal)/depth);
-        }
-        return out;
     }
 }

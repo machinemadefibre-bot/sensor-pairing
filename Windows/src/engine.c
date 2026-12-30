@@ -6,49 +6,84 @@
 #include "job.h"
 
 extern IMAGE_DOS_HEADER __ImageBase;
-static IM3Environment env;
-static IM3Runtime runtime;
-static IM3Function encoder;
-static uint32_t buffer;
+static IM3Environment int_encoding_call_own_im3Environment_val_hdl_environment_x;
+static IM3Runtime int_encoding_call_own_im3Runtime_val_hdl_runtime_x;
+static IM3Function int_encoding_call_bor_im3Function_val_hdl_encoder_x;
+static uint32_t int_encoding_call_x_u32_val_off_inputOffset_byte;
 
-void end_engine(void){
-    if(runtime)m3_FreeRuntime(runtime);
-    if(env)m3_FreeEnvironment(env);
-    runtime=NULL;env=NULL;
+void ext_encoding_call_deinitialize_encoder_x_x_void_x(void){
+    if(int_encoding_call_own_im3Runtime_val_hdl_runtime_x)m3_FreeRuntime(int_encoding_call_own_im3Runtime_val_hdl_runtime_x);
+    if(int_encoding_call_own_im3Environment_val_hdl_environment_x)
+        m3_FreeEnvironment(int_encoding_call_own_im3Environment_val_hdl_environment_x);
+    int_encoding_call_own_im3Runtime_val_hdl_runtime_x=NULL;int_encoding_call_own_im3Environment_val_hdl_environment_x=NULL;
 }
 
-int start_engine(void){
-    HMODULE image=(HMODULE)&__ImageBase;
-    HRSRC res=FindResourceW(image,MAKEINTRESOURCEW(101),MAKEINTRESOURCEW(10));
-    HGLOBAL global=LoadResource(image,res);
-    const uint8_t *wasm=LockResource(global);
-    if (!wasm)return 1;
-    env=m3_NewEnvironment();
-    if(!env)return 2;
-    runtime=m3_NewRuntime(env,256*1024,NULL);
-    if(!runtime)return 3;
-    IM3Module module;
-    if(m3_ParseModule(env,&module,wasm,SizeofResource(image,res)))return 4;
-    if(m3_LoadModule(runtime,module)){
-        m3_FreeModule(module);return 5;
+int ext_encoding_call_initialize_encoder_x_x_int_x(void){
+    HMODULE loc_encoding_call_bor_hmodule_val_hdl_executableModule_x=(HMODULE)&__ImageBase;
+    HRSRC loc_encoding_call_bor_hrsrc_val_hdl_moduleResource_x =
+        FindResourceW(loc_encoding_call_bor_hmodule_val_hdl_executableModule_x, MAKEINTRESOURCEW(101), MAKEINTRESOURCEW(10));
+    HGLOBAL loc_encoding_call_bor_hglobal_val_hdl_resourceMemory_x =
+        LoadResource(loc_encoding_call_bor_hmodule_val_hdl_executableModule_x, loc_encoding_call_bor_hrsrc_val_hdl_moduleResource_x);
+    const uint8_t *loc_encoding_call_bor_u8_ptrC_res_moduleBytecode_byte =
+        LockResource(loc_encoding_call_bor_hglobal_val_hdl_resourceMemory_x);
+    if (!loc_encoding_call_bor_u8_ptrC_res_moduleBytecode_byte)return 1;
+    int_encoding_call_own_im3Environment_val_hdl_environment_x=m3_NewEnvironment();
+    if(!int_encoding_call_own_im3Environment_val_hdl_environment_x)return 2;
+    int_encoding_call_own_im3Runtime_val_hdl_runtime_x =
+        m3_NewRuntime(int_encoding_call_own_im3Environment_val_hdl_environment_x, 256 * 1024, NULL);
+    if(!int_encoding_call_own_im3Runtime_val_hdl_runtime_x)return 3;
+    IM3Module loc_encoding_call_bor_im3Module_val_hdl_module_x;
+    if(m3_ParseModule(int_encoding_call_own_im3Environment_val_hdl_environment_x,
+           &loc_encoding_call_bor_im3Module_val_hdl_module_x,
+           loc_encoding_call_bor_u8_ptrC_res_moduleBytecode_byte,
+           SizeofResource(
+               loc_encoding_call_bor_hmodule_val_hdl_executableModule_x, loc_encoding_call_bor_hrsrc_val_hdl_moduleResource_x)))
+        return 4;
+    if(m3_LoadModule(int_encoding_call_own_im3Runtime_val_hdl_runtime_x,loc_encoding_call_bor_im3Module_val_hdl_module_x)){
+        m3_FreeModule(loc_encoding_call_bor_im3Module_val_hdl_module_x);return 5;
     }
-    IM3Function input;
-    if(m3_FindFunction(&input,runtime,"input") ||
-       m3_FindFunction(&encoder,runtime,"encode") ||
-       m3_CallV(input) || m3_GetResultsV(input,&buffer))return 6;
+    IM3Function loc_encoding_call_bor_im3Function_val_hdl_inputFunction_x;
+    if(m3_FindFunction(
+           &loc_encoding_call_bor_im3Function_val_hdl_inputFunction_x, int_encoding_call_own_im3Runtime_val_hdl_runtime_x, "input") ||
+        m3_FindFunction(
+            &int_encoding_call_bor_im3Function_val_hdl_encoder_x, int_encoding_call_own_im3Runtime_val_hdl_runtime_x, "encode") ||
+        m3_CallV(loc_encoding_call_bor_im3Function_val_hdl_inputFunction_x) ||
+        m3_GetResultsV(loc_encoding_call_bor_im3Function_val_hdl_inputFunction_x, &int_encoding_call_x_u32_val_off_inputOffset_byte))
+        return 6;
     return 0;
 }
 
-bool qr_make(unsigned char *dst,const char *text,bool quality,bool parameter_qr_callerThread_x_bool_value_flag_marker_x){
-    size_t n=strlen(text);
-    uint32_t size,offset;
-    uint8_t *mem=m3_GetMemory(runtime,&size,0);
-    if(!mem || n>CODE_LIMIT || size<buffer || n>size-buffer)return false;
-    memcpy(mem+buffer,text,n);
-    if(m3_CallV(encoder,(uint32_t)n,(uint32_t)quality+2u*parameter_qr_callerThread_x_bool_value_flag_marker_x) ||
-       m3_GetResultsV(encoder,&offset) || !offset)return false;
-    mem=m3_GetMemory(runtime,&size,0);
-    if(size<offset || size-offset<CODE_LIMIT)return false;
-    memcpy(dst,mem+offset,CODE_LIMIT);
+bool ext_encoding_call_encode_matrixCode_x_x_bool_x(unsigned char *prm_encoding_call_bor_uChr_ptr_out_destinationBuffer_byte,
+    const char *prm_encoding_call_bor_char_ptrC_in_codeText_byte,
+    bool prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x,
+    bool prm_encoding_call_x_bool_val_flag_isMarker_x) {
+    size_t loc_encoding_call_x_size_val_len_length_byte=strlen(prm_encoding_call_bor_char_ptrC_in_codeText_byte);
+    uint32_t loc_encoding_call_x_u32_val_cap_memoryCapacity_byte,loc_encoding_call_x_u32_val_off_resultOffset_byte;
+    uint8_t *loc_encoding_call_bor_u8_ptr_res_linearMemory_byte =
+        m3_GetMemory(int_encoding_call_own_im3Runtime_val_hdl_runtime_x, &loc_encoding_call_x_u32_val_cap_memoryCapacity_byte, 0);
+    if(!loc_encoding_call_bor_u8_ptr_res_linearMemory_byte ||
+        loc_encoding_call_x_size_val_len_length_byte > file_job_call_x_int_val_cnst_maximumCodeLength_byte ||
+        loc_encoding_call_x_u32_val_cap_memoryCapacity_byte < int_encoding_call_x_u32_val_off_inputOffset_byte ||
+        loc_encoding_call_x_size_val_len_length_byte >
+            loc_encoding_call_x_u32_val_cap_memoryCapacity_byte - int_encoding_call_x_u32_val_off_inputOffset_byte)
+        return false;
+    memcpy(loc_encoding_call_bor_u8_ptr_res_linearMemory_byte + int_encoding_call_x_u32_val_off_inputOffset_byte,
+        prm_encoding_call_bor_char_ptrC_in_codeText_byte,
+        loc_encoding_call_x_size_val_len_length_byte);
+    if(m3_CallV(int_encoding_call_bor_im3Function_val_hdl_encoder_x,
+           (uint32_t)loc_encoding_call_x_size_val_len_length_byte,
+           (uint32_t)prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x + 2u * prm_encoding_call_x_bool_val_flag_isMarker_x) ||
+        m3_GetResultsV(int_encoding_call_bor_im3Function_val_hdl_encoder_x, &loc_encoding_call_x_u32_val_off_resultOffset_byte) ||
+        !loc_encoding_call_x_u32_val_off_resultOffset_byte)
+        return false;
+    loc_encoding_call_bor_u8_ptr_res_linearMemory_byte =
+        m3_GetMemory(int_encoding_call_own_im3Runtime_val_hdl_runtime_x, &loc_encoding_call_x_u32_val_cap_memoryCapacity_byte, 0);
+    if(loc_encoding_call_x_u32_val_cap_memoryCapacity_byte < loc_encoding_call_x_u32_val_off_resultOffset_byte ||
+        loc_encoding_call_x_u32_val_cap_memoryCapacity_byte - loc_encoding_call_x_u32_val_off_resultOffset_byte <
+            file_job_call_x_int_val_cnst_maximumCodeLength_byte)
+        return false;
+    memcpy(prm_encoding_call_bor_uChr_ptr_out_destinationBuffer_byte,
+        loc_encoding_call_bor_u8_ptr_res_linearMemory_byte + loc_encoding_call_x_u32_val_off_resultOffset_byte,
+        file_job_call_x_int_val_cnst_maximumCodeLength_byte);
     return true;
 }

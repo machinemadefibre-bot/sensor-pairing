@@ -17,16 +17,16 @@ public sealed partial class MainWindow
     private readonly List<SlotRow> rows = [];
     private bool IsCustom => CurrentMode == Mode.Plate && Pattern == 8;
     private bool customActive;
-    private (string Cabinet, string Payload, bool? Gateway)? inactiveTray;
+    private (string TrayModel, string Payload, bool? Gateway)? inactiveTray;
 
     private void SwitchCustomState()
     {
         if (customActive == IsCustom) return;
         customActive = IsCustom;
-        var current = (Cabinet.Text, Payload.Text, Gateway.IsChecked);
+        var current = (TrayModel.Text, Payload.Text, Gateway.IsChecked);
         if (inactiveTray is { } saved)
         {
-            Cabinet.Text = saved.Cabinet;
+            TrayModel.Text = saved.TrayModel;
             Payload.Text = saved.Payload;
             Gateway.IsChecked = saved.Gateway;
         }

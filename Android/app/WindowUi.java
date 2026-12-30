@@ -1,7 +1,7 @@
 package net.chint.testsensorpairing;
 
 import android.animation.ValueAnimator;
-import android.graphics.Color;
+import android.graphics.*;
 import android.os.Build;
 import android.view.*;
 
@@ -61,9 +61,78 @@ final class WindowUi {
     }
 
     static void motion(View view,boolean active){
+        if(view instanceof LiveCamera)return;
         if(Build.VERSION.SDK_INT>=36 && view.getDisplay()!=null && view.getDisplay().hasArrSupport())
             view.setRequestedFrameRate(active?View.REQUESTED_FRAME_RATE_CATEGORY_HIGH:
                 View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE);
+    }
+
+    // Covers the last camera frame until the validated destination is ready.
+    static final class ScanSuccess extends View {
+        private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path tick=new Path();
+        private final ValueAnimator timeline=ValueAnimator.ofFloat(0,720);
+        private final android.view.animation.PathInterpolator ease=new android.view.animation.PathInterpolator(.2f,0,0,1);
+        private float time;
+
+        ScanSuccess(android.content.Context context){
+            super(context);
+            setClickable(true);
+            ink.setStrokeCap(Paint.Cap.ROUND);
+            ink.setStrokeJoin(Paint.Join.ROUND);
+            timeline.setDuration(720);
+            timeline.setInterpolator(null);
+        }
+        private float progress(float start,float duration){
+            return Math.max(0,Math.min(1,(time-start)/duration));
+        }
+        void start(View frozen,Runnable finished){
+            if(!ValueAnimator.areAnimatorsEnabled()){finished.run();return;}
+            timeline.addUpdateListener(animation->{
+                time=(float)animation.getAnimatedValue();
+                float exit=ease.getInterpolation(progress(490,230));
+                frozen.setAlpha(1-exit);
+                frozen.setTranslationY(-exit*getHeight()*.045f);
+                setAlpha(1-exit);
+                invalidate();
+            });
+            timeline.addListener(new android.animation.AnimatorListenerAdapter(){
+                @Override public void onAnimationEnd(android.animation.Animator animation){finished.run();}
+            });
+            timeline.start();
+        }
+        @Override protected void onDetachedFromWindow(){
+            timeline.removeAllListeners();
+            timeline.cancel();
+            super.onDetachedFromWindow();
+        }
+        @Override protected void onDraw(Canvas canvas){
+            canvas.drawColor(Color.argb(Math.round(166*progress(0,130)),0,0,0));
+            float reveal=ease.getInterpolation(progress(120,170));
+            if(reveal==0)return;
+            float radius=Math.min(52*getResources().getDisplayMetrics().density,Math.min(getWidth(),getHeight())*.19f);
+            radius*=reveal*(1+.08f*progress(490,230));
+            canvas.save();
+            canvas.translate(getWidth()*.5f,getHeight()*.5f);
+            canvas.scale(radius,radius);
+            ink.setStyle(Paint.Style.FILL);
+            ink.setColor(0xff27e679);
+            canvas.drawCircle(0,0,1,ink);
+            float t=progress(175,185);
+            if(t>0){
+                tick.rewind();
+                tick.moveTo(-.49f,-.01f);
+                float shortArm=Math.min(1,t*3);
+                tick.rLineTo(.32f*shortArm,.32f*shortArm);
+                float longArm=Math.max(0,(t*3-1)/2);
+                if(longArm>0)tick.rLineTo(.66f*longArm,-.66f*longArm);
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setStrokeWidth(.16f);
+                ink.setColor(0xff052a20);
+                canvas.drawPath(tick,ink);
+            }
+            canvas.restore();
+        }
     }
 
     static final class Back implements android.window.OnBackAnimationCallback {
@@ -81,7 +150,7 @@ final class WindowUi {
         };
         Back(Main owner){this.owner=owner;}
         @Override public void onBackStarted(android.window.BackEvent event){
-            if(!ValueAnimator.areAnimatorsEnabled())return;
+            if(owner.reviewing() || !ValueAnimator.areAnimatorsEnabled())return;
             panel=owner.panel();
             if(panel){owner.panelBack(0);return;}
             startY=event.getTouchY();

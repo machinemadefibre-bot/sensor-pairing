@@ -5,13 +5,14 @@ from PIL import Image
 import pypdfium2 as pdf,numpy as np,zxingcpp as z
 base=Path(sys.argv[1]) if len(sys.argv)>1 else Path('../交付/制码工具/样张')
 mold=['MOLD|12P_V1|'+k for k in ['TL','TR','BR','BL']]
+forms=dict(line.split('\t') for line in (base/'12B-贴纸.tsv').read_text('utf-8-sig').splitlines())
 tag=(base/'12B.txt').read_text('utf-8-sig').splitlines()
 for name in ('定位码','设备码','12B'):
  for ext in ['pdf','png']:
   tray=name=='12B' and ext=='png'
   expected=mold if name=='定位码' else tag if name=='设备码' else mold+tag
   f=base/(name+'.'+ext)
-  w,h=(300,400) if tray else (210,297)
+  w,h=(430,512) if tray else (210,297)
   if ext=='pdf':
    if name=='12B':f=Path(sys.argv[2]) if len(sys.argv)>2 else base/'12B-贴纸.pdf'
    d=pdf.PdfDocument(f);p=d[0]
@@ -25,11 +26,11 @@ for name in ('定位码','设备码','12B'):
   assert sorted(i.text for i in decoded)==sorted(expected),(name,ext,len(decoded))
   gray=np.array(im.convert('L'))
   if tray:
-   spots=[(21,21),(239,21),(239,319),(21,319),(130,29)]+[(x,y) for y in [83,148,213,278] for x in [44,130,216]]
-   centers=[(x+(w-260)/2,y+(h-340)/2) for x,y in spots]
+   spots=[(21,21),(409,21),(409,491),(21,491)]+[(x,y) for y in [85,199,313,427] for x in [73,215,357]]
+   centers=spots
   else:
    if name=='12B':
-    centers=[(30,169),(180,169),(180,251),(30,251),(91,21)]+[(x,y) for y in [47,73,99,125] for x in [28,91,154]]
+    centers=[(30,169),(180,169),(180,251),(30,251)]+[(x,y) for y in [21,47,73,99] for x in [28,91,154]]
    elif name=='定位码':centers=[(30,29),(180,29),(180,239),(30,239)]
    else:centers=[(29+38*(i%5),27+39*(i//5)) for i in range(len(expected))]
    line=np.where(gray[round(279.8*ppm):round(280.4*ppm)].min(axis=0)<150)[0]
@@ -38,7 +39,7 @@ for name in ('定位码','设备码','12B'):
    x,y=centers[expected.index(i.text)]
    a,b=i.position.top_left,i.position.bottom_right
    assert np.allclose(np.array([a.x+b.x,a.y+b.y])/(2*ppm),(x,y),atol=.20)
-   ink,cut=(18,26) if i.text in mold else (10,14)
+   ink,cut=(18,26) if i.text in mold else (7,10) if forms[i.text]=='卡扣' else (10,14)
    assert abs((b.x-a.x)/ppm-ink)<.31 and abs((b.y-a.y)/ppm-ink)<.31
    cx,cy=round(x*ppm),round(y*ppm)
    pad=round(cut/2*ppm)-1

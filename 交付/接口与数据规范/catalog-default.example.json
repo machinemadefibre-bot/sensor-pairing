@@ -5,8 +5,8 @@
       "mold_code": "12P_V1",
       "rows": 4,
       "cols": 3,
-      "width_mm": 260,
-      "height_mm": 340,
+      "width_mm": 430,
+      "height_mm": 512,
       "corner_tags_json": {
         "TL": {
           "x": 21,
@@ -14,99 +14,93 @@
           "tag": "MOLD|12P_V1|TL"
         },
         "TR": {
-          "x": 239,
+          "x": 409,
           "y": 21,
           "tag": "MOLD|12P_V1|TR"
         },
         "BR": {
-          "x": 239,
-          "y": 319,
+          "x": 409,
+          "y": 491,
           "tag": "MOLD|12P_V1|BR"
         },
         "BL": {
           "x": 21,
-          "y": 319,
+          "y": 491,
           "tag": "MOLD|12P_V1|BL"
         }
       },
       "slot_roi_json": {
-        "GW": {
-          "x": 130,
-          "y": 29,
-          "width": 70,
-          "height": 23
-        },
         "A1": {
-          "x": 44,
-          "y": 83,
-          "width": 66,
-          "height": 45
+          "x": 73,
+          "y": 85,
+          "width": 122,
+          "height": 94
         },
         "B1": {
-          "x": 130,
-          "y": 83,
-          "width": 66,
-          "height": 45
+          "x": 215,
+          "y": 85,
+          "width": 122,
+          "height": 94
         },
         "C1": {
-          "x": 216,
-          "y": 83,
-          "width": 66,
-          "height": 45
+          "x": 357,
+          "y": 85,
+          "width": 122,
+          "height": 94
         },
         "A2": {
-          "x": 44,
-          "y": 148,
-          "width": 66,
-          "height": 45
+          "x": 73,
+          "y": 199,
+          "width": 122,
+          "height": 94
         },
         "B2": {
-          "x": 130,
-          "y": 148,
-          "width": 66,
-          "height": 45
+          "x": 215,
+          "y": 199,
+          "width": 122,
+          "height": 94
         },
         "C2": {
-          "x": 216,
-          "y": 148,
-          "width": 66,
-          "height": 45
+          "x": 357,
+          "y": 199,
+          "width": 122,
+          "height": 94
         },
         "A3": {
-          "x": 44,
-          "y": 213,
-          "width": 66,
-          "height": 45
+          "x": 73,
+          "y": 313,
+          "width": 122,
+          "height": 94
         },
         "B3": {
-          "x": 130,
-          "y": 213,
-          "width": 66,
-          "height": 45
+          "x": 215,
+          "y": 313,
+          "width": 122,
+          "height": 94
         },
         "C3": {
-          "x": 216,
-          "y": 213,
-          "width": 66,
-          "height": 45
+          "x": 357,
+          "y": 313,
+          "width": 122,
+          "height": 94
         },
         "A4": {
-          "x": 44,
-          "y": 278,
-          "width": 66,
-          "height": 45
+          "x": 73,
+          "y": 427,
+          "width": 122,
+          "height": 94
         },
         "B4": {
-          "x": 130,
-          "y": 278,
-          "width": 66,
-          "height": 45
+          "x": 215,
+          "y": 427,
+          "width": 122,
+          "height": 94
         },
         "C4": {
-          "x": 216,
-          "y": 278,
-          "width": 66,
-          "height": 45
+          "x": 357,
+          "y": 427,
+          "width": 122,
+          "height": 94
         }
       }
     }

@@ -17,19 +17,19 @@ driver = r"""
 #include <assert.h>
 #include "storage.c"
 #include "workbook.c"
-static int internal_validation_callerThread_x_int_value_flag_fail_x;
+static int int_testStorage_call_x_int_val_flag_shouldFail_x;
 void *__real_realloc(void *,size_t);
-void *__wrap_realloc(void *parameter_validation_callerThread_taken_void_ptr_input_value_byte,
-                     size_t parameter_validation_callerThread_x_sizeT_value_length_size_byte) {
-    if (internal_validation_callerThread_x_int_value_flag_fail_x) return NULL;
-    return __real_realloc(parameter_validation_callerThread_taken_void_ptr_input_value_byte,
-                          parameter_validation_callerThread_x_sizeT_value_length_size_byte);
+void *__wrap_realloc(void *prm_testStorage_call_take_void_ptr_in_buffer_byte,
+                     size_t prm_testStorage_call_x_size_val_len_buffer_byte) {
+    if (int_testStorage_call_x_int_val_flag_shouldFail_x) return NULL;
+    return __real_realloc(prm_testStorage_call_take_void_ptr_in_buffer_byte,
+                          prm_testStorage_call_x_size_val_len_buffer_byte);
 }
-int main(int parameter_validation_callerThread_x_int_value_count_argument_element,
-         char **parameter_validation_callerThread_borrowed_char_ptrPtr_input_argument_x) {
- (void)parameter_validation_callerThread_borrowed_char_ptrPtr_input_argument_x;
- struct tag_serialization_callerThread_x_structCell_x_x_cell_x $cells[2211] = {0};
- if (parameter_validation_callerThread_x_int_value_count_argument_element==1) {
+int main(int prm_testStorage_call_x_int_val_cnt_argument_elem,
+         char **prm_testStorage_call_bor_char_ptrPtr_in_argument_byte) {
+ (void)prm_testStorage_call_bor_char_ptrPtr_in_argument_byte;
+ struct tag_serialization_any_x_recCell_val_type_cell_x $cells[2211] = {0};
+ if (prm_testStorage_call_x_int_val_cnt_argument_elem==1) {
 """
 for function,args in (("validateLedger",4),("validateCabinet",7),("validateImage",4),("selectCommit",4),
                       ("selectCabinet",6),("validateRecord",3),("acceptReceipt",4),("includePoint",2)):
@@ -81,18 +81,18 @@ driver+=r"""
  $cells[4]=@literal("A");
  $cells[5]=@literal("0010000");
  $cells[7]=@literal("");
- $cells[7].member_serialization_callerThread_x_uint32T_value_input_kind_x=2;
+ $cells[7].fld_serialization_call_x_u32_val_in_kind_x=2;
  $cells[8]=@literal("-123");
- $cells[8].member_serialization_callerThread_x_uint32T_value_input_kind_x=1;
+ $cells[8].fld_serialization_call_x_u32_val_in_kind_x=1;
  $cells[9]=$cells[7];
  $cells[10]=$cells[7];
  $cells[11]=@literal("");
  $cells[12]=@literal("+1");
- $cells[22]=(struct tag_serialization_callerThread_x_structCell_x_x_cell_x){"\0a",2,0};
+ $cells[22]=(struct tag_serialization_any_x_recCell_val_type_cell_x){"\0a",2,0};
  $cells[23]=@literal("");
  $cells[15]=@literal("Z");
  $cells[17]=@literal("");
- $cells[17].member_serialization_callerThread_x_uint32T_value_input_kind_x=3;
+ $cells[17].fld_serialization_call_x_u32_val_in_kind_x=3;
  $cells[20]=$cells[7];
  $cells[26]=@literal("0");
  assert(@includePoint(1,0));
@@ -115,9 +115,9 @@ driver+=r"""
     must fail before touching the absent source or asking for allocation. */
  @append(&@output,"x",1);
  @append(&@output,NULL,UINT32_MAX);
- assert(@output.member_serialization_callerThread_x_int_value_flag_failed_x);
+ assert(@output.fld_serialization_call_x_int_val_flag_isFailed_x);
  @releaseWorkbook();
- internal_validation_callerThread_x_int_value_flag_fail_x=1;
+ int_testStorage_call_x_int_val_flag_shouldFail_x=1;
  assert(!@acquirePlan(0,1));
  @releaseWorkbook();
  assert(@encodeSheet(0,1,$cells,11)==UINT32_MAX);
@@ -125,14 +125,14 @@ driver+=r"""
  return 0;
 }
 """
-exports["append"]="internal_serialization_callerThread_x_void_function_x_append_x"
-exports["output"]="internal_serialization_callerThread_owned_structWriter_value_state_output_x"
-exports["literal"]="internal_serialization_callerThread_borrowed_structCell_function_result_literal_x"
+exports["append"]="int_serialization_call_append_byte_x_x_void_x"
+exports["output"]="int_serialization_call_x_recWriter_val_stat_output_x"
+exports["literal"]="int_serialization_call_create_textCell_x_x_recCell_x"
 for key in sorted(exports,key=len,reverse=True):
     driver=driver.replace("@"+key,exports[key])
-for short,long in {"buffer":"owned_unsignedChar_ptr_state_buffer_byte","image":"borrowed_unsignedChar_ptr_state_image_byte",
-                   "i":"x_int_value_index_field_element","cells":"owned_structCell_array2211_input_cell_x"}.items():
-    driver=driver.replace("$"+short,"local_validation_callerThread_"+long)
+for short,long in {"buffer":"own_uChr_ptr_stat_buffer_byte","image":"bor_uChr_ptr_stat_image_byte",
+                   "i":"x_int_val_idx_field_elem","cells":"own_recCell_arr2211_in_cell_x"}.items():
+    driver=driver.replace("$"+short,"loc_testStorage_call_"+long)
 Path("component.c").write_text(driver,encoding="utf8")
 flags = ["gcc","-std=c11","-Wall","-Wextra","-Werror","-O0","--coverage","-c","component.c"]
 subprocess.run(flags,check=True)

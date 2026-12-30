@@ -639,7 +639,7 @@ static quirc_decode_error_t numeric_tuple(struct quirc_data *data,
 			 struct datastream *ds,
 			 int bits, int digits)
 {
-	static const int local_quirc_anyThread_x_int_array4Const_input_numericTupleLimit_x[4] = {1, 10, 100, 1000};
+	static const int loc_quickResponseCode_any_own_int_arr4C_in_numericTupleLimit_x[4] = {1, 10, 100, 1000};
 	int tuple;
 	int i;
 
@@ -647,7 +647,7 @@ static quirc_decode_error_t numeric_tuple(struct quirc_data *data,
 		return QUIRC_ERROR_DATA_UNDERFLOW;
 
 	tuple = take_bits(ds, bits);
-	if (tuple >= local_quirc_anyThread_x_int_array4Const_input_numericTupleLimit_x[digits])
+	if (tuple >= loc_quickResponseCode_any_own_int_arr4C_in_numericTupleLimit_x[digits])
 		return QUIRC_ERROR_INVALID_DATA;
 
 	for (i = digits - 1; i >= 0; i--) {
@@ -664,7 +664,7 @@ static quirc_decode_error_t decode_numeric(struct quirc_data *data,
 {
 	int bits = 14;
 	int count;
-	quirc_decode_error_t local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+	quirc_decode_error_t loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 
 	if (data->version < 10)
 		bits = 10;
@@ -678,23 +678,23 @@ static quirc_decode_error_t decode_numeric(struct quirc_data *data,
 		return QUIRC_ERROR_DATA_OVERFLOW;
 
 	while (count >= 3) {
-		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 10, 3);
-		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
-			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+		loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x = numeric_tuple(data, ds, 10, 3);
+		if (loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x)
+			return loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 		count -= 3;
 	}
 
 	if (count >= 2) {
-		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 7, 2);
-		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
-			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+		loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x = numeric_tuple(data, ds, 7, 2);
+		if (loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x)
+			return loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 		count -= 2;
 	}
 
 	if (count) {
-		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = numeric_tuple(data, ds, 4, 1);
-		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
-			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+		loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x = numeric_tuple(data, ds, 4, 1);
+		if (loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x)
+			return loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 		count--;
 	}
 
@@ -705,7 +705,7 @@ static quirc_decode_error_t alpha_tuple(struct quirc_data *data,
 		       struct datastream *ds,
 		       int bits, int digits)
 {
-	static const int local_quirc_anyThread_x_int_array3Const_input_alphaTupleLimit_x[3] = {1, 45, 2025};
+	static const int loc_quickResponseCode_any_own_int_arr3C_in_alphaTupleLimit_x[3] = {1, 45, 2025};
 	int tuple;
 	int i;
 
@@ -713,7 +713,7 @@ static quirc_decode_error_t alpha_tuple(struct quirc_data *data,
 		return QUIRC_ERROR_DATA_UNDERFLOW;
 
 	tuple = take_bits(ds, bits);
-	if (tuple >= local_quirc_anyThread_x_int_array3Const_input_alphaTupleLimit_x[digits])
+	if (tuple >= loc_quickResponseCode_any_own_int_arr3C_in_alphaTupleLimit_x[digits])
 		return QUIRC_ERROR_INVALID_DATA;
 
 	for (i = 0; i < digits; i++) {
@@ -734,7 +734,7 @@ static quirc_decode_error_t decode_alpha(struct quirc_data *data,
 {
 	int bits = 13;
 	int count;
-	quirc_decode_error_t local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+	quirc_decode_error_t loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 
 	if (data->version < 10)
 		bits = 9;
@@ -748,16 +748,16 @@ static quirc_decode_error_t decode_alpha(struct quirc_data *data,
 		return QUIRC_ERROR_DATA_OVERFLOW;
 
 	while (count >= 2) {
-		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = alpha_tuple(data, ds, 11, 2);
-		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
-			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+		loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x = alpha_tuple(data, ds, 11, 2);
+		if (loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x)
+			return loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 		count -= 2;
 	}
 
 	if (count) {
-		local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x = alpha_tuple(data, ds, 6, 1);
-		if (local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x)
-			return local_quirc_callerThread_x_quircDecodeErrorT_value_error_tuple_x;
+		loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x = alpha_tuple(data, ds, 6, 1);
+		if (loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x)
+			return loc_quickResponseCode_call_x_quircDecodeErrorT_val_err_tuple_x;
 		count--;
 	}
 

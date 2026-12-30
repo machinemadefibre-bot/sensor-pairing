@@ -48,6 +48,11 @@ export function bindPairing(instance,codecs,randomFill=bytes=>crypto.getRandomVa
     sameRequest:instance.external_pairing_callerThread_x_int_function_result_sameRequest_x,
     retryRequest:instance.external_pairing_callerThread_x_int_function_result_retryRequest_x,
     scanIssue:instance.external_pairing_callerThread_x_int_function_result_scanIssue_x,
+    scanStatus:instance.external_pairing_callerThread_x_int_function_result_scanStatus_x,
+    prior:instance.external_pairing_callerThread_x_void_function_result_prior_x,
+    conflict:instance.external_pairing_callerThread_x_int_function_result_conflict_x,
+    readable:instance.external_pairing_callerThread_x_int_function_result_readable_x,
+    isDevice:instance.external_pairing_callerThread_x_int_function_result_isDevice_x,
     liveAction:instance.external_pairing_callerThread_x_int_function_result_liveAction_x,
     inputAction:instance.external_pairing_callerThread_x_int_function_result_inputAction_x,
     voltageSource:instance.external_pairing_callerThread_x_int_function_result_voltageSource_x,
@@ -74,12 +79,12 @@ function payload(text){
 export function markerVersion(text){
   return typeof text==="string"&&text.startsWith("V")?pairing.markerVersion(payload(text)):0
 }
-export function cabinetFields(text){
+export function trayFields(text){
   if(typeof text!=="string")return null
   const length=payload(text),end=pairing.extensionOffset(length)
   if(!end)return null
-  const cabinet=decoder.decode(scratch.subarray(scratch.indexOf(58)+1,end))
-  return {cabinet,extension:decoder.decode(scratch.subarray(end,length))}
+  const type=decoder.decode(scratch.subarray(scratch.indexOf(58)+1,end))
+  return {type,extension:decoder.decode(scratch.subarray(end,length))}
 }
 
 export function traySlots(pass){

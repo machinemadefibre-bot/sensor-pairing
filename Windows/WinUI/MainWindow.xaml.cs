@@ -36,7 +36,7 @@ public sealed partial class MainWindow : Window
     private int Pattern => SelectedPlan.Choices[SelectedPlan.Selected].Pattern;
     private bool IncludeGateway => Gateway.IsChecked == true && Core.label_slots(Pattern) > 0;
     private int page;
-    private string plateCabinet = "", platePayload = "";
+    private string plateTrayModel = "", platePayload = "";
     private Mode previousMode = Mode.Plate;
     private Mode CurrentMode => (Mode)Modes.Items.IndexOf(Modes.SelectedItem);
     private TextBox Editor => CurrentMode == Mode.Plate ? TrayIds : DeviceIds;
@@ -72,8 +72,8 @@ public sealed partial class MainWindow : Window
         Gateway.Unchecked += (_, _) => ChangeTemplate();
         DeviceTypes.SelectionChanged += (_, _) => Rebuild();
         Quality.Toggled += (_, _) => Rebuild();
-        Cabinet.TextChanging += (_, _) => Payload.Text = "";
-        Cabinet.TextChanged += Edited;
+        TrayModel.TextChanging += (_, _) => Payload.Text = "";
+        TrayModel.TextChanged += Edited;
         Payload.TextChanged += Edited;
         TrayIds.TextChanged += Edited;
         DeviceIds.TextChanged += Edited;
@@ -82,7 +82,7 @@ public sealed partial class MainWindow : Window
         Open.Click += async (_, _) => await OpenFile();
         Clear.Click += (_, _) =>
         {
-            if (CurrentMode == Mode.Plate) Cabinet.Text = Payload.Text = "";
+            if (CurrentMode == Mode.Plate) TrayModel.Text = Payload.Text = "";
             if (IsCustom) ResetCustom();
             else ReplaceText("");
         };
@@ -149,9 +149,9 @@ public sealed partial class MainWindow : Window
         Png.Content = mode == Mode.Plate ? "摆盘 PNG" : "PNG";
         DeviceTypes.Visibility = DeviceIds.Visibility = Show(mode == Mode.Device);
         Marks.Visibility = Show(mode == Mode.Marks);
-        CabinetFields.Visibility = Show(mode != Mode.Device);
-        if (previousMode == Mode.Plate) (plateCabinet, platePayload) = (Cabinet.Text, Payload.Text);
-        Cabinet.Text = plateCabinet;
+        TrayModelFields.Visibility = Show(mode != Mode.Device);
+        if (previousMode == Mode.Plate) (plateTrayModel, platePayload) = (TrayModel.Text, Payload.Text);
+        TrayModel.Text = plateTrayModel;
         Payload.Text = platePayload;
         previousMode = mode;
         Inputs.Visibility = Show(mode != Mode.Marks);
@@ -201,13 +201,18 @@ public sealed partial class MainWindow : Window
     {
         edits.Stop();
         string input = CurrentMode == Mode.Marks ? "" : IsCustom ? CustomText() : Editor.Text;
-        string cabinet = CurrentMode == Mode.Device ? "" : Cabinet.Text.Trim();
-        int kind = CurrentMode == Mode.Marks ? (cabinet.Length > 0 ? 2 : 1) : 0;
+        string trayModel = CurrentMode == Mode.Device ? "" : TrayModel.Text.Trim();
+        int kind = CurrentMode == Mode.Marks ? (trayModel.Length > 0 ? 2 : 1) : 0;
         int ink = Core.label_dimensions(kind, out int edge, out int cut);
         MarkSize.Text = $"{cut} × {cut} mm";
         SizeText.Text = $"{ink} × {ink} mm · 边距 {edge} mm";
         var error = Core.Build(CurrentMode, Pattern, DeviceTypes.SelectedIndex,
-            IncludeGateway, Quality.IsOn, input, cabinet, CurrentMode == Mode.Device ? "" : Payload.Text);
+            IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device ? "" : Payload.Text);
+        if (error == null && Core.label_device_sizes() is int sizes && sizes >= 2)
+        {
+            MarkSize.Text = sizes == 2 ? "10 × 10 mm" : "10 / 14 mm";
+            SizeText.Text = sizes == 2 ? "7 × 7 mm · 边距 1.5 mm" : "7 / 10 mm · 边距 1.5 / 2 mm";
+        }
         page = Math.Max(0, Math.Min(page, Core.label_pages() - 1));
         Render(error);
     }
@@ -273,11 +278,9 @@ public sealed partial class MainWindow : Window
         if (CurrentMode == Mode.Marks) Modes.SelectedItem = Modes.Items[(int)Mode.Device];
         if (CurrentMode == Mode.Plate)
         {
-            string name = System.IO.Path.GetFileNameWithoutExtension(path);
-            string list = System.IO.Path.Join(System.IO.Path.GetDirectoryName(path), "柜门码.txt");
-            var numbers = Core.Read(list)?.Split(['\r', '\n'], StringSplitOptions.TrimEntries);
             Payload.Text = "";
-            Cabinet.Text = numbers != null && Array.IndexOf(numbers, name) >= 0 ? name : "";
+            TrayModel.Text = Core.ModelFor(path);
+            if (!IsCustom) Gateway.IsChecked = text.StartsWith("YT|GW|", StringComparison.Ordinal);
         }
         if (IsCustom) Rebuild();
         else ReplaceText(text);

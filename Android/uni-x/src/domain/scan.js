@@ -83,7 +83,7 @@ export function bindReader(instance,codecs,module,forkSlots){
     const geometry=new Float64Array(C.memory.buffer,C.slot_volume(),55)
     geometry.fill(0)
     geometry.set([width,height,focal])
-    mold.roi.forEach(({x,y,width,height},i)=>geometry.set([x,y,width,height],3+4*i))
+    mold.roi.forEach((r,i)=>{if(r)geometry.set([r.x,r.y,r.width,r.height],3+4*i)})
   }
 
   function readSlots(mold,targets){
@@ -146,13 +146,86 @@ export function bindReader(instance,codecs,module,forkSlots){
       }
       if(rotation)setMotion(rotation,lock.matrix,hints)
       const sharp=C.focus()
-      let rc=pause ? await runSteps(C.locate_step) : C.locate()
+      function guided(id,version){
+        if(!lock?.guides||id!==lock.cabinetId||version!==lock.cabinetVersion)return targets
+        const projection=rotation&&{rotation,matrix:lock.matrix}
+        return targets.map(t=>lock.guides[t.j]?{...t,guide:lock.guides[t.j],projection}:t)
+      }
+      // Tentative points are never inputs to calibration or the tray session.
+      function preview(id,version){
+        if(!source.preview)return
+        if(lock&&(id!==lock.cabinetId||version!==lock.cabinetVersion)){
+          source.preview([])
+          return
+        }
+        const dots=[]
+        mold.corners.forEach((_,i)=>{
+          const p=coordinates(C.detected(i))
+          if(p)dots.push([-1-i,...p])
+        })
+        if(dots.length)source.preview(dots)
+        return ({i,raw,multiple,point})=>{
+          const previous=anchors.find(a=>a.i===i)
+          if(multiple||previous&&raw&&raw!==previous.raw)source.preview([[i]])
+          else if(raw&&point)source.preview([[i,...point,raw]])
+        }
+      }
+      let rc,early
+      if(!pause&&forkSlots?.overlap&&C.external_tray_workerThread_x_int_function_result_previewProjection_x){
+        let pass=0,check
+        const advance=()=>rc=C.locate_step(pass++)
+        // Predictions only seed a conflict search on the current image.
+        // Every accepted range must agree with all four measured corners.
+        const compare=C.external_tray_workerThread_x_int_function_result_acceptObservation_x
+        const begin=async (id,version,points)=>{
+          const result=forkSlots.project(mold,width,source.gray,{id,version,points})
+          await Promise.resolve()
+          check={id,version,points,result}
+        }
+        const split=source.gray&&forkSlots.project&&compare
+        if(split&&lock?.matches){
+          const tracks=new Map(lock.matches.map(([i,x,y])=>[i,[x,y]]))
+          const points=mold.corners.flatMap((_,i)=>tracks.get(-1-i)??[])
+          if(points.length===8)await begin(lock.cabinetId,lock.cabinetVersion,points)
+        }
+        while(!advance()&&C.corner_mask()!==15){}
+        if(!rc&&C.external_tray_workerThread_x_int_function_result_previewProjection_x()){
+          const id=read(C.observed_cabinet(),markerCodec),version=C.observed_version()
+          const report=preview(id,version)
+          if(split&&!check&&pass<=8){
+            const points=mold.corners.flatMap((_,i)=>coordinates(C.detected(i)).slice(0,2))
+            await begin(id,version,points)
+          }
+          const verify=async (matrix,hasWork)=>{
+            if(check&&pass<=8&&id===check.id&&version===check.version){
+              while(pass<8&&!advance()){}
+              if(rc)return false
+              const distances=await check.result
+              if(distances instanceof Float64Array&&distances.length===4&&
+                 distances.every((d,i)=>compare(i,check.points[2*i],check.points[2*i+1],d)))pass=12
+            }
+            while(!advance()){
+              if(hasWork())await new Promise(resolve=>setTimeout(resolve,0))
+            }
+            if(rc!==1||id!==read(C.cabinet_id(),markerCodec)||version!==C.cabinet_version())return false
+            const final=new Float64Array(C.memory.buffer,C.slot_matrix(),9)
+            return matrix.every((value,i)=>Object.is(value,final[i]))
+          }
+          early=await forkSlots(module,C,mold,guided(id,version),readSlots,verify,report).catch(()=>null)
+          if(!early)source.preview?.([])
+        }
+        while(!rc)advance()
+        if(check)await check.result
+      }else rc=pause ? await runSteps(C.locate_step) : C.locate()
       const mask=C.corner_mask(),observations=mold.corners.map((_,i)=>coordinates(C.detected(i)))
       const corners=observations.filter(Boolean)
-      let tracked=false,matrix
-      if(rc===-1&&lock){
+      let tracked=false,matrix,matched=0
+      const issue=C.corner_issue()
+      if(lock&&(rc===-1||rc===-2&&issue===-3)){
         if(mask&&(read(C.observed_cabinet(),markerCodec)!==lock.cabinetId||C.observed_version()!==lock.cabinetVersion))
           return {sharp,rc:-2,batch:[],corners,size,mask,issue:-4}
+      }
+      if(rc===-1&&lock){
         const tracks=new Map((lock.matches??[]).map(([i,x,y])=>[i,[x,y]]))
         const pairs=[]
         mold.corners.forEach(({x,y},i)=>{
@@ -161,6 +234,7 @@ export function bindReader(instance,codecs,module,forkSlots){
         })
         for(const a of anchors){
           const p=hints.has(a)&&C.slot_match(hints.get(a))
+          if(p)matched|=1<<a.j
           const hit=coordinates(p)??tracks.get(a.i)
           if(hit)pairs.push({world:a.world,point:hit})
         }
@@ -175,28 +249,32 @@ export function bindReader(instance,codecs,module,forkSlots){
       if(rc===1&&source.gray)matrix=Array.from(new Float64Array(C.memory.buffer,C.slot_matrix(),9))
       let batch=[]
       if(rc===1){
-        if(lock?.guides&&cabinetId===lock.cabinetId&&cabinetVersion===lock.cabinetVersion){
-          const projection=rotation&&{rotation,matrix:lock.matrix}
-          targets=targets.map(t=>lock.guides[t.j]?{...t,guide:lock.guides[t.j],projection}:t)
-        }
+        targets=guided(cabinetId,cabinetVersion)
+        const report=!early&&preview(cabinetId,cabinetVersion)
         if(pause){
           for(const target of targets){
             await pause()
             batch.push(readSlot(mold,target))
+            report?.(batch[batch.length-1])
           }
         }else{
-          const parallel=forkSlots && await forkSlots(module,C,mold,targets,readSlots).catch(()=>null)
+          const parallel=early??(forkSlots && await forkSlots(module,C,mold,targets,readSlots,undefined,report).catch(()=>null))
           batch=parallel??readSlots(mold,targets)
         }
       }
       if(pause)await pause()
-      return {sharp,rc,batch,corners,size,matrix,tracked,mask,issue:C.corner_issue(),cabinetId,cabinetVersion}
+      return {sharp,rc,batch,corners,size,matrix,tracked,matched:tracked?matched:0,mask,issue,cabinetId,cabinetVersion}
     }finally{C.release_photo()}
   }
 
-  function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal,motion){
+  function scanLive(gray,width,height,mold,targets,pause,tag,lock,focal,motion,preview){
+    // Across a gap only fresh decoded identities can register the old plane.
+    if(lock?.detached){
+      lock={...lock,matches:undefined,guides:undefined}
+      motion=null
+    }
     const rotation=lock&&motion?.every(Number.isFinite)?relativeRotation(C,motion,width,height,focal):null
-    return scan({gray,width,height,focal},mold,targets,pause,lock,rotation)
+    return scan({gray,width,height,focal,preview},mold,targets,pause,lock,rotation)
   }
   return {C,read,put,scan,scanLive,setVolume,setMarkers,readSlots}
 }

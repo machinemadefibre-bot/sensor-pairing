@@ -88,16 +88,17 @@ for key,code in zip(("TL","TR","BR","BL"),cfg["anchors"],strict=True):
     anchors.append((key,code,obj))
 
 # All dimensions in cm. Corners follow the QR texture TL, TR, BR, BL.
-size=cfg.get("device_qr_mm",17)/10
+
 floor=layout["floor_z_mm"]/10
 focal=24*math.hypot(w,h)/math.hypot(36,24)
 uv=[(0,1),(1,1),(1,0),(0,0)]
 faces=[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)]
 
-def projected_part(slot,code,gw):
-    width,height=layout["gw_wh" if gw else "slot_wh"]
+def projected_part(slot,code):
+    size=code["outer_mm"]/10
+    width,height=layout["slot_wh"]
     half_x,half_y=width/20,height/20
-    r=layout["gw_r" if gw else "slot_r"]/10
+    r=layout["slot_r"]/10
     origin=center(slot,floor)
     # Uniform solid angle. Keep this normal through all fit retries.
     z=1-rng.random()
@@ -137,8 +138,8 @@ def projected_part(slot,code,gw):
     return dict(code=code,top=top,bottom=bottom,normal=normal,spin=spin)
 
 parts=[]
-for i,(slot,code) in enumerate(zip(layout["slots"],cfg["codes"],strict=True)):
-    parts.append(projected_part(slot,code,i==0))
+for slot,code in zip(layout["slots"],cfg["codes"],strict=True):
+    parts.append(projected_part(slot,code))
     print(f"STAGE drop 0 {len(parts)}/{len(cfg['codes'])}",flush=True)
 
 lighting=random.Random(f'light-{cfg["seed"]}')
@@ -217,11 +218,11 @@ for k,view in enumerate(cfg["views"]):
     distance,ratio=frame_board(axis,target,view["fill"])
     slots=[]
     for p in parts:
-        slots.append(dict(slot=p["code"]["slot"],text=p["code"]["text"],
+        slots.append(dict(slot=p["code"]["slot"],text=p["code"]["text"],outer_mm=p["code"]["outer_mm"],
                           corners=[project(v) for v in p["top"]],world_mm=[mm(v) for v in p["top"]],
                           base_mm=[mm(v) for v in p["bottom"]],height_mm=[10*(v.z-floor) for v in p["top"]],
                           normal=list(p["normal"]),top_normal_z=p["normal"].z,spin_rad=p["spin"]))
-    meta=dict(sampling=cfg.get("sampling","fixed"),batch_seed=cfg.get("batch_seed"),round_index=cfg.get("round_index",0),scene_mode="projected",device_qr_mm=size*10,gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
+    meta=dict(sampling=cfg.get("sampling","fixed"),batch_seed=cfg.get("batch_seed"),round_index=cfg.get("round_index",0),scene_mode="projected",device_qr_mm=cfg["device_qr_mm"],gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
     samples=s.cycles.samples
     s.render.resolution_x,s.render.resolution_y=240,320
     s.cycles.samples=2

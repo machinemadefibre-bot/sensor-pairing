@@ -3,6 +3,7 @@
 # dependencies = ["pillow==13.0.0", "qrcode==8.2"]
 # ///
 import argparse
+import csv
 import random
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
@@ -109,8 +110,8 @@ def prepare(args):
     layout = TRAY / 'layout.json'
     dims = json.loads(layout.read_text('utf8'))
 
-    def sticker(slot, text, size):
-        qr = qrcode.QRCode(border=0, box_size=18)
+    def sticker(slot, text, size, version=None):
+        qr = qrcode.QRCode(version=version, border=0, box_size=18)
         qr.add_data(text, optimize=0)
         ink = qr.make_image().get_image()
         pad = round(ink.width * size['quiet_mm'] / size['ink_mm'])
@@ -118,14 +119,21 @@ def prepare(args):
         label.paste(ink, (pad, pad))
         path = out / (slot + '.png')
         label.save(path)
-        return dict(slot=slot, path=str(path), text=text)
+        return dict(slot=slot, path=str(path), text=text, outer_mm=size["outer_mm"])
 
-    texts = (ROOT / '交付/制码工具/样张/12B.txt').read_text('utf-8-sig').splitlines()
-    codes = [sticker(k, t, dims['device_qr']) for k, t in zip(SPEC['slot_roi_json'], texts, strict=True)]
-    anchors = [sticker(k, f'V1:{k}:DEMO12', dims['anchor_qr']) for k in SPEC['corner_tags_json']]
+    rows = (ROOT / '交付/制码工具/样张/12B-贴纸.tsv').read_text('utf-8-sig').splitlines()
+    codes = []
+    for k, row in zip(SPEC['slot_roi_json'], rows, strict=True):
+        text, _, shape = row.partition('\t')
+        size = dict(ink_mm=7, quiet_mm=1.5, outer_mm=10) if shape.strip()=='卡扣' else dims['device_qr']
+        codes.append(sticker(k, text, size))
+    with (ROOT / '交付/项目制码数据/项目索引.csv').open(encoding='utf-8-sig', newline='') as index:
+        model = next(csv.DictReader(index))['柜型']
+    payload = f'{len(model.encode("utf-8"))}:{model}'
+    anchors = [sticker(k, f'V3:{k}:{payload}', dict(ink_mm=20, quiet_mm=3, outer_mm=26), version=3) for k in SPEC['corner_tags_json']]
     views = camera_views(args.seed, args.frames, args.sampling, args.batch_seed, args.round_index)
     config = dict(seed=args.seed, sampling=args.sampling, batch_seed=args.batch_seed,
-                  round_index=args.round_index, device_qr_mm=17, width=round(args.height * .75), height=args.height,
+                  round_index=args.round_index, device_qr_mm=dims["device_qr"]["outer_mm"], width=round(args.height * .75), height=args.height,
                   samples=args.samples, output=str(out), views=views, codes=codes, anchors=anchors,
                   layout=str(layout), stl=str(TRAY / '01 打印件/12P_V1.stl'))
     file = out / 'config.json'

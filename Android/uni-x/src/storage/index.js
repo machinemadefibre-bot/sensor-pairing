@@ -187,6 +187,12 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
     version++
     return true
   }
+  function roomCabinets(project_id,room_id) {
+    return rows(db,`SELECT c.cabinet_id,c.cabinet_no,c.cabinet_name FROM t_project_room p JOIN t_cabinet c USING(room_id)
+      JOIN local_record l USING(cabinet_id)
+      WHERE p.project_id=? AND p.room_id=? AND c.status IN ('paired','installed')
+      ORDER BY l.sort_index`,[project_id,room_id])
+  }
   function pending() {
     return rows(db,"SELECT event_id,cabinet_id,revision FROM local_outbox ORDER BY rowid")
   }
@@ -205,6 +211,6 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
     }
     return ok
   }
-  return {get state(){return state}, save,reload,revision,catalog,saveCatalog,pending,ack,
+  return {get state(){return state}, save,reload,revision,catalog,saveCatalog,roomCabinets,pending,ack,
     snapshot: ids => snapshot(db,ids), close: () => db.close()}
 }

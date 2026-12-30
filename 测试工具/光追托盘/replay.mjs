@@ -10,8 +10,8 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const src = path.join(android, 'uni-x/src')
 const spec = json(path.join(src, 'domain/defaults.json')).t_mold_spec[0]
 const names = Object.keys(spec.slot_roi_json)
-const mold = {corners:Object.values(spec.corner_tags_json),roi:Object.values(spec.slot_roi_json)}
-const targets = names.map((_,i)=>({i,j:i}))
+const mold = {corners:Object.values(spec.corner_tags_json),roi:[null,...Object.values(spec.slot_roi_json)]}
+const targets = names.map((_,i)=>({i:i+1,j:i+1}))
 const wasm = fs.readFileSync(path.join(android, 'assets/pair-simd.wasm'))
 async function scanSlots(module, core, mold, targets, readSlots) {
   const batch = []
@@ -20,7 +20,7 @@ async function scanSlots(module, core, mold, targets, readSlots) {
     batch.push(hit)
     if (hit.raw && !hit.multiple && hit.point) {
       const [x,y] = hit.point
-      console.log(JSON.stringify({hit:{slot:names[hit.i],x,y}}))
+      console.log(JSON.stringify({hit:{slot:names[hit.i-1],x,y}}))
     }
   }
   return batch
@@ -44,7 +44,7 @@ for (const [index] of config.views.entries()) {
   const ms = performance.now()-start
   const results = names.map((slot,i)=>{
     const expected = slots.find(s=>s.slot===slot).text
-    const {raw='',multiple=0,point=null} = batch.find(x=>x.i===i)??{}
+    const {raw='',multiple=0,point=null} = batch.find(x=>x.i===i+1)??{}
     const status = multiple?'multiple':!raw?'miss':raw===expected?'correct':
       slots.some(s=>s.text===raw)?'wrongSlot':'wrongCode'
     totals[status]++

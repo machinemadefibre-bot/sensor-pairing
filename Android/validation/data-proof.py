@@ -44,10 +44,12 @@ int main(void) {
 """
 for name in ("acquireImage","selectCommit","acceptReceipt"):
     proof=proof.replace("@"+name,symbol(name))
-for var,kind,unit in (("length","length","byte"),("page","length","byte"),("begin","offset","byte"),
-                      ("changed","count","element"),("mask","input","x"),("end","offset","byte"),
-                      ("gap","length","byte"),("action","result","x")):
-    proof=proof.replace("$"+var,"local_validation_callerThread_x_unsignedInt_value_"+kind+"_"+var+"_"+unit)
+for var,field in {
+    "length":"len_input_byte", "page":"len_page_byte", "begin":"off_pageBegin_byte",
+    "changed":"cnt_changedPage_page", "mask":"in_flagMask_bit", "end":"off_packetEnd_byte",
+    "gap":"len_inputGap_byte", "action":"res_commitAction_x"
+}.items():
+    proof=proof.replace("$"+var,"loc_proofStorage_call_x_uint_val_"+field)
 Path("proof.c").write_text(proof,encoding="utf8")
 for key,options in (("reach",["--cover","location"]),("proof",["--unwinding-assertions","--unsigned-overflow-check","--trace"])):
     with open(key+".txt","wb") as output:

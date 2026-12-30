@@ -10,7 +10,7 @@ export function scanFailure(result) {
     return (missing.length===4?"定位失败 · 未读到角标":"定位失败 · 未读到 "+missing.join("、"))+hint
   }
   if(issue===2)return "定位失败 · "+corners[result.issue]+" 重复或位置冲突"
-  return ["","","","定位失败 · 柜门信息不一致","定位失败 · 角标位置或方向错误",
+  return ["","","","定位失败 · 托盘信息不一致","定位失败 · 角标位置或方向错误",
     "定位失败 · 模具编号或角标不符","资源 · 图像缓冲不可用","识别 · 画面中有多个码","识别 · 未读到设备码"][issue]
 }
 
@@ -19,7 +19,7 @@ export function scanFailure(result) {
 function targetState(d,key,revision) {
   const ids=key==="all"?traySlots(d.pass):
     typeof key==="number"?[key]:[]
-  return JSON.stringify([revision,d.base,...ids.map(i=>[d.config[i],d.points[i]])])
+  return JSON.stringify([revision,d.base,key==="all"?d.cabinet_type:"",...ids.map(i=>[d.config[i],d.points[i]])])
 }
 const token=()=>fillRandom(new Uint32Array(4)).join("-")
 export function shotContext(d,key,revision){
@@ -28,6 +28,22 @@ export function shotContext(d,key,revision){
     target:targetState(d,key,revision),source:d.photos.join("/"),
     tag:token()
   }
+}
+// A physical slot may be used twice. Bind a camera return to the locked
+// cabinet revision, logical slot and device that launched it.
+export function installationContext(r,index,screen){
+  const {cabinet_id,revision,project,room,cabinet}=r
+  const {slot,id}=r.points[index]
+  return {key:"installation",tag:"install-"+token(),cabinet_id,revision,project,room,cabinet,
+    slot,device:id,screen}
+}
+export function installationTarget(records,a){
+  if(a?.key!=="installation")return null
+  const record=records.find(r=>r.cabinet_id===a.cabinet_id&&r.revision===a.revision&&
+    r.project===a.project&&r.room===a.room&&r.cabinet===a.cabinet)
+  if(!record)return null
+  const index=record.points.findIndex((p,i)=>i>0&&p.slot===a.slot&&p.id===a.device)
+  return index>0?{record,index}:null
 }
 // Physical layout normalization preserves the logical destination and edits.
 export function rebaseShots(state,revisions){
@@ -48,7 +64,7 @@ export function sameShot(a,d,revision){
     d.photos.length,d.points.length)
 }
 export function referenced(state,file){
-  return [state.draft,...state.paused,...state.records].some(r=>r.finish===file||r.photos.includes(file)||
+  return state.request?.preview===file||[state.draft,...state.paused,...state.records].some(r=>r.finish===file||r.photos.includes(file)||
     r.points?.some(p=>p?.installPhoto===file)) ||
     state.failed?.some(a=>a.file===file)
 }

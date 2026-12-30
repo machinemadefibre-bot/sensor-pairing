@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from uuid import uuid4
 
-SLOTS = ['GW'] + [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
+SLOTS = [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
 LIMIT = dict(pose=90, view=30, incidence=180)
 STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
 DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance distance_mm height energy lightX lightY lightZ lightAngle lightDistance irradiance scene_mode fill expected raw status unlocated'.split()
@@ -110,7 +110,7 @@ def observations(batch, issues):
                 heights = item.get('height_mm') or []
                 height = sum(heights)/4 if len(heights)==4 else None
                 yield dict(round=folder.name, seed=seed, sampling=cfg.get('sampling','fixed'), frame=name, slot=slot,
-                           device='gateway' if slot=='GW' else 'sensor', **angles,
+                           device='sensor', **angles,
                            view=meta['theta'], height=height, distance=meta.get('distance_mm'), scene_mode=meta.get('scene_mode'), phi=meta.get('phi'),
                            distance_mm=meta.get('distance_mm'), fill=meta.get('actual_fill'),
                            graySha256=f.get('graySha256'), wasmSha256=report.get('wasmSha256'),
@@ -236,7 +236,7 @@ def matched_layers(rows, axis):
                 continue
             controls['lamp'] = (int(r[key]//step),int(r['lightDistance']//250))
         slot = r['slot']
-        zone = 'GW' if slot=='GW' else 'middle' if slot.startswith('B') else 'outer'
+        zone = 'middle' if slot.startswith('B') else 'outer'
         stratum = (zone,r['device'],r.get('sampling'),r.get('scene_mode'),r.get('wasmSha256'),
                    *controls.values())
         group = tuple(v for k in targets for v in interval(k,r[k]))
@@ -347,12 +347,12 @@ def summarize(batch, output=None):
     issues = []
     rows = list(observations(batch, issues))
     result = {key:curves(r for r in rows if key=='all' or r['device']==key)
-              for key in ('sensor','gateway','all')}
+              for key in ('sensor','all')}
     export(out/'angles.csv',FIELDS,(dict(device=k,axis=a,**row) for k,data in result.items()
                                        for a,groups in data.items() for row in groups))
     export(out/'observations.csv',DETAIL,rows)
     duplicates = sum(msg.endswith(': duplicate') for msg in issues)
-    result['missingByAxis'] = {key: {axis:sum(r.get(axis) is None for r in rows if key=='all' or r['device']==key) for axis in AXES} for key in ('sensor','gateway','all')}
+    result['missingByAxis'] = {key: {axis:sum(r.get(axis) is None for r in rows if key=='all' or r['device']==key) for axis in AXES} for key in ('sensor','all')}
     result['sampling'] = {mode: sorted({r['round'] for r in rows if r['sampling']==mode}) for mode in sorted({r['sampling'] for r in rows})}
     result.update(issues=issues,missing=len(issues)-duplicates,duplicates=duplicates,
                   observations=len(rows),rounds=len({r['seed'] for r in rows}))

@@ -1,19 +1,19 @@
 # Android 配对端
 
-Android 2.0.0（43），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，按柜和逻辑点位保存 SQLite 台账。
+Android 2.0.20（65），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，点「确认配对」后按柜和逻辑点位保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
 
 ## 代码入口
 
 | 环节 | 文件与职责 |
 | --- | --- |
-| 宿主 | [Main.java](app/Main.java) 加载 WebView 并提供文件接口。`LiveCamera.java` 采集画面，`Gyro.java` 提供姿态，`DatabaseFile.java` 写台账。 |
+| 宿主 | [Main.java](app/Main.java) 加载 WebView 并提供文件接口。`LiveCamera.java` 采集画面，`CodeTrack.java` 逐帧匹配已读码的位置，`DatabaseFile.java` 写台账。 |
 | 页面 | [station.uts](uni-x/src/pages/pair/station.uts) 调度配对流程。[defaults.json](uni-x/src/domain/defaults.json) 定义模具、槽位、模板和码制。 |
-| 扫码 | [scan.worker.js](uni-x/src/platform/scan.worker.js) 接收灰度帧或照片，[scan.js](uni-x/src/domain/scan.js) 调用 `engine/vision.c`。`registration.c` 拟合轨迹，`live.c` 判断跟踪和跨帧冲突。 |
+| 扫码 | [scan.worker.js](uni-x/src/platform/scan.worker.js) 接收灰度帧或照片，[scan.js](uni-x/src/domain/scan.js) 调用 `engine/vision.c`。[slots.js](uni-x/src/platform/slots.js) 在定位复核期间并行读取槽位，复核通过后才采用结果。`registration.c` 拟合轨迹，`live.c` 判断跟踪和跨帧冲突。 |
 | 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。第二盘物理 A1 对应逻辑 A5。 |
 | 台账 | [storage/index.js](uni-x/src/storage/index.js) 管理 SQL 事务与恢复。`engine/storage.c` 判断提交和回执，编码差量页与 CRC。详见[存储格式](数据存储.md)。 |
 | 导出 | [export.js](uni-x/src/platform/export.js) 整理字段并序列化 JSON。`engine/workbook.c` 输出文件名、CSV 和 OOXML 工作表。 |
 
-[wasm.py](wasm.py) 编译 `engine/*.c` 与 `vendor/quirc/*.c`，合并脚本中的导出项和 `engine/*.exports`，生成 `assets/pair.wasm` 与 `assets/pair-simd.wasm`。微信加载入口为 [createWechatReader](uni-x/src/platform/wechat.js)，按[扫码接入](扫码接入.md)注入宿主服务。
+[wasm.py](wasm.py) 编译 `engine/*.c` 与 `vendor/quirc/*.c`，合并脚本中的导出项和 `engine/*.exports`，生成 `assets/pair.wasm` 与 `assets/pair-simd.wasm`。微信加载入口 [createWechatReader](uni-x/src/platform/wechat.js) 默认优先加载 SIMD 版，加载、编译或实例化失败时回退到标量版。路径配置与宿主服务注入见[扫码接入](扫码接入.md)。
 
 ## 构建与回放
 

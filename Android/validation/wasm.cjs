@@ -25,7 +25,7 @@ for(const f of process.argv.slice(3)){
     assert(e.push_rows(n));
   }
   if(name==="tagonly")assert.equal(read(e.single()),"");
-  else if(["one","wide-one"].includes(name))assert.equal(read(e.single()),expect[1]);
+  else if(["one","wide-one"].includes(name))assert.equal(read(e.single()),expect[0]);
   else if(name==="url")assert.equal(read(e.single()),"https://a/?sn=ABCDEF2600123456789&type=S1");
   else if(["two","near-two","low-one","normal-one"].includes(name)){assert.equal(read(e.single()),"");assert(e.multiple());}
   else if(["bad","blank","mirror"].includes(name))assert(e.locate()<0);
@@ -34,14 +34,14 @@ for(const f of process.argv.slice(3)){
     assert.equal(e.corner_mask(),name==="clipped"?14:15,name);
     e.begin_pair();
     Object.values(plan.slot_mapping_json).forEach(({device_type},i)=>assert(e.set_target(i+1,Number(device_type.slice(1)))));
-    for(let i=0;i<13;i++) {
-      let {x,y,width,height}=Object.values(spec.slot_roi_json)[i];
+    for(let i=1;i<=12;i++) {
+      let {x,y,width,height}=Object.values(spec.slot_roi_json)[i-1];
       let value=read(e.read_slot(i,x,y,width,height));
       if((name==="double" && i<2)||(name==="low" && i===1)){
          assert.equal(value,"");assert(e.multiple());
          e.mark_multiple(i);assert.equal(e.status(i),7);continue;
       }
-      assert.equal(value,(name==="gap"&&i===5)||(name==="low"&&i===0)?"":expect[i],name+" "+i+" "+value);
+      assert.equal(value,(name==="gap"&&i===5)?"":expect[i-1],name+" "+i+" "+value);
       Buffer.from(e.memory.buffer).write(value+"\0",e.input());e.assign(i,0,-1);
     }
     assert.equal(e.complete(),["gap","double","low"].includes(name)?0:12);

@@ -1,0 +1,26 @@
+<template>
+  <view class="row foot">
+    <view v-if="point.installPhoto" class="tool" aria-label="查看安装照片" data-go="installPreview" @click="emit('action','installPreview')">
+      <image class="installedPhoto" :src="'/'+point.installPhoto" mode="aspectFill"/>
+    </view>
+    <button class="secondary grow" data-go="installPhoto" @click="emit('action','installPhoto')">{{point.installPhoto?'重拍':'拍照记录'}}</button>
+    <button v-if="point.unavailable" class="plain cannotShoot" data-go="installReset" @click="emit('action','installReset')">
+      <text class="miss">无法拍摄</text><text>撤销标记</text>
+    </button>
+    <button v-else class="plain cannotShoot" data-go="installUnavailable" @click="emit('action','installUnavailable')">无法拍摄</button>
+  </view>
+</template>
+<script setup lang="uts">
+defineProps<{point:any}>()
+const emit=defineEmits(['action'])
+</script>
+<style>
+.foot{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.secondary,.cannotShoot{display:flex;align-items:center;justify-content:center;min-height:56px;margin:0;border:none;border-radius:var(--pill);padding:10px 12px;line-height:1.35;font-size:18px;font-weight:600;background:var(--alt);color:var(--ink);touch-action:manipulation}
+.secondary{flex:1 1 4em;min-width:0}
+.cannotShoot{min-height:48px;font-size:15px;padding:6px 8px;flex-direction:column;background:transparent;color:var(--main)}
+.miss{color:var(--warn)}
+.tool,.installedPhoto{width:50px;height:50px;border-radius:10px}
+.secondary::after,.cannotShoot::after{border:none}
+.secondary:active,.cannotShoot:active,.tool:active{opacity:.72}
+</style>

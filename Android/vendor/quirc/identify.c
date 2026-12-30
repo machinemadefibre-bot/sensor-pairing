@@ -24,6 +24,9 @@
 #include <math.h>
 #endif // QUIRC_USE_TGMATH
 #include "quirc_internal.h"
+#if defined(__wasm_simd128__) && QUIRC_MAX_REGIONS >= UINT8_MAX
+#include <wasm_simd128.h>
+#endif
 
 /************************************************************************
  * Linear algebra routines
@@ -145,6 +148,13 @@ static void flood_fill_line(struct quirc *q, int x, int y,
 	left = x;
 	right = x;
 
+#if defined(__wasm_simd128__) && QUIRC_MAX_REGIONS >= UINT8_MAX
+	const v128_t local_grid_workerThread_x_v128T_const_input_region_x = wasm_i16x8_splat(from);
+	while (left >= 8 && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + left - 8), local_grid_workerThread_x_v128T_const_input_region_x)))
+		left -= 8;
+	while (right + 8 < q->w && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + right + 1), local_grid_workerThread_x_v128T_const_input_region_x)))
+		right += 8;
+#endif
 	while (left > 0 && row[left - 1] == from)
 		left--;
 
@@ -180,6 +190,12 @@ static struct quirc_flood_fill_vars *flood_fill_call_next(
 	}
 
 	while (*leftp <= vars->right) {
+#if defined(__wasm_simd128__) && QUIRC_MAX_REGIONS >= UINT8_MAX
+		if (*leftp + 7 <= vars->right && !wasm_v128_any_true(wasm_i16x8_eq(wasm_v128_load(row + *leftp), wasm_i16x8_splat(from)))) {
+			*leftp += 8;
+			continue;
+		}
+#endif
 		if (row[*leftp] == from) {
 			struct quirc_flood_fill_vars *next_vars;
 			int next_left;
@@ -775,15 +791,21 @@ static int fitness_apat(const struct quirc *q, int index, int cx, int cy)
 		fitness_ring(q, index, cx, cy, 2);
 }
 
-static int fitness_capstone(const struct quirc *q, int index, int x, int y)
+/* Check the outer ring first. Each remaining ring has nonnegative
+ * loss, so a losing transform cannot become a strict improvement. */
+static int int_grid_wrk_calculate_finderLoss_x_x_int_x(const struct quirc *prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, int prm_grid_wrk_x_int_val_idx_grid_elem, int prm_grid_wrk_x_int_val_in_horizontal_module, int prm_grid_wrk_x_int_val_in_vertical_module,
+		int prm_grid_wrk_x_int_val_in_budget_x)
 {
-	x += 3;
-	y += 3;
-
-	return fitness_cell(q, index, x, y) +
-		fitness_ring(q, index, x, y, 1) -
-		fitness_ring(q, index, x, y, 2) +
-		fitness_ring(q, index, x, y, 3);
+	int loc_grid_wrk_x_int_val_stat_loss_x;
+	prm_grid_wrk_x_int_val_in_horizontal_module += 3;
+	prm_grid_wrk_x_int_val_in_vertical_module += 3;
+	loc_grid_wrk_x_int_val_stat_loss_x = 24 * 9 - fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 3);
+	if (loc_grid_wrk_x_int_val_stat_loss_x >= prm_grid_wrk_x_int_val_in_budget_x)
+		return loc_grid_wrk_x_int_val_stat_loss_x;
+	loc_grid_wrk_x_int_val_stat_loss_x += 16 * 9 + fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 2);
+	if (loc_grid_wrk_x_int_val_stat_loss_x >= prm_grid_wrk_x_int_val_in_budget_x)
+		return loc_grid_wrk_x_int_val_stat_loss_x;
+	return loc_grid_wrk_x_int_val_stat_loss_x + 9 * 9 - fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 1) - fitness_cell(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module);
 }
 
 /* Subtract the original signed fitness from its fixed maximum. Each of
@@ -800,7 +822,7 @@ static int fitness_loss(const struct quirc *q, int index, int best)
 	int ap_count;
 
 	/* Check the timing pattern */
-	for (i = 0; i < qr->grid_size - 14; i++) {
+	for (i = qr->grid_size - 15; i >= 0; i--) {
 		int expect = (i & 1) ? 1 : -1;
 
 		loss += 18 - expect * (fitness_cell(q, index, i + 7, 6) +
@@ -811,13 +833,13 @@ static int fitness_loss(const struct quirc *q, int index, int best)
 
 	/* Each capstone covers 7 x 7 cells. */
 	int far = qr->grid_size - 7;
-	loss += 49 * 9 - fitness_capstone(q, index, far, 0);
+	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, far, 0, best - loss);
 	if (loss >= best)
 		return loss;
-	loss += 49 * 9 - fitness_capstone(q, index, 0, far);
+	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, 0, far, best - loss);
 	if (loss >= best)
 		return loss;
-	loss += 49 * 9 - fitness_capstone(q, index, 0, 0);
+	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, 0, 0, best - loss);
 	if (loss >= best)
 		return loss;
 
@@ -1059,36 +1081,36 @@ struct neighbour_list {
     /* In a tray, adjacent symbols also form convincing squares. Keep all
        short arms and the nearest aligned finder on each axis, even when a
        dense QR puts it beyond the usual span. Close-ups use every pair. */
-static quirc_float_t internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(
-    const struct neighbour_list *parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x,
-    unsigned parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules)
+static quirc_float_t int_grid_wrk_get_finderArm_x_x_quircFloatT_module(
+    const struct neighbour_list *prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x,
+    unsigned prm_grid_wrk_x_uint_val_span_prior_module)
 {
-    if (!parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules) return INFINITY;
-    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules = INFINITY;
-    for (int local_grid_workerThread_owned_int_value_index_n_x=0;
-         local_grid_workerThread_owned_int_value_index_n_x<parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x->count;
-         local_grid_workerThread_owned_int_value_index_n_x++)
-        local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules = fmin(
-            local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules,
-            parameter_grid_workerThread_borrowed_list_ptrConst_axis_candidates_x->n[local_grid_workerThread_owned_int_value_index_n_x].distance);
-    return fmax(local_grid_workerThread_owned_quircFloat_value_distance_nearest_modules,parameter_grid_workerThread_owned_unsignedInt_value_span_prior_modules);
+    if (!prm_grid_wrk_x_uint_val_span_prior_module) return INFINITY;
+    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_nearest_module = INFINITY;
+    for (int loc_grid_wrk_x_int_val_idx_neighborIndex_elem=0;
+         loc_grid_wrk_x_int_val_idx_neighborIndex_elem<prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x->count;
+         loc_grid_wrk_x_int_val_idx_neighborIndex_elem++)
+        loc_grid_wrk_x_quircFloatT_val_distance_nearest_module = fmin(
+            loc_grid_wrk_x_quircFloatT_val_distance_nearest_module,
+            prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x->n[loc_grid_wrk_x_int_val_idx_neighborIndex_elem].distance);
+    return fmax(loc_grid_wrk_x_quircFloatT_val_distance_nearest_module,prm_grid_wrk_x_uint_val_span_prior_module);
 }
 
 static void test_neighbours(struct quirc *q, int i,
 			    const struct neighbour_list *hlist,
 			    const struct neighbour_list *vlist)
 {
-    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_h_modules =
-        internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(hlist,q->finder_span);
-    quirc_float_t local_grid_workerThread_owned_quircFloat_value_distance_v_modules =
-        internal_grid_workerThread_owned_quircFloat_function_limit_arm_modules(vlist,q->finder_span);
+    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_horizontalDistance_module =
+        int_grid_wrk_get_finderArm_x_x_quircFloatT_module(hlist,q->finder_span);
+    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_verticalDistance_module =
+        int_grid_wrk_get_finderArm_x_x_quircFloatT_module(vlist,q->finder_span);
 	/* Test each possible grouping */
 	for (int j = 0; j < hlist->count; j++) {
 		const struct neighbour *hn = &hlist->n[j];
-		if (hn->distance > local_grid_workerThread_owned_quircFloat_value_distance_h_modules) continue;
+		if (hn->distance > loc_grid_wrk_x_quircFloatT_val_distance_horizontalDistance_module) continue;
 		for (int k = 0; k < vlist->count; k++) {
 			const struct neighbour *vn = &vlist->n[k];
-			if (vn->distance > local_grid_workerThread_owned_quircFloat_value_distance_v_modules) continue;
+			if (vn->distance > loc_grid_wrk_x_quircFloatT_val_distance_verticalDistance_module) continue;
 			quirc_float_t squareness = fabs((quirc_float_t)1.0 - hn->distance / vn->distance);
 			if (squareness < (quirc_float_t)0.2)
 				record_qr_grid(q, hn->index, i, vn->index);

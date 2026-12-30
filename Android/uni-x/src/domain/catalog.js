@@ -1,4 +1,4 @@
-import {pairing,markerVersion,cabinetFields} from "./pairing.js"
+import {pairing,markerVersion,trayFields} from "./pairing.js"
 import {normalizeCatalog} from "../contracts/catalog.js"
 /* Runtime projection of the three configuration tables. Input and output are
    plain data except for the compiled matchers, which never go into storage. */
@@ -6,36 +6,30 @@ const keys={t_mold_spec:"mold_code",t_point_template:"template_id",t_qr_rule:"ru
 export const kinds=["","S1","S2","S3","S4","GW"]
 export const typeNames=["待核验","触头型(S1)","表带型(S2)","母排型(S3)","温湿度型(S4)","采集器(GW)"]
 const markers=["TL","TR","BR","BL"]
-export function doorIdentity(text){
-  const doorVersion=markerVersion(text)
-  return doorVersion>0?{doorVersion,doorTag:text.slice(6)}:null
+export function isDoorMarker(text){
+  return markerVersion(text)!==0||/^MOLD[|:]/.test(text)
 }
-export function isDoorMarker(text){return markerVersion(text)!==0}
-function extendedCabinet(body,decode){
-  const fields=cabinetFields(body)
-  if(!fields?.cabinet.trim())return null
-  const {cabinet,extension}=fields
-  const id=decode(extension,{version:2,cabinet})
-  return id?.cabinet===cabinet?id:null
+export function trayError(payload,version,current){
+  if(!current.cabinet)return "请先选柜"
+  if(!payload&&!version)return ""
+  const type=version===3&&trayFields(payload)?.type.trim()
+  if(!type)return "托盘角标格式错误"
+  const expected=current.cabinet_type?.trim()
+  return expected&&expected!==type?"柜型不符 · 托盘 "+type+" · 当前 "+expected:""
 }
-export function cabinetFromCode(payload,decode,rows,current,single,version=1){
-  const marker=single?markerVersion(payload):0
-  if(marker<0)return {error:"角标格式错误"}
-  if(marker){
-    version=marker
-    payload=payload.slice(6)
-  }
-  const id=version===2?extendedCabinet(payload,decode):decode(payload)
+export function cabinetFromCode(payload,decode,rows,current){
+  if(isDoorMarker(payload))return {error:"请扫描柜门码"}
+  const id=decode(payload)
   if(!id?.cabinet)return {error:"柜门码无效"}
   const matches=r=>pairing.matchCabinet(r.cabinet===id.cabinet,!!id.project,r.project===id.project,!!id.room,r.room===id.room)
-  const selection=pairing.currentCabinet(!!current.cabinet,single,current.photos.length,matches(current))
+  const selection=pairing.currentCabinet(!!current.cabinet,true,current.photos.length,matches(current))
   if(selection)return selection>0?{form:current}:{error:"柜号不符 · "+id.cabinet}
   let found,ambiguous=false
   for(const row of rows)if(matches(row)){
     if(found&&(found.project!==row.project||found.room!==row.room))ambiguous=true
     found=row
   }
-  switch(pairing.resolveCabinet(single,marker,!!found,ambiguous)){
+  switch(pairing.resolveCabinet(true,false,!!found,ambiguous)){
     case -2:return {error:"柜号重复，请先选柜"}
     case -1:return {error:"请先录入 · "+id.cabinet}
     case 1:return {form:found}
@@ -63,7 +57,7 @@ function loadMold(row){
     const {x,y,width,height}=r
     requireValue(pairing.validRegion(w,h,numeric(x),numeric(y),numeric(width),numeric(height)),key)
   }
-  requireValue(roi[0],key)
+
   return {key,roi,corners,rows,cols}
 }
 // A point template controls labels, types and addresses. The printed tray

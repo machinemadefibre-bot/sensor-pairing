@@ -19,9 +19,9 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
    const url=new URL(route.request().url());if(url.origin!=="https://appassets.androidplatform.net"){errors.push(url.origin);return route.abort();}const name=url.pathname.slice(1);
    const core=/^pair(-simd)?\.wasm$/.test(name)
    if(name.startsWith("live/"))return route.fulfill({body:gray,contentType:"application/octet-stream"})
-   if(!core&&!name.match(/^(assets\/|static\/|index.html|fixture.jpg|retry.jpg)/)){ console.log("INTERCEPTED",route.request().url()); return route.abort();}
+   if(!core&&!name.match(/^(assets\/|static\/|index.html|fixture.*\.jpg|retry.jpg)/)){ console.log("INTERCEPTED",route.request().url()); return route.abort();}
    if(name==="retry.jpg")return route.fulfill({path:path.join(out,"retry.jpg"),contentType:"image/jpeg"})
-   return route.fulfill({path:name==="fixture.jpg"?png:core&&!process.env.PAIR_WEB?path.join(base,"assets",name):path.join(web,name)});
+   return route.fulfill({path:name.startsWith("fixture")?png:core&&!process.env.PAIR_WEB?path.join(base,"assets",name):path.join(web,name)});
  });
  await page.addInitScript(()=>{window.Host={
     ready(){},
@@ -30,6 +30,7 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
     save(name,type,contents){window.download={name,type,contents};},discard(file){window.dropped=file},savePhoto(file){window.chosen=file},
     choose(text,tag){setTimeout(()=>received(window.albumFile||"fixture.jpg",tag),0)},
     capture(one,tag){window.liveTag=tag;window.results=[]},
+    photograph(tag){setTimeout(()=>received("fixture-install.jpg",tag),0)},
     liveResult(tag,id,points,action,caption){
       window.results.push([id,JSON.parse(points).length,action,caption]);
       if(action==="done"){liveStop(tag);received("fixture.jpg",tag,id)}
@@ -78,6 +79,14 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
  await click("photo");
  await page.evaluate(()=>liveFrame(window.liveTag,1,1440,1920));
  assert.deepEqual(await page.evaluate(()=>window.results),[[1,17,"done","AH01"]]);
+ await click("confirm");
+ await page.waitForSelector('[data-go="startGuide"]');
+ assert.match(await page.innerText(".sheet"),/已锁定/);
+ await shot("locked-dark");await click("startGuide");
+ await click("installPhoto");await click("installUse");
+ await click("installPreview");await page.waitForSelector('[data-go="savePhoto"]');
+ await page.evaluate(()=>window.back());
+ await click("installed");await page.evaluate(()=>window.back());
  await page.waitForSelector('[data-go="details"]');
  await shot("saved-dark");
  await page.emulateMedia({colorScheme:"light"});await page.waitForTimeout(300);await shot("saved");
@@ -90,9 +99,8 @@ const [,a1,b1]=fs.readFileSync(png.replace(/\.png$/i,".txt"),"utf8").split(/\r?\
  const first=page.locator('[data-go="check:1"]');
  assert.ok((await first.innerText()).includes(b1.slice(-4)));
  await click("check:1");await field("raw",a1);await click("apply");
- await click("correct");
- assert.equal(await page.locator(".grid .ok").count(),12);
- for(const i of [1,2])assert.ok((await page.locator('[data-go="check:'+i+'"]').innerText()).includes(a1.slice(-4)));
+ assert.equal(await page.locator(".grid .ok").count(),10);
+ for(const i of [1,2])assert.match(await page.locator('[data-go="check:'+i+'"]').innerText(),/编号重复/);
  await click("check:1");await field("raw",b1);await click("apply");
  await click("correct");await click("swap");await click("exchange");await click("back");
  await click("export");await click("write:0");

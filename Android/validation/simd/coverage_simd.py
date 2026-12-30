@@ -11,9 +11,9 @@ def instrument(root,out):
             def edge(term):
                 index=len(edges)
                 edges.append(f'{unit}:{j+1} {term}')
-                return f'take_edge({index},({term}))'
+                return f'int_testVector_call_record_branch_x_x_int_x({index},({term}))'
             if unit=='vision.c':
-                if re.search(r'^[^ /#].*?\b(push_rows|sample|denoise|local_filter|extract|map|rectify)\([^;]*\)\s*\{',line):
+                if re.search(r'^[^ /#].*?\b(push_rows|int_vision_wrk_sample_pixel_x_x_u8_x|int_vision_wrk_denoise_image_x_x_void_x|int_vision_wrk_filter_localNeighborhood_x_x_void_x|int_vision_wrk_extract_region_x_x_void_x|int_vision_wrk_map_point_x_x_point_px|int_vision_wrk_rectify_image_x_x_void_x)\([^;]*\)\s*\{',line):
                     active=True
                 if line.startswith('}'):
                     active=False
@@ -40,14 +40,14 @@ def instrument(root,out):
                 test=''.join(parts)
                 line=line[:begin]+('!('+test+')' if invert else test)+line[end:]
             if '?' in line:
-                pattern=r'(level<0|level>255|add|kind==UNBIASED|kind==LOW_CONTRAST|y\+r<h|y>r|x\+r<w|x>r|kind==SHARPEN|\(v\+bias\)\*area < sum)(?=\s*\?)'
+                pattern=r'(\(\w+\+\w+\)\*\w+ < \w+|\w+\+\w+<\w+|\w+(?:[<>=]+\w+)?)(?=\s*\?)'
                 line,n=re.subn(pattern,lambda m:edge(m[0]),line)
                 assert n==line.count('?'),line
             code[j]=line
         path.write_text('\n'.join(code)+'\n',encoding='utf8')
     st=root/'stages.c'
-    st.write_text(f'static unsigned int tally[{len(edges)}][2];\n'+
-                  'static int take_edge(int n,int hit) { tally[n][!!hit]++; return !!hit; }\n'+
-                  'unsigned int *branches(void) { return &tally[0][0]; }\n'+
+    st.write_text(f'static unsigned int int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[{len(edges)}][2];\n'+
+                  'static int int_testVector_call_record_branch_x_x_int_x(int prm_testVector_call_x_int_val_idx_branch_elem,int prm_testVector_call_x_int_val_flag_isTaken_x) { int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[prm_testVector_call_x_int_val_idx_branch_elem][!!prm_testVector_call_x_int_val_flag_isTaken_x]++; return !!prm_testVector_call_x_int_val_flag_isTaken_x; }\n'+
+                  'unsigned int *branches(void) { return &int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[0][0]; }\n'+
                   st.read_text(encoding='utf8'),encoding='utf8')
     (out/'edges.json').write_text(json.dumps(edges,indent=2),encoding='utf8')

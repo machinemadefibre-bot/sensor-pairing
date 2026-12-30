@@ -5,9 +5,9 @@ if errorlevel 1 exit /b 1
 cd /d "%~dp0..\.."
 if not exist out\simd mkdir out\simd
 set check=cbmc --32 -Iengine -DQUIRC_MAX_REGIONS=2048 -Ivendor -Ivendor/quirc --drop-unused-functions --unwind 6
-call :prove bits validation\simd\proof.c verify_bits
+call :prove bits validation\simd\proof.c ext_proofVector_call_validate_pixelArithmetic_x_x_void_x
 if errorlevel 1 exit /b 1
-call :prove filter validation\filter-proof.c verify_filter
+call :prove filter validation\filter-proof.c ext_proofFilter_call_validate_filter_x_x_void_x
 exit /b %errorlevel%
 :prove
 %check% %2 --function %3 --cover location > "out\simd\%1-reach.txt"

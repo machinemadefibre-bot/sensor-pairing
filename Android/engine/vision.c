@@ -9,799 +9,854 @@
 #include <limits.h>
 
 /* One photo at a time. Reuse the input stripe, decoder and working area across ROIs. */
-typedef struct { double x, y; } Point;
-static struct quirc *qr;
-static uint8_t *gray, *stripe, *work;
-static unsigned width, height, loaded;
-static unsigned source_x, source_y;
-static int qw, qh, fatal, calibrated, issue;
-static unsigned count;
+typedef struct { double fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x, fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x; } file_vision_any_x_recPoint_val_als_point_x;
+static struct quirc *int_vision_wrk_own_recQuirc_ptr_stat_decoder_x;
+static uint8_t *int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px, *int_vision_wrk_own_u8_ptr_stat_stripe_px, *int_vision_wrk_own_u8_ptr_stat_work_px;
+static unsigned int_vision_wrk_x_uint_val_dim_width_px, int_vision_wrk_x_uint_val_dim_height_px, int_vision_wrk_x_uint_val_cnt_loadedRow_row;
+static unsigned int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px, int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px;
+static int int_vision_wrk_x_int_val_dim_decoderWidth_px, int_vision_wrk_x_int_val_dim_decoderHeight_px, int_vision_wrk_x_int_val_err_fatalError_x, int_vision_wrk_x_int_val_flag_isCalibrated_x, int_vision_wrk_x_int_val_stat_issue_x;
+static unsigned int_vision_wrk_x_uint_val_mask_cornerPresence_bit;
 /* TL TR BR BL in bits 0..3. Issue: -1 none, -2 foreign mold, -3 geometry, -4 mixed cabinets,
    0..3 repeated or inconsistent corner. Only valid after locate(). */
-unsigned corner_mask(void) {return count;}
-int corner_issue(void) {return issue;}
-static unsigned capacity;
-static Point corner[4], metric[4];
-static char markers[4][QUIRC_MAX_PAYLOAD+1];
+unsigned corner_mask(void) {return int_vision_wrk_x_uint_val_mask_cornerPresence_bit;}
+int corner_issue(void) {return int_vision_wrk_x_int_val_stat_issue_x;}
+static unsigned int_vision_wrk_x_uint_val_cap_workBuffer_px;
+static file_vision_any_x_recPoint_val_als_point_x int_vision_wrk_own_point_arr4_stat_corner_px[4], int_vision_wrk_own_point_arr4_stat_metricCorner_mm[4];
+static double int_tray_wrk_own_dbl_arr4_len_displacement_px[4];
+static char int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[4][QUIRC_MAX_PAYLOAD+1];
 extern char *input(void);
-typedef double Matrix[3][3];
-static Matrix project;
-static char code[QUIRC_MAX_PAYLOAD+1];
-static int ambiguity;
-static double label_radius;
-static Point internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[4];
-static int internal_tray_workerThread_owned_int_value_state_closeUp_x;
-static int internal_tray_workerThread_owned_int_value_version_protocol_x;
-static char internal_tray_workerThread_owned_char_array_identity_door_x[QUIRC_MAX_PAYLOAD+1];
+typedef double file_vision_any_x_dbl_arr3Arr3_als_matrix_x[3][3];
+static file_vision_any_x_dbl_arr3Arr3_als_matrix_x int_vision_wrk_x_matrix_val_stat_projectionMatrix_x;
+static char int_vision_wrk_own_char_arr8897_stat_code_byte[QUIRC_MAX_PAYLOAD+1];
+static int int_vision_wrk_x_int_val_flag_isAmbiguous_x;
+static double int_vision_wrk_x_dbl_val_stat_labelRadius_px;
+static file_vision_any_x_recPoint_val_als_point_x int_tray_wrk_own_point_arr4_geometry_vertexList_px[4];
+static int int_tray_wrk_x_int_val_flag_isCloseUp_x;
+static int int_tray_wrk_x_int_val_version_protocol_x;
+static char int_tray_wrk_own_char_arr8897_identity_door_byte[QUIRC_MAX_PAYLOAD+1];
 /* Positions in the full, unrotated source frame. The matching radius
    is a quarter diagonal of the decoded symbol, excluding quiet zones. */
-typedef struct {double x,y,radius;} Detection;
-static Detection observed, markers_seen[4];
-static double internal_motion_workerThread_owned_double_array57_state_projection_x[57];
+typedef struct {double fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,fld_vision_wrk_x_dbl_val_dim_radius_x;} file_vision_any_x_recDetection_val_als_detection_x;
+static file_vision_any_x_recDetection_val_als_detection_x int_vision_wrk_x_detection_val_stat_observed_x, int_vision_wrk_own_detection_arr4_stat_observedMarkerList_x[4];
+static double int_motion_wrk_own_dbl_arr57_stat_projection_x[57];
 
 /* Only the codes explicitly registered for this frame participate. A
    second physical copy of the same payload makes it unusable as an
    identity match, without affecting independent slot reads. */
-static char internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[13][QUIRC_MAX_PAYLOAD+1];
-static Detection internal_tray_workerThread_owned_detection_array13_result_center_pixel[13];
-static int internal_tray_workerThread_owned_int_value_count_reference_element;
+static char int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[13][QUIRC_MAX_PAYLOAD+1];
+static file_vision_any_x_recDetection_val_als_detection_x int_tray_wrk_own_detection_arr13_res_center_px[13];
+static int int_tray_wrk_x_int_val_cnt_reference_elem;
 
-int slot_hint(int parameter_tray_workerThread_owned_int_value_index_slot_x) {
-    if ((unsigned)parameter_tray_workerThread_owned_int_value_index_slot_x>=13 ||
-        parameter_tray_workerThread_owned_int_value_index_slot_x!=internal_tray_workerThread_owned_int_value_count_reference_element || !*input()) return 0;
-    strcpy(internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[parameter_tray_workerThread_owned_int_value_index_slot_x],input());
-    internal_tray_workerThread_owned_detection_array13_result_center_pixel[parameter_tray_workerThread_owned_int_value_index_slot_x]=(Detection){0};
-    internal_tray_workerThread_owned_int_value_count_reference_element=parameter_tray_workerThread_owned_int_value_index_slot_x+1;
+int slot_hint(int prm_tray_wrk_x_int_val_idx_slot_elem) {
+    if ((unsigned)prm_tray_wrk_x_int_val_idx_slot_elem>=13 ||
+        prm_tray_wrk_x_int_val_idx_slot_elem!=int_tray_wrk_x_int_val_cnt_reference_elem || !*input()) return 0;
+    strcpy(int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[prm_tray_wrk_x_int_val_idx_slot_elem],input());
+    int_tray_wrk_own_detection_arr13_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem]=(file_vision_any_x_recDetection_val_als_detection_x){0};
+    int_tray_wrk_x_int_val_cnt_reference_elem=prm_tray_wrk_x_int_val_idx_slot_elem+1;
     return 1;
 }
 
-const Detection *slot_match(int parameter_tray_workerThread_owned_int_value_index_slot_x) {
-    if ((unsigned)parameter_tray_workerThread_owned_int_value_index_slot_x>=(unsigned)internal_tray_workerThread_owned_int_value_count_reference_element) return NULL;
-    const Detection *local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel =
-        &internal_tray_workerThread_owned_detection_array13_result_center_pixel[parameter_tray_workerThread_owned_int_value_index_slot_x];
-    return local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel->radius>0 ?
-        local_tray_workerThread_borrowed_detection_ptrConst_result_center_pixel : NULL;
+const file_vision_any_x_recDetection_val_als_detection_x *slot_match(int prm_tray_wrk_x_int_val_idx_slot_elem) {
+    if ((unsigned)prm_tray_wrk_x_int_val_idx_slot_elem>=(unsigned)int_tray_wrk_x_int_val_cnt_reference_elem) return NULL;
+    const file_vision_any_x_recDetection_val_als_detection_x *loc_tray_wrk_bor_detection_ptrC_res_center_px =
+        &int_tray_wrk_own_detection_arr13_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem];
+    return loc_tray_wrk_bor_detection_ptrC_res_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x>0 ?
+        loc_tray_wrk_bor_detection_ptrC_res_center_px : NULL;
 }
 
-static void internal_tray_workerThread_x_void_function_result_matchDevice_x(Detection parameter_tray_workerThread_owned_detection_value_input_hit_pixel) {
-    for (int local_tray_workerThread_owned_int_value_index_slot_x=0;
-         local_tray_workerThread_owned_int_value_index_slot_x<internal_tray_workerThread_owned_int_value_count_reference_element;
-         local_tray_workerThread_owned_int_value_index_slot_x++) {
-        if (strcmp(code,internal_tray_workerThread_owned_char_array13Array8897_state_identity_x[local_tray_workerThread_owned_int_value_index_slot_x])) continue;
-        Detection *local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel =
-            &internal_tray_workerThread_owned_detection_array13_result_center_pixel[local_tray_workerThread_owned_int_value_index_slot_x];
-        if (!local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius)
-            *local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel=parameter_tray_workerThread_owned_detection_value_input_hit_pixel;
-        else if (hypot(local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->x-parameter_tray_workerThread_owned_detection_value_input_hit_pixel.x,
-                       local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->y-parameter_tray_workerThread_owned_detection_value_input_hit_pixel.y)>
-                 fmin(local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius,parameter_tray_workerThread_owned_detection_value_input_hit_pixel.radius))
-            local_tray_workerThread_borrowed_detection_ptr_inputOutput_center_pixel->radius=-1;
+static void int_tray_wrk_match_device_x_x_void_x(file_vision_any_x_recDetection_val_als_detection_x prm_tray_wrk_x_detection_val_in_observation_px) {
+    for (int loc_tray_wrk_x_int_val_idx_slot_elem=0;
+         loc_tray_wrk_x_int_val_idx_slot_elem<int_tray_wrk_x_int_val_cnt_reference_elem;
+         loc_tray_wrk_x_int_val_idx_slot_elem++) {
+        if (strcmp(int_vision_wrk_own_char_arr8897_stat_code_byte,int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[loc_tray_wrk_x_int_val_idx_slot_elem])) continue;
+        file_vision_any_x_recDetection_val_als_detection_x *loc_tray_wrk_bor_detection_ptr_io_center_px =
+            &int_tray_wrk_own_detection_arr13_res_center_px[loc_tray_wrk_x_int_val_idx_slot_elem];
+        if (!loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x)
+            *loc_tray_wrk_bor_detection_ptr_io_center_px=prm_tray_wrk_x_detection_val_in_observation_px;
+        else if (hypot(loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-prm_tray_wrk_x_detection_val_in_observation_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+                       loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-prm_tray_wrk_x_detection_val_in_observation_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)>
+                 fmin(loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x,prm_tray_wrk_x_detection_val_in_observation_px.fld_vision_wrk_x_dbl_val_dim_radius_x))
+            loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x=-1;
     }
 }
 
-static void internal_candidate_workerThread_x_void_function_result_detect_x(int);
-static void internal_assist_workerThread_x_void_function_result_clear_x(void);
-static void internal_candidate_workerThread_x_void_function_result_clear_x(void);
+static void int_candidate_wrk_detect_code_x_x_void_x(int);
+static void int_assist_wrk_clear_state_x_x_void_x(void);
+static void int_candidate_wrk_clear_state_x_x_void_x(void);
 void release_photo(void) {
-    memset(internal_motion_workerThread_owned_double_array57_state_projection_x,0,sizeof internal_motion_workerThread_owned_double_array57_state_projection_x);
-    internal_candidate_workerThread_x_void_function_result_clear_x();
-    internal_assist_workerThread_x_void_function_result_clear_x();
-    internal_tray_workerThread_owned_int_value_count_reference_element=0;
-    free(gray); free(stripe); free(work);
-    if (qr) quirc_destroy(qr);
-    gray = stripe = work = NULL;
-    qr = NULL;
-    width = height = loaded = capacity = qw = qh = calibrated = 0;
-    source_x = source_y = 0;
-    internal_tray_workerThread_owned_int_value_version_protocol_x=0;
-    *internal_tray_workerThread_owned_char_array_identity_door_x=0;
+    memset(int_motion_wrk_own_dbl_arr57_stat_projection_x,0,sizeof int_motion_wrk_own_dbl_arr57_stat_projection_x);
+    int_candidate_wrk_clear_state_x_x_void_x();
+    int_assist_wrk_clear_state_x_x_void_x();
+    int_tray_wrk_x_int_val_cnt_reference_elem=0;
+    free(int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px); free(int_vision_wrk_own_u8_ptr_stat_stripe_px); free(int_vision_wrk_own_u8_ptr_stat_work_px);
+    if (int_vision_wrk_own_recQuirc_ptr_stat_decoder_x) quirc_destroy(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);
+    int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px = int_vision_wrk_own_u8_ptr_stat_stripe_px = int_vision_wrk_own_u8_ptr_stat_work_px = NULL;
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x = NULL;
+    int_vision_wrk_x_uint_val_dim_width_px = int_vision_wrk_x_uint_val_dim_height_px = int_vision_wrk_x_uint_val_cnt_loadedRow_row = int_vision_wrk_x_uint_val_cap_workBuffer_px = int_vision_wrk_x_int_val_dim_decoderWidth_px = int_vision_wrk_x_int_val_dim_decoderHeight_px = int_vision_wrk_x_int_val_flag_isCalibrated_x = 0;
+    int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px = int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px = 0;
+    int_tray_wrk_x_int_val_version_protocol_x=0;
+    *int_tray_wrk_own_char_arr8897_identity_door_byte=0;
 }
-uint8_t *frame(unsigned w, unsigned rows) {
+uint8_t *frame(unsigned prm_vision_wrk_x_uint_val_dim_width_px, unsigned prm_vision_wrk_x_uint_val_dim_height_px) {
     release_photo();
-    if (!valid_photo(w,rows)) return NULL;
-    gray = malloc(w*rows);
-    qr = quirc_new();
-    if (!gray || !qr) {
+    if (!ext_binding_call_is_validPhoto_x_x_int_x(prm_vision_wrk_x_uint_val_dim_width_px,prm_vision_wrk_x_uint_val_dim_height_px)) return NULL;
+    int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px = malloc(prm_vision_wrk_x_uint_val_dim_width_px*prm_vision_wrk_x_uint_val_dim_height_px);
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x = quirc_new();
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || !int_vision_wrk_own_recQuirc_ptr_stat_decoder_x) {
         release_photo();
         return NULL;
     }
-    width = w; height = loaded = rows;
-    return gray;
+    int_vision_wrk_x_uint_val_dim_width_px = prm_vision_wrk_x_uint_val_dim_width_px; int_vision_wrk_x_uint_val_dim_height_px = int_vision_wrk_x_uint_val_cnt_loadedRow_row = prm_vision_wrk_x_uint_val_dim_height_px;
+    return int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px;
 }
-uint8_t *photo(unsigned w, unsigned rows) {
-    if (!frame(w,rows)) return NULL;
-    loaded = 0;
-    stripe = malloc(w*4*LINE_BATCH);
-    if (!stripe) release_photo();
-    return stripe;
+uint8_t *photo(unsigned prm_vision_wrk_x_uint_val_dim_width_px, unsigned prm_vision_wrk_x_uint_val_dim_height_px) {
+    if (!frame(prm_vision_wrk_x_uint_val_dim_width_px,prm_vision_wrk_x_uint_val_dim_height_px)) return NULL;
+    int_vision_wrk_x_uint_val_cnt_loadedRow_row = 0;
+    int_vision_wrk_own_u8_ptr_stat_stripe_px = malloc(prm_vision_wrk_x_uint_val_dim_width_px*4*file_binding_any_x_int_val_cnst_lineBatch_row);
+    if (!int_vision_wrk_own_u8_ptr_stat_stripe_px) release_photo();
+    return int_vision_wrk_own_u8_ptr_stat_stripe_px;
 }
-int push_rows(unsigned n) {
-    if (!gray || !valid_stripe(height,loaded,n)) return 0;
-    gray_rgba(gray+width*loaded,stripe,n*width);
-    loaded += n;
+int push_rows(unsigned prm_vision_wrk_x_uint_val_dim_stripeHeight_px) {
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || !ext_binding_call_is_validStripe_x_x_int_x(int_vision_wrk_x_uint_val_dim_height_px,int_vision_wrk_x_uint_val_cnt_loadedRow_row,prm_vision_wrk_x_uint_val_dim_stripeHeight_px)) return 0;
+    int_pixel_wrk_convert_colorToGrayscale_x_x_void_x(int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px+int_vision_wrk_x_uint_val_dim_width_px*int_vision_wrk_x_uint_val_cnt_loadedRow_row,int_vision_wrk_own_u8_ptr_stat_stripe_px,prm_vision_wrk_x_uint_val_dim_stripeHeight_px*int_vision_wrk_x_uint_val_dim_width_px);
+    int_vision_wrk_x_uint_val_cnt_loadedRow_row += prm_vision_wrk_x_uint_val_dim_stripeHeight_px;
     return 1;
 }
 
-static uint8_t *prepare(int w, int rows, int keep_source) {
-    if (!qr || !valid_region(w,rows)) return NULL;
-    unsigned n = (unsigned)w * rows;
-    if (keep_source && n>capacity) {
-        uint8_t *next = realloc(work,n);
-        if (!next) return NULL;
-        work=next; capacity=n;
+static uint8_t *int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(int prm_vision_wrk_x_int_val_dim_width_px, int prm_vision_wrk_x_int_val_dim_height_px, int prm_vision_wrk_x_int_val_flag_shouldKeepSource_x) {
+    if (!int_vision_wrk_own_recQuirc_ptr_stat_decoder_x || !ext_binding_call_is_validRegion_x_x_int_x(prm_vision_wrk_x_int_val_dim_width_px,prm_vision_wrk_x_int_val_dim_height_px)) return NULL;
+    unsigned loc_vision_wrk_x_uint_val_cap_requiredBuffer_px = (unsigned)prm_vision_wrk_x_int_val_dim_width_px * prm_vision_wrk_x_int_val_dim_height_px;
+    if (prm_vision_wrk_x_int_val_flag_shouldKeepSource_x && loc_vision_wrk_x_uint_val_cap_requiredBuffer_px>int_vision_wrk_x_uint_val_cap_workBuffer_px) {
+        uint8_t *loc_vision_wrk_own_u8_ptr_out_nextBuffer_px = realloc(int_vision_wrk_own_u8_ptr_stat_work_px,loc_vision_wrk_x_uint_val_cap_requiredBuffer_px);
+        if (!loc_vision_wrk_own_u8_ptr_out_nextBuffer_px) return NULL;
+        int_vision_wrk_own_u8_ptr_stat_work_px=loc_vision_wrk_own_u8_ptr_out_nextBuffer_px; int_vision_wrk_x_uint_val_cap_workBuffer_px=loc_vision_wrk_x_uint_val_cap_requiredBuffer_px;
     }
-    if (w!=qw || rows!=qh) {
-        if (quirc_resize(qr,w,rows)) return NULL;
-        qw=w; qh=rows;
+    if (prm_vision_wrk_x_int_val_dim_width_px!=int_vision_wrk_x_int_val_dim_decoderWidth_px || prm_vision_wrk_x_int_val_dim_height_px!=int_vision_wrk_x_int_val_dim_decoderHeight_px) {
+        if (quirc_resize(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,prm_vision_wrk_x_int_val_dim_width_px,prm_vision_wrk_x_int_val_dim_height_px)) return NULL;
+        int_vision_wrk_x_int_val_dim_decoderWidth_px=prm_vision_wrk_x_int_val_dim_width_px; int_vision_wrk_x_int_val_dim_decoderHeight_px=prm_vision_wrk_x_int_val_dim_height_px;
     }
-    return quirc_begin(qr,NULL,NULL);
+    return quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL);
 }
-static inline uint8_t sample(double x, double y) {
-    return sample_gray(gray,width,height,x,y);
+static inline uint8_t int_vision_wrk_sample_pixel_x_x_u8_x(double prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_px, double prm_vision_wrk_x_dbl_val_in_verticalCoordinate_px) {
+    return int_pixel_wrk_sample_grayscalePixel_x_x_u8_x(int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_px,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_px);
 }
 
-static void denoise(const uint8_t *image) {
-    smooth3(work,image,qw,qh);
+static void int_vision_wrk_denoise_image_x_x_void_x(const uint8_t *prm_vision_wrk_bor_u8_ptrC_in_image_px) {
+    int_pixel_wrk_smooth_neighborhood3_x_x_void_x(int_vision_wrk_own_u8_ptr_stat_work_px,prm_vision_wrk_bor_u8_ptrC_in_image_px,int_vision_wrk_x_int_val_dim_decoderWidth_px,int_vision_wrk_x_int_val_dim_decoderHeight_px);
 }
 
 #include "hybrid.h"
-static void local_filter(uint8_t *out, int r, enum filter kind) {
-    if (kind==file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x && qw>=40 && qh>=40)
-        internal_hybrid_workerThread_x_void_function_result_binarize_x(out);
-    else window_filter(out,work,qw,qh,r,kind);
+static void int_vision_wrk_filter_localNeighborhood_x_x_void_x(uint8_t *prm_vision_wrk_bor_u8_ptr_out_output_x, int prm_vision_wrk_x_int_val_dim_radius_px, enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_vision_wrk_x_enumFilter_val_in_kind_x) {
+    if (prm_vision_wrk_x_enumFilter_val_in_kind_x==file_hybrid_any_x_int_val_cnst_hybrid_x && int_vision_wrk_x_int_val_dim_decoderWidth_px>=40 && int_vision_wrk_x_int_val_dim_decoderHeight_px>=40)
+        int_hybrid_wrk_binarize_image_x_x_void_x(prm_vision_wrk_bor_u8_ptr_out_output_x);
+    else int_pixel_wrk_filter_window_x_x_void_x(prm_vision_wrk_bor_u8_ptr_out_output_x,int_vision_wrk_own_u8_ptr_stat_work_px,int_vision_wrk_x_int_val_dim_decoderWidth_px,int_vision_wrk_x_int_val_dim_decoderHeight_px,prm_vision_wrk_x_int_val_dim_radius_px,prm_vision_wrk_x_enumFilter_val_in_kind_x);
 }
-static int decode_grid(struct quirc_code *q,struct quirc_data *d) {
-    if (!quirc_decode(q,d)) return 1;
-    quirc_flip(q);
-    return !quirc_decode(q,d);
+static int int_vision_wrk_decode_moduleGrid_x_x_int_x(struct quirc_code *prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,struct quirc_data *prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x) {
+    if (!quirc_decode(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x)) return 1;
+    quirc_flip(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x);
+    return !quirc_decode(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x);
 }
 #include "recover.h"
 /* On soft edges a distorted outer finder corner can spoil the projective
    fit. Re-sample the *same* symbol using the three finder centroids. The
    QR standard separates adjacent finder centers by size - 7 modules.
    The complete payload still has to pass the normal QR decoder. */
-static int resample_grid(int i,struct quirc_code *q,struct quirc_data *d,const uint8_t *src) {
-    struct quirc_grid *g=&qr->grids[i];
-    Point point[3];
-    for (int j=0;j<3;j++) point[j]=finder_center(&qr->capstones[g->caps[j]]);
-    const double span=q->size-7;
-    const Point o=point[1];
-    quirc_float_t saved[QUIRC_PERSPECTIVE_PARAMS];
-    memcpy(saved,g->c,sizeof saved);
-    g->c[0]=(point[2].x-o.x)/span; g->c[1]=(point[0].x-o.x)/span;
-    g->c[3]=(point[2].y-o.y)/span; g->c[4]=(point[0].y-o.y)/span;
-    g->c[2]=o.x-3.5*(g->c[0]+g->c[1]);
-    g->c[5]=o.y-3.5*(g->c[3]+g->c[4]);
-    g->c[6]=g->c[7]=0;
-    quirc_extract(qr,i,q);
-    int ok=decode_grid(q,d);
-    if (!ok) gray_grid(q,g->c,src,qw,qh);
-    memcpy(g->c,saved,sizeof saved);
-    return ok || decode_grid(q,d) || recover(point,q->size,src,q,d);
+static int int_vision_wrk_resample_grid_x_x_int_x(int prm_vision_wrk_x_int_val_idx_position_elem,struct quirc_code *prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,struct quirc_data *prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x,const uint8_t *prm_vision_wrk_bor_u8_ptrC_in_source_px) {
+    struct quirc_grid *loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x=&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->grids[prm_vision_wrk_x_int_val_idx_position_elem];
+    file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_own_point_arr3_stat_point_px[3];
+    for (int loc_vision_wrk_x_int_val_idx_secondIndex_elem=0;loc_vision_wrk_x_int_val_idx_secondIndex_elem<3;loc_vision_wrk_x_int_val_idx_secondIndex_elem++) loc_vision_wrk_own_point_arr3_stat_point_px[loc_vision_wrk_x_int_val_idx_secondIndex_elem]=int_recovery_wrk_get_finderCenter_x_x_point_px(&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->capstones[loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->caps[loc_vision_wrk_x_int_val_idx_secondIndex_elem]]);
+    const double loc_vision_wrk_x_dbl_cnst_stat_span_x=prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x->size-7;
+    const file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_cnst_stat_origin_x=loc_vision_wrk_own_point_arr3_stat_point_px[1];
+    quirc_float_t loc_vision_wrk_own_quircFloatT_arr8_stat_saved_x[QUIRC_PERSPECTIVE_PARAMS];
+    memcpy(loc_vision_wrk_own_quircFloatT_arr8_stat_saved_x,loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c,sizeof loc_vision_wrk_own_quircFloatT_arr8_stat_saved_x);
+    loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[0]=(loc_vision_wrk_own_point_arr3_stat_point_px[2].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x)/loc_vision_wrk_x_dbl_cnst_stat_span_x; loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[1]=(loc_vision_wrk_own_point_arr3_stat_point_px[0].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x)/loc_vision_wrk_x_dbl_cnst_stat_span_x;
+    loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[3]=(loc_vision_wrk_own_point_arr3_stat_point_px[2].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)/loc_vision_wrk_x_dbl_cnst_stat_span_x; loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[4]=(loc_vision_wrk_own_point_arr3_stat_point_px[0].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)/loc_vision_wrk_x_dbl_cnst_stat_span_x;
+    loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[2]=loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-3.5*(loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[0]+loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[1]);
+    loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[5]=loc_vision_wrk_x_point_cnst_stat_origin_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-3.5*(loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[3]+loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[4]);
+    loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[6]=loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c[7]=0;
+    quirc_extract(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,prm_vision_wrk_x_int_val_idx_position_elem,prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x);
+    int loc_vision_wrk_x_int_val_flag_isValid_x=int_vision_wrk_decode_moduleGrid_x_x_int_x(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x);
+    if (!loc_vision_wrk_x_int_val_flag_isValid_x) int_grid_wrk_sample_grayscaleGrid_x_x_void_x(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c,prm_vision_wrk_bor_u8_ptrC_in_source_px,int_vision_wrk_x_int_val_dim_decoderWidth_px,int_vision_wrk_x_int_val_dim_decoderHeight_px);
+    memcpy(loc_vision_wrk_bor_recQuircGrid_ptr_stat_grid_x->c,loc_vision_wrk_own_quircFloatT_arr8_stat_saved_x,sizeof loc_vision_wrk_own_quircFloatT_arr8_stat_saved_x);
+    return loc_vision_wrk_x_int_val_flag_isValid_x || int_vision_wrk_decode_moduleGrid_x_x_int_x(prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x) || int_recovery_wrk_recover_code_x_x_int_x(loc_vision_wrk_own_point_arr3_stat_point_px,prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x->size,prm_vision_wrk_bor_u8_ptrC_in_source_px,prm_vision_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,prm_vision_wrk_bor_recQuircData_ptr_out_decodedData_x);
 }
-static int square_to(const Point v[4], Matrix m);
+static int int_vision_wrk_calculate_squareTransform_x_x_int_x(const file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_bor_point_ptrC_in_vertexList_x[4], file_vision_any_x_dbl_arr3Arr3_als_matrix_x prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x);
 /* The image of the centre is the intersection of the diagonals,
    independent of the pose of the tray or the other labels. */
-static Point internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(Point parameter_grid_workerThread_owned_point_value_input_center_pixel) {
-    Matrix local_grid_workerThread_owned_matrix_value_result_projection_x;
-    if (!square_to(internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px,local_grid_workerThread_owned_matrix_value_result_projection_x))
-        return parameter_grid_workerThread_owned_point_value_input_center_pixel;
-    double local_grid_workerThread_owned_double_value_state_denominator_x=local_grid_workerThread_owned_matrix_value_result_projection_x[2][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[2][1]+2;
-    return (Point){(local_grid_workerThread_owned_matrix_value_result_projection_x[0][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[0][1]+2*local_grid_workerThread_owned_matrix_value_result_projection_x[0][2])/local_grid_workerThread_owned_double_value_state_denominator_x,
-                   (local_grid_workerThread_owned_matrix_value_result_projection_x[1][0]+local_grid_workerThread_owned_matrix_value_result_projection_x[1][1]+2*local_grid_workerThread_owned_matrix_value_result_projection_x[1][2])/local_grid_workerThread_owned_double_value_state_denominator_x};
+static file_vision_any_x_recPoint_val_als_point_x int_grid_wrk_get_symbolCenter_x_x_point_px(file_vision_any_x_recPoint_val_als_point_x prm_grid_wrk_x_point_val_in_center_px) {
+    file_vision_any_x_dbl_arr3Arr3_als_matrix_x loc_grid_wrk_x_matrix_val_res_projection_x;
+    if (!int_vision_wrk_calculate_squareTransform_x_x_int_x(int_tray_wrk_own_point_arr4_geometry_vertexList_px,loc_grid_wrk_x_matrix_val_res_projection_x))
+        return prm_grid_wrk_x_point_val_in_center_px;
+    double loc_grid_wrk_x_dbl_val_stat_denominator_x=loc_grid_wrk_x_matrix_val_res_projection_x[2][0]+loc_grid_wrk_x_matrix_val_res_projection_x[2][1]+2;
+    return (file_vision_any_x_recPoint_val_als_point_x){(loc_grid_wrk_x_matrix_val_res_projection_x[0][0]+loc_grid_wrk_x_matrix_val_res_projection_x[0][1]+2*loc_grid_wrk_x_matrix_val_res_projection_x[0][2])/loc_grid_wrk_x_dbl_val_stat_denominator_x,
+                   (loc_grid_wrk_x_matrix_val_res_projection_x[1][0]+loc_grid_wrk_x_matrix_val_res_projection_x[1][1]+2*loc_grid_wrk_x_matrix_val_res_projection_x[1][2])/loc_grid_wrk_x_dbl_val_stat_denominator_x};
 }
-static int read_code(const struct quirc_code *q,const struct quirc_data *d,Point *p) {
-    if (!d->payload_len) return 0;
-    if (memchr(d->payload,0,d->payload_len)) {
-        if (d->payload_len<3 || d->payload[0]!='V' || d->payload[2]!=':') return 0;
+static int int_vision_wrk_read_code_x_x_int_x(const struct quirc_code *prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x,const struct quirc_data *prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x,file_vision_any_x_recPoint_val_als_point_x *prm_vision_wrk_bor_point_ptr_out_center_px) {
+    if (!prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload_len) return 0;
+    if (memchr(prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload,0,prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload_len)) {
+        if (prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload_len<3 || prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload[0]!='V' || prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload[2]!=':') return 0;
         /* Propagate a malformed reserved envelope as a conflict, never
-           truncate its cabinet identity at the embedded NUL. */
-        strcpy(code,"V1:");
-        *p=(Point){0};
+           truncate its tray identity at the embedded NUL. */
+        strcpy(int_vision_wrk_own_char_arr8897_stat_code_byte,"V3:");
+        *prm_vision_wrk_bor_point_ptr_out_center_px=(file_vision_any_x_recPoint_val_als_point_x){0};
         return 1;
     }
-    label_radius=0.25*hypot((double)q->corners[0].x-q->corners[2].x,
-                            (double)q->corners[0].y-q->corners[2].y);
-    p->x=p->y=0;
-    for (int j=0;j<4;j++) {
-        internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[j]=(Point){q->corners[j].x,q->corners[j].y};
-        p->x += q->corners[j].x * 0.25;
-        p->y += q->corners[j].y * 0.25;
+    int_vision_wrk_x_dbl_val_stat_labelRadius_px=0.25*hypot((double)prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[0].x-prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[2].x,
+                            (double)prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[0].y-prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[2].y);
+    prm_vision_wrk_bor_point_ptr_out_center_px->fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x=prm_vision_wrk_bor_point_ptr_out_center_px->fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x=0;
+    for (int loc_vision_wrk_x_int_val_idx_secondIndex_elem=0;loc_vision_wrk_x_int_val_idx_secondIndex_elem<4;loc_vision_wrk_x_int_val_idx_secondIndex_elem++) {
+        int_tray_wrk_own_point_arr4_geometry_vertexList_px[loc_vision_wrk_x_int_val_idx_secondIndex_elem]=(file_vision_any_x_recPoint_val_als_point_x){prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[loc_vision_wrk_x_int_val_idx_secondIndex_elem].x,prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[loc_vision_wrk_x_int_val_idx_secondIndex_elem].y};
+        prm_vision_wrk_bor_point_ptr_out_center_px->fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x += prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[loc_vision_wrk_x_int_val_idx_secondIndex_elem].x * 0.25;
+        prm_vision_wrk_bor_point_ptr_out_center_px->fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x += prm_vision_wrk_bor_recQuircCode_ptrC_in_encodedSymbol_x->corners[loc_vision_wrk_x_int_val_idx_secondIndex_elem].y * 0.25;
     }
-    memcpy(code,d->payload,d->payload_len);
-    code[d->payload_len]=0;
+    memcpy(int_vision_wrk_own_char_arr8897_stat_code_byte,prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload,prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload_len);
+    int_vision_wrk_own_char_arr8897_stat_code_byte[prm_vision_wrk_bor_recQuircData_ptrC_in_decodedData_x->payload_len]=0;
     return 1;
 }
-static int decode(int i, Point *p,const uint8_t *src) {
-    struct quirc_code q;
-    struct quirc_data d;
-    quirc_extract(qr,i,&q);
-    if (q.size > QUIRC_MAX_GRID_SIZE || q.size < 21) return 0;
-    if (!decode_grid(&q,&d) && !resample_grid(i,&q,&d,src)) return 0;
-    return read_code(&q,&d,p);
+static int int_vision_wrk_decode_symbol_x_x_int_x(int prm_vision_wrk_x_int_val_idx_position_elem, file_vision_any_x_recPoint_val_als_point_x *prm_vision_wrk_bor_point_ptr_out_center_px,const uint8_t *prm_vision_wrk_bor_u8_ptrC_in_source_px) {
+    struct quirc_code loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x;
+    struct quirc_data loc_vision_wrk_x_recQuircData_val_stat_decodedData_x;
+    quirc_extract(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,prm_vision_wrk_x_int_val_idx_position_elem,&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x);
+    if (loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x.size > QUIRC_MAX_GRID_SIZE || loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x.size < 21) return 0;
+    if (!int_vision_wrk_decode_moduleGrid_x_x_int_x(&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x) && !int_vision_wrk_resample_grid_x_x_int_x(prm_vision_wrk_x_int_val_idx_position_elem,&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,prm_vision_wrk_bor_u8_ptrC_in_source_px)) return 0;
+    return int_vision_wrk_read_code_x_x_int_x(&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,prm_vision_wrk_bor_point_ptr_out_center_px);
 }
-int set_marker(int i,double x,double y) {
-    if ((unsigned)i>=4 || !*input() || !isfinite(x) || !isfinite(y)) return 0;
-    metric[i]=(Point){x,y};
-    strcpy(markers[i],input());
-    calibrated=0;
+int set_marker(int prm_vision_wrk_x_int_val_idx_markerIndex_elem,double prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm) {
+    if ((unsigned)prm_vision_wrk_x_int_val_idx_markerIndex_elem>=4 || !*input() || !isfinite(prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm) || !isfinite(prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm)) return 0;
+    int_vision_wrk_own_point_arr4_stat_metricCorner_mm[prm_vision_wrk_x_int_val_idx_markerIndex_elem]=(file_vision_any_x_recPoint_val_als_point_x){prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm};
+    strcpy(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[prm_vision_wrk_x_int_val_idx_markerIndex_elem],input());
+    int_vision_wrk_x_int_val_flag_isCalibrated_x=0;
     return 1;
 }
 /* Four outer QR vertices and three independent finder centres per symbol.
    Point order is TL TR BR BL, then TL TR BL. Distances exclude quiet zone. */
-static Point internal_tray_workerThread_owned_structPoint_array4x7_geometry_observedLandmarks_px[4][7];
-static int internal_tray_workerThread_owned_int_array4_size_modules_x[4];
+static file_vision_any_x_recPoint_val_als_point_x int_tray_wrk_own_point_arr4Arr7_geometry_observedLandmarkList_px[4][7];
+static int int_tray_wrk_own_int_arr4_size_moduleCount_module[4];
 static const char *
-internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(const char *parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) {
-    return (!strncmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x, "V1:", 3) ||
-            !strncmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x, "V2:", 3)) &&
-                   strlen(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) > 6 &&
-                   parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x[5] == ':'
-               ? parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x + 6
+int_tray_wrk_get_doorSuffix_x_bor_charPtrC_byte(const char *prm_tray_wrk_bor_char_ptrC_in_text_x) {
+    return !strncmp(prm_tray_wrk_bor_char_ptrC_in_text_x, "V3:", 3) &&
+                   strlen(prm_tray_wrk_bor_char_ptrC_in_text_x) > 6 &&
+                   prm_tray_wrk_bor_char_ptrC_in_text_x[5] == ':'
+               ? prm_tray_wrk_bor_char_ptrC_in_text_x + 6
                : NULL;
 }
-int cabinet_version(void) { return calibrated ? internal_tray_workerThread_owned_int_value_version_protocol_x : 0; }
-const char *cabinet_id(void) { return calibrated ? internal_tray_workerThread_owned_char_array_identity_door_x : ""; }
+int cabinet_version(void) { return int_vision_wrk_x_int_val_flag_isCalibrated_x ? int_tray_wrk_x_int_val_version_protocol_x : 0; }
+const char *cabinet_id(void) { return int_vision_wrk_x_int_val_flag_isCalibrated_x ? int_tray_wrk_own_char_arr8897_identity_door_byte : ""; }
 
-static int internal_tray_workerThread_x_int_function_index_doorIndex_x(const char *parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x) {
-    if (!internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x))
+static int int_tray_wrk_get_doorIndex_x_x_int_elem(const char *prm_tray_wrk_bor_char_ptrC_in_text_x) {
+    if (!int_tray_wrk_get_doorSuffix_x_bor_charPtrC_byte(prm_tray_wrk_bor_char_ptrC_in_text_x))
         return -2;
-    for (int local_tray_workerThread_owned_int_value_index_mark_x = 0; local_tray_workerThread_owned_int_value_index_mark_x < 4;
-         local_tray_workerThread_owned_int_value_index_mark_x++)
-        if (!strncmp(markers[local_tray_workerThread_owned_int_value_index_mark_x], "MOLD|12P_V1|", 12) &&
-            !memcmp(parameter_tray_workerThread_borrowed_char_ptrConst_input_text_x + 3, markers[local_tray_workerThread_owned_int_value_index_mark_x] + 12,
+    for (int loc_tray_wrk_x_int_val_idx_mark_elem = 0; loc_tray_wrk_x_int_val_idx_mark_elem < 4;
+         loc_tray_wrk_x_int_val_idx_mark_elem++)
+        if (!strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[loc_tray_wrk_x_int_val_idx_mark_elem], "MOLD|12P_V1|", 12) &&
+            !memcmp(prm_tray_wrk_bor_char_ptrC_in_text_x + 3, int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[loc_tray_wrk_x_int_val_idx_mark_elem] + 12,
                     2))
-            return local_tray_workerThread_owned_int_value_index_mark_x;
+            return loc_tray_wrk_x_int_val_idx_mark_elem;
     return -2;
 }
 
-static void internal_tray_workerThread_x_void_function_capture_landmarks_x(int parameter_tray_workerThread_owned_int_value_index_labelId_x,
-                                                           const struct quirc_grid *parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x,
-                                                           unsigned parameter_tray_workerThread_owned_unsignedInt_value_origin_left_px,
-                                                           unsigned parameter_tray_workerThread_owned_unsignedInt_value_origin_top_px,
-                                                           double parameter_tray_workerThread_owned_double_value_scale_scale_x) {
-    internal_tray_workerThread_owned_int_array4_size_modules_x[parameter_tray_workerThread_owned_int_value_index_labelId_x] =
-        parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x->grid_size;
-    for (int local_tray_workerThread_owned_int_value_index_ix_x = 0; local_tray_workerThread_owned_int_value_index_ix_x < 7;
-         local_tray_workerThread_owned_int_value_index_ix_x++) {
-        Point local_tray_workerThread_owned_structPoint_value_position_item_px;
-        if (local_tray_workerThread_owned_int_value_index_ix_x < 4)
-            local_tray_workerThread_owned_structPoint_value_position_item_px =
-                internal_tray_workerThread_owned_structPoint_array4_geometry_vertices_px[local_tray_workerThread_owned_int_value_index_ix_x];
+static void int_tray_wrk_find_landmark_x_x_void_x(int prm_tray_wrk_x_int_val_idx_labelIdentifier_elem,
+                                                           const struct quirc_grid *prm_tray_wrk_bor_recQuircGrid_ptrC_grid_grid_x,
+                                                           unsigned prm_tray_wrk_x_uint_val_origin_left_px,
+                                                           unsigned prm_tray_wrk_x_uint_val_origin_top_px,
+                                                           double prm_tray_wrk_x_dbl_val_scale_scale_x) {
+    int_tray_wrk_own_int_arr4_size_moduleCount_module[prm_tray_wrk_x_int_val_idx_labelIdentifier_elem] =
+        prm_tray_wrk_bor_recQuircGrid_ptrC_grid_grid_x->grid_size;
+    for (int loc_tray_wrk_x_int_val_idx_rowIndex_elem = 0; loc_tray_wrk_x_int_val_idx_rowIndex_elem < 7;
+         loc_tray_wrk_x_int_val_idx_rowIndex_elem++) {
+        file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_position_item_px;
+        if (loc_tray_wrk_x_int_val_idx_rowIndex_elem < 4)
+            loc_tray_wrk_x_point_val_position_item_px =
+                int_tray_wrk_own_point_arr4_geometry_vertexList_px[loc_tray_wrk_x_int_val_idx_rowIndex_elem];
         else
-            local_tray_workerThread_owned_structPoint_value_position_item_px =
-                finder_center(&qr->capstones[parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_grid_grid_x
-                                                 ->caps[(local_tray_workerThread_owned_int_value_index_ix_x - 3) % 3]]);
-        internal_tray_workerThread_owned_structPoint_array4x7_geometry_observedLandmarks_px
-            [parameter_tray_workerThread_owned_int_value_index_labelId_x][local_tray_workerThread_owned_int_value_index_ix_x] =
-                (Point){parameter_tray_workerThread_owned_unsignedInt_value_origin_left_px +
-                            parameter_tray_workerThread_owned_double_value_scale_scale_x * local_tray_workerThread_owned_structPoint_value_position_item_px.x,
-                        parameter_tray_workerThread_owned_unsignedInt_value_origin_top_px +
-                            parameter_tray_workerThread_owned_double_value_scale_scale_x * local_tray_workerThread_owned_structPoint_value_position_item_px.y};
+            loc_tray_wrk_x_point_val_position_item_px =
+                int_recovery_wrk_get_finderCenter_x_x_point_px(&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->capstones[prm_tray_wrk_bor_recQuircGrid_ptrC_grid_grid_x
+                                                 ->caps[(loc_tray_wrk_x_int_val_idx_rowIndex_elem - 3) % 3]]);
+        int_tray_wrk_own_point_arr4Arr7_geometry_observedLandmarkList_px
+            [prm_tray_wrk_x_int_val_idx_labelIdentifier_elem][loc_tray_wrk_x_int_val_idx_rowIndex_elem] =
+                (file_vision_any_x_recPoint_val_als_point_x){prm_tray_wrk_x_uint_val_origin_left_px +
+                            prm_tray_wrk_x_dbl_val_scale_scale_x * loc_tray_wrk_x_point_val_position_item_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+                        prm_tray_wrk_x_uint_val_origin_top_px +
+                            prm_tray_wrk_x_dbl_val_scale_scale_x * loc_tray_wrk_x_point_val_position_item_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x};
     }
 }
 
-static int anchor(const char *s) {
-    if (s[0]=='V' && s[1]>='0' && s[1]<='9' && s[1+strspn(s+1,"0123456789")]==':') return internal_tray_workerThread_x_int_function_index_doorIndex_x(s);
-    for (int i=0;i<4;i++) {
-        const char *a=markers[i], *b=s;
-        while (*a && (*a==*b || (*a=='|' && *b==':'))) {a++;b++;}
-        if (!*a && !*b) return i;
+static int int_vision_wrk_find_anchor_x_x_int_x(const char *prm_vision_wrk_bor_char_ptrC_in_string_byte) {
+    if (prm_vision_wrk_bor_char_ptrC_in_string_byte[0]=='V' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1]>='0' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1]<='9' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1+strspn(prm_vision_wrk_bor_char_ptrC_in_string_byte+1,"0123456789")]==':') return int_tray_wrk_get_doorIndex_x_x_int_elem(prm_vision_wrk_bor_char_ptrC_in_string_byte);
+    for (int loc_vision_wrk_x_int_val_idx_markerIndex_elem=0;loc_vision_wrk_x_int_val_idx_markerIndex_elem<4;loc_vision_wrk_x_int_val_idx_markerIndex_elem++) {
+        const char *loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x=int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[loc_vision_wrk_x_int_val_idx_markerIndex_elem], *loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x=prm_vision_wrk_bor_char_ptrC_in_string_byte;
+        while (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x && (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x==*loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x || (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x=='|' && *loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x==':'))) {loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x++;loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x++;}
+        if (!*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x && !*loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x) return loc_vision_wrk_x_int_val_idx_markerIndex_elem;
     }
-    return !strncmp(s,"MOLD|",5) || !strncmp(s,"MOLD:",5) ? -2 : -1;
+    return !strncmp(prm_vision_wrk_bor_char_ptrC_in_string_byte,"MOLD|",5) || !strncmp(prm_vision_wrk_bor_char_ptrC_in_string_byte,"MOLD:",5) ? -2 : -1;
 }
 /* Exact integer tiles need no interpolation and no second gray buffer. */
-static void extract(uint8_t *dest, unsigned ox, unsigned oy, double step) {
-    if (step==1) {
-        for (int y=0;y<qh;y++) memcpy(dest+y*qw,gray+(oy+y)*width+ox,qw);
+static void int_vision_wrk_extract_region_x_x_void_x(uint8_t *prm_vision_wrk_bor_u8_ptr_out_destination_px, unsigned prm_vision_wrk_x_uint_val_off_horizontalOrigin_px, unsigned prm_vision_wrk_x_uint_val_off_verticalOrigin_px, double prm_vision_wrk_x_dbl_val_in_step_x) {
+    if (prm_vision_wrk_x_dbl_val_in_step_x==1) {
+        for (int loc_vision_wrk_x_int_val_stat_verticalCoordinate_px=0;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px<int_vision_wrk_x_int_val_dim_decoderHeight_px;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px++) memcpy(prm_vision_wrk_bor_u8_ptr_out_destination_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*int_vision_wrk_x_int_val_dim_decoderWidth_px,int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px+(prm_vision_wrk_x_uint_val_off_verticalOrigin_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px)*int_vision_wrk_x_uint_val_dim_width_px+prm_vision_wrk_x_uint_val_off_horizontalOrigin_px,int_vision_wrk_x_int_val_dim_decoderWidth_px);
         return;
     }
     /* Axis-aligned scaling has the same source columns on every row.
        Keep the exact binary64 fractions and horizontal-first rounding. */
-    unsigned col[MAX_SAMPLING_SIDE];
-    double frac[MAX_SAMPLING_SIDE];
-    int end=0;
-    for (;end<qw;end++) {
-        double u=ox+end*step;
-        if (!(u<width-1)) break;
-        col[end]=(unsigned)u;
-        frac[end]=u-col[end];
+    unsigned loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[file_binding_any_x_int_val_cnst_maximumSamplingSide_px];
+    double loc_vision_wrk_own_dbl_arr4096_stat_fraction_x[file_binding_any_x_int_val_cnst_maximumSamplingSide_px];
+    int loc_vision_wrk_x_int_val_stat_end_x=0;
+    for (;loc_vision_wrk_x_int_val_stat_end_x<int_vision_wrk_x_int_val_dim_decoderWidth_px;loc_vision_wrk_x_int_val_stat_end_x++) {
+        double loc_vision_wrk_x_dbl_val_stat_sourceHorizontalCoordinate_px=prm_vision_wrk_x_uint_val_off_horizontalOrigin_px+loc_vision_wrk_x_int_val_stat_end_x*prm_vision_wrk_x_dbl_val_in_step_x;
+        if (!(loc_vision_wrk_x_dbl_val_stat_sourceHorizontalCoordinate_px<int_vision_wrk_x_uint_val_dim_width_px-1)) break;
+        loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[loc_vision_wrk_x_int_val_stat_end_x]=(unsigned)loc_vision_wrk_x_dbl_val_stat_sourceHorizontalCoordinate_px;
+        loc_vision_wrk_own_dbl_arr4096_stat_fraction_x[loc_vision_wrk_x_int_val_stat_end_x]=loc_vision_wrk_x_dbl_val_stat_sourceHorizontalCoordinate_px-loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[loc_vision_wrk_x_int_val_stat_end_x];
     }
-    for (int y=0;y<qh;y++) {
-        uint8_t *row=dest+y*qw;
-        double v=oy+y*step;
-        if (!(v<height-1)) {
-            memset(row,255,(qh-y)*qw);
+    for (int loc_vision_wrk_x_int_val_stat_verticalCoordinate_px=0;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px<int_vision_wrk_x_int_val_dim_decoderHeight_px;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px++) {
+        uint8_t *loc_vision_wrk_bor_u8_ptr_idx_row_elem=prm_vision_wrk_bor_u8_ptr_out_destination_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*int_vision_wrk_x_int_val_dim_decoderWidth_px;
+        double loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px=prm_vision_wrk_x_uint_val_off_verticalOrigin_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*prm_vision_wrk_x_dbl_val_in_step_x;
+        if (!(loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px<int_vision_wrk_x_uint_val_dim_height_px-1)) {
+            memset(loc_vision_wrk_bor_u8_ptr_idx_row_elem,255,(int_vision_wrk_x_int_val_dim_decoderHeight_px-loc_vision_wrk_x_int_val_stat_verticalCoordinate_px)*int_vision_wrk_x_int_val_dim_decoderWidth_px);
             return;
         }
-        unsigned j=(unsigned)v;
-        const uint8_t *src=gray+j*width;
-        v-=j;
-        int x=0;
+        unsigned loc_vision_wrk_x_uint_val_idx_sourceRowIndex_elem=(unsigned)loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px;
+        const uint8_t *loc_vision_wrk_bor_u8_ptrC_stat_source_px=int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px+loc_vision_wrk_x_uint_val_idx_sourceRowIndex_elem*int_vision_wrk_x_uint_val_dim_width_px;
+        loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px-=loc_vision_wrk_x_uint_val_idx_sourceRowIndex_elem;
+        int loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px=0;
 #ifdef __wasm_simd128__
-        for (;x+2<=end;x+=2) {
-            v128_t result=blend2(src+col[x],src+col[x+1],width,
-                                 wasm_v128_load(frac+x),wasm_f64x2_splat(v));
-            row[x]=wasm_u8x16_extract_lane(result,0);
-            row[x+1]=wasm_u8x16_extract_lane(result,8);
+        for (;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+2<=loc_vision_wrk_x_int_val_stat_end_x;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+=2) {
+            v128_t loc_vision_wrk_x_v128T_val_stat_result_x=int_pixel_wrk_blend_pixel2_x_x_v128T_x(loc_vision_wrk_bor_u8_ptrC_stat_source_px+loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px],loc_vision_wrk_bor_u8_ptrC_stat_source_px+loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+1],int_vision_wrk_x_uint_val_dim_width_px,
+                                 wasm_v128_load(loc_vision_wrk_own_dbl_arr4096_stat_fraction_x+loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px),wasm_f64x2_splat(loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px));
+            loc_vision_wrk_bor_u8_ptr_idx_row_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]=wasm_u8x16_extract_lane(loc_vision_wrk_x_v128T_val_stat_result_x,0);
+            loc_vision_wrk_bor_u8_ptr_idx_row_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+1]=wasm_u8x16_extract_lane(loc_vision_wrk_x_v128T_val_stat_result_x,8);
         }
 #endif
-        for (;x<end;x++) {
-            const uint8_t *p=src+col[x];
-            double a=p[0]+frac[x]*(p[1]-p[0]);
-            double b=p[width]+frac[x]*(p[width+1]-p[width]);
-            row[x]=(uint8_t)(a+v*(b-a)+0.5);
+        for (;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px<loc_vision_wrk_x_int_val_stat_end_x;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px++) {
+            const uint8_t *loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px=loc_vision_wrk_bor_u8_ptrC_stat_source_px+loc_vision_wrk_own_uint_arr4096_idx_sourceColumn_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px];
+            double loc_vision_wrk_x_dbl_val_stat_upperIntensity_x=loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[0]+loc_vision_wrk_own_dbl_arr4096_stat_fraction_x[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]*(loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[1]-loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[0]);
+            double loc_vision_wrk_x_dbl_val_stat_lowerIntensity_x=loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[int_vision_wrk_x_uint_val_dim_width_px]+loc_vision_wrk_own_dbl_arr4096_stat_fraction_x[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]*(loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[int_vision_wrk_x_uint_val_dim_width_px+1]-loc_vision_wrk_bor_u8_ptrC_stat_samplePixel_px[int_vision_wrk_x_uint_val_dim_width_px]);
+            loc_vision_wrk_bor_u8_ptr_idx_row_elem[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]=(uint8_t)(loc_vision_wrk_x_dbl_val_stat_upperIntensity_x+loc_vision_wrk_x_dbl_val_stat_sourceVerticalCoordinate_px*(loc_vision_wrk_x_dbl_val_stat_lowerIntensity_x-loc_vision_wrk_x_dbl_val_stat_upperIntensity_x)+0.5);
         }
-        if (end<qw) memset(row+end,255,qw-end);
+        if (loc_vision_wrk_x_int_val_stat_end_x<int_vision_wrk_x_int_val_dim_decoderWidth_px) memset(loc_vision_wrk_bor_u8_ptr_idx_row_elem+loc_vision_wrk_x_int_val_stat_end_x,255,int_vision_wrk_x_int_val_dim_decoderWidth_px-loc_vision_wrk_x_int_val_stat_end_x);
     }
 }
-static void internal_tray_workerThread_x_void_function_accept_recordMark_x(
-    const struct quirc_grid *parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_input_grid_x,
-    Point parameter_tray_workerThread_owned_structPoint_value_center_p_px, unsigned *parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x,
-    unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, unsigned parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
-    double parameter_tray_workerThread_owned_double_value_scale_k_x) {
-    int local_tray_workerThread_owned_int_value_index_id_x = anchor(code);
-    if (local_tray_workerThread_owned_int_value_index_id_x == -1) {
-        parameter_tray_workerThread_owned_structPoint_value_center_p_px=internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(parameter_tray_workerThread_owned_structPoint_value_center_p_px);
-        internal_tray_workerThread_x_void_function_result_matchDevice_x((Detection){
-            parameter_tray_workerThread_owned_structPoint_value_center_p_px.x*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px,
-            parameter_tray_workerThread_owned_structPoint_value_center_p_px.y*parameter_tray_workerThread_owned_double_value_scale_k_x+parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
-            label_radius*parameter_tray_workerThread_owned_double_value_scale_k_x});
+static void int_tray_wrk_record_marker_x_x_void_x(
+    const struct quirc_grid *prm_tray_wrk_bor_recQuircGrid_ptrC_in_grid_x,
+    file_vision_any_x_recPoint_val_als_point_x prm_tray_wrk_x_point_val_center_markerCenter_px, unsigned *prm_tray_wrk_bor_uint_ptr_io_seenCornerMask_bit,
+    unsigned prm_tray_wrk_x_uint_val_off_horizontalOrigin_px, unsigned prm_tray_wrk_x_uint_val_off_verticalOrigin_px,
+    double prm_tray_wrk_x_dbl_val_scale_samplingScale_x) {
+    int loc_tray_wrk_x_int_val_idx_markerIndex_elem = int_vision_wrk_find_anchor_x_x_int_x(int_vision_wrk_own_char_arr8897_stat_code_byte);
+    if (loc_tray_wrk_x_int_val_idx_markerIndex_elem == -1) {
+        prm_tray_wrk_x_point_val_center_markerCenter_px=int_grid_wrk_get_symbolCenter_x_x_point_px(prm_tray_wrk_x_point_val_center_markerCenter_px);
+        int_tray_wrk_match_device_x_x_void_x((file_vision_any_x_recDetection_val_als_detection_x){
+            prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x*prm_tray_wrk_x_dbl_val_scale_samplingScale_x+prm_tray_wrk_x_uint_val_off_horizontalOrigin_px,
+            prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x*prm_tray_wrk_x_dbl_val_scale_samplingScale_x+prm_tray_wrk_x_uint_val_off_verticalOrigin_px,
+            int_vision_wrk_x_dbl_val_stat_labelRadius_px*prm_tray_wrk_x_dbl_val_scale_samplingScale_x});
         return;
     }
-    unsigned local_tray_workerThread_owned_unsignedInt_value_bit_flag_x = corner_flag(local_tray_workerThread_owned_int_value_index_id_x);
-    const char *local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x =
-        internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code);
-    if (!local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x)
-        local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x = "";
-    int local_tray_workerThread_owned_int_value_version_protocol_x = *local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x ? code[1] - '0' : 0;
-    if (local_tray_workerThread_owned_unsignedInt_value_bit_flag_x && count &&
-        (internal_tray_workerThread_owned_int_value_version_protocol_x != local_tray_workerThread_owned_int_value_version_protocol_x ||
-         strcmp(internal_tray_workerThread_owned_char_array_identity_door_x, local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x))) {
-        fatal = -2;
-        issue = -4;
+    unsigned loc_tray_wrk_x_uint_val_mask_corner_bit = ext_binding_call_get_cornerBit_x_x_uint_bit(loc_tray_wrk_x_int_val_idx_markerIndex_elem);
+    const char *loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x =
+        int_tray_wrk_get_doorSuffix_x_bor_charPtrC_byte(int_vision_wrk_own_char_arr8897_stat_code_byte);
+    if (!loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x)
+        loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x = "";
+    int loc_tray_wrk_x_int_val_version_protocol_x = *loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x ? int_vision_wrk_own_char_arr8897_stat_code_byte[1] - '0' : 0;
+    if (loc_tray_wrk_x_uint_val_mask_corner_bit && int_vision_wrk_x_uint_val_mask_cornerPresence_bit &&
+        (int_tray_wrk_x_int_val_version_protocol_x != loc_tray_wrk_x_int_val_version_protocol_x ||
+         strcmp(int_tray_wrk_own_char_arr8897_identity_door_byte, loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x))) {
+        int_vision_wrk_x_int_val_err_fatalError_x = -2;
+        int_vision_wrk_x_int_val_stat_issue_x = -4;
         return;
     }
-    if (!count) {
-        internal_tray_workerThread_owned_int_value_version_protocol_x = local_tray_workerThread_owned_int_value_version_protocol_x;
-        strcpy(internal_tray_workerThread_owned_char_array_identity_door_x, local_tray_workerThread_borrowed_char_ptrConst_id_tailId_x);
+    if (!int_vision_wrk_x_uint_val_mask_cornerPresence_bit) {
+        int_tray_wrk_x_int_val_version_protocol_x = loc_tray_wrk_x_int_val_version_protocol_x;
+        strcpy(int_tray_wrk_own_char_arr8897_identity_door_byte, loc_tray_wrk_bor_char_ptrC_identifier_tailIdentifier_x);
     }
-    if (!local_tray_workerThread_owned_unsignedInt_value_bit_flag_x ||
-        (*parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x & local_tray_workerThread_owned_unsignedInt_value_bit_flag_x)) {
-        fatal = -2;
-        issue = local_tray_workerThread_owned_int_value_index_id_x;
+    if (!loc_tray_wrk_x_uint_val_mask_corner_bit ||
+        (*prm_tray_wrk_bor_uint_ptr_io_seenCornerMask_bit & loc_tray_wrk_x_uint_val_mask_corner_bit)) {
+        int_vision_wrk_x_int_val_err_fatalError_x = -2;
+        int_vision_wrk_x_int_val_stat_issue_x = loc_tray_wrk_x_int_val_idx_markerIndex_elem;
         return;
     }
-    *parameter_tray_workerThread_borrowed_unsignedInt_ptr_seen_seen_x |= local_tray_workerThread_owned_unsignedInt_value_bit_flag_x;
-    parameter_tray_workerThread_owned_structPoint_value_center_p_px.x =
-        parameter_tray_workerThread_owned_structPoint_value_center_p_px.x * parameter_tray_workerThread_owned_double_value_scale_k_x +
-        parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px;
-    parameter_tray_workerThread_owned_structPoint_value_center_p_px.y =
-        parameter_tray_workerThread_owned_structPoint_value_center_p_px.y * parameter_tray_workerThread_owned_double_value_scale_k_x +
-        parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px;
-    if (count & local_tray_workerThread_owned_unsignedInt_value_bit_flag_x) {
-        if (hypot(parameter_tray_workerThread_owned_structPoint_value_center_p_px.x - corner[local_tray_workerThread_owned_int_value_index_id_x].x,
-                  parameter_tray_workerThread_owned_structPoint_value_center_p_px.y - corner[local_tray_workerThread_owned_int_value_index_id_x].y) >
-            fmax(width, height) * 0.01) {
-            fatal = -2;
-            issue = local_tray_workerThread_owned_int_value_index_id_x;
+    *prm_tray_wrk_bor_uint_ptr_io_seenCornerMask_bit |= loc_tray_wrk_x_uint_val_mask_corner_bit;
+    prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x =
+        prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x * prm_tray_wrk_x_dbl_val_scale_samplingScale_x +
+        prm_tray_wrk_x_uint_val_off_horizontalOrigin_px;
+    prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x =
+        prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x * prm_tray_wrk_x_dbl_val_scale_samplingScale_x +
+        prm_tray_wrk_x_uint_val_off_verticalOrigin_px;
+    if (int_vision_wrk_x_uint_val_mask_cornerPresence_bit & loc_tray_wrk_x_uint_val_mask_corner_bit) {
+        double loc_tray_wrk_x_dbl_val_len_displacement_px=hypot(prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x - int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+                  prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x - int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
+        int_tray_wrk_own_dbl_arr4_len_displacement_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem]=fmax(int_tray_wrk_own_dbl_arr4_len_displacement_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem],loc_tray_wrk_x_dbl_val_len_displacement_px);
+        if (loc_tray_wrk_x_dbl_val_len_displacement_px > fmax(int_vision_wrk_x_uint_val_dim_width_px, int_vision_wrk_x_uint_val_dim_height_px) * 0.01) {
+            int_vision_wrk_x_int_val_err_fatalError_x = -2;
+            int_vision_wrk_x_int_val_stat_issue_x = loc_tray_wrk_x_int_val_idx_markerIndex_elem;
         }
     } else {
-        corner[local_tray_workerThread_owned_int_value_index_id_x] = parameter_tray_workerThread_owned_structPoint_value_center_p_px;
-        if (*internal_tray_workerThread_owned_char_array_identity_door_x || !strncmp(markers[0],"MOLD|12P_V1|",12))
-            internal_tray_workerThread_x_void_function_capture_landmarks_x(
-                local_tray_workerThread_owned_int_value_index_id_x, parameter_tray_workerThread_borrowed_structQuircGrid_ptrConst_input_grid_x,
-                parameter_tray_workerThread_owned_unsignedInt_value_offset_ox_px, parameter_tray_workerThread_owned_unsignedInt_value_offset_oy_px,
-                parameter_tray_workerThread_owned_double_value_scale_k_x);
-        markers_seen[local_tray_workerThread_owned_int_value_index_id_x] =
-            (Detection){parameter_tray_workerThread_owned_structPoint_value_center_p_px.x, parameter_tray_workerThread_owned_structPoint_value_center_p_px.y,
-                        label_radius * parameter_tray_workerThread_owned_double_value_scale_k_x};
-        count |= local_tray_workerThread_owned_unsignedInt_value_bit_flag_x;
+        int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem] = prm_tray_wrk_x_point_val_center_markerCenter_px;
+        if (*int_tray_wrk_own_char_arr8897_identity_door_byte || !strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[0],"MOLD|12P_V1|",12))
+            int_tray_wrk_find_landmark_x_x_void_x(
+                loc_tray_wrk_x_int_val_idx_markerIndex_elem, prm_tray_wrk_bor_recQuircGrid_ptrC_in_grid_x,
+                prm_tray_wrk_x_uint_val_off_horizontalOrigin_px, prm_tray_wrk_x_uint_val_off_verticalOrigin_px,
+                prm_tray_wrk_x_dbl_val_scale_samplingScale_x);
+        int_vision_wrk_own_detection_arr4_stat_observedMarkerList_x[loc_tray_wrk_x_int_val_idx_markerIndex_elem] =
+            (file_vision_any_x_recDetection_val_als_detection_x){prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x, prm_tray_wrk_x_point_val_center_markerCenter_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,
+                        int_vision_wrk_x_dbl_val_stat_labelRadius_px * prm_tray_wrk_x_dbl_val_scale_samplingScale_x};
+        int_vision_wrk_x_uint_val_mask_cornerPresence_bit |= loc_tray_wrk_x_uint_val_mask_corner_bit;
     }
 }
-static void scan_markers(uint8_t *buf, enum filter attempt, unsigned ox, unsigned oy, double k) {
-    if (attempt == ORIGINAL)
-        quirc_end(qr);
+static void int_vision_wrk_scan_marker_x_x_void_x(uint8_t *prm_vision_wrk_bor_u8_ptr_io_buffer_px, enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_vision_wrk_x_enumFilter_val_in_attempt_x, unsigned prm_vision_wrk_x_uint_val_off_horizontalOrigin_px, unsigned prm_vision_wrk_x_uint_val_off_verticalOrigin_px, double prm_vision_wrk_x_dbl_val_in_samplingScale_x) {
+    if (prm_vision_wrk_x_enumFilter_val_in_attempt_x == file_pixel_any_x_int_val_cnst_original_x)
+        quirc_end(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);
     else {
-        local_filter(buf, attempt == UNBIASED ? 20 : attempt == LOCAL ? 12 : 8, attempt);
-        quirc_end_binary(qr);
+        int_vision_wrk_filter_localNeighborhood_x_x_void_x(prm_vision_wrk_bor_u8_ptr_io_buffer_px, prm_vision_wrk_x_enumFilter_val_in_attempt_x == file_pixel_any_x_int_val_cnst_unbiased_x ? 20 : prm_vision_wrk_x_enumFilter_val_in_attempt_x == file_pixel_any_x_int_val_cnst_local_x ? 12 : 8, prm_vision_wrk_x_enumFilter_val_in_attempt_x);
+        quirc_end_binary(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);
     }
-    unsigned seen = 0;
-    uint8_t local_tray_workerThread_owned_uint8T_array_mask_taken_x[QUIRC_MAX_CAPSTONES] = {0};
-    for (int i = 0; i < quirc_count(qr); i++) {
-        Point p;
-        if (!decode(i, &p, attempt == ORIGINAL ? buf : work))
+    unsigned loc_vision_wrk_x_uint_val_mask_seenCorner_bit = 0;
+    uint8_t loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x[QUIRC_MAX_CAPSTONES] = {0};
+    for (int loc_vision_wrk_x_int_val_idx_symbolIndex_elem = 0; loc_vision_wrk_x_int_val_idx_symbolIndex_elem < quirc_count(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x); loc_vision_wrk_x_int_val_idx_symbolIndex_elem++) {
+        file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_markerCenter_px;
+        if (!int_vision_wrk_decode_symbol_x_x_int_x(loc_vision_wrk_x_int_val_idx_symbolIndex_elem, &loc_vision_wrk_x_point_val_stat_markerCenter_px, prm_vision_wrk_x_enumFilter_val_in_attempt_x == file_pixel_any_x_int_val_cnst_original_x ? prm_vision_wrk_bor_u8_ptr_io_buffer_px : int_vision_wrk_own_u8_ptr_stat_work_px))
             continue;
-        for (int local_tray_workerThread_owned_int_value_index_z_x = 0; local_tray_workerThread_owned_int_value_index_z_x < 3;
-             local_tray_workerThread_owned_int_value_index_z_x++)
-            local_tray_workerThread_owned_uint8T_array_mask_taken_x[qr->grids[i].caps[local_tray_workerThread_owned_int_value_index_z_x]] = 1;
-        internal_tray_workerThread_x_void_function_accept_recordMark_x(&qr->grids[i], p, &seen, ox, oy, k);
-        if (fatal)
+        for (int loc_tray_wrk_x_int_val_idx_finder_elem = 0; loc_tray_wrk_x_int_val_idx_finder_elem < 3;
+             loc_tray_wrk_x_int_val_idx_finder_elem++)
+            loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x[int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->grids[loc_vision_wrk_x_int_val_idx_symbolIndex_elem].caps[loc_tray_wrk_x_int_val_idx_finder_elem]] = 1;
+        int_tray_wrk_record_marker_x_x_void_x(&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->grids[loc_vision_wrk_x_int_val_idx_symbolIndex_elem], loc_vision_wrk_x_point_val_stat_markerCenter_px, &loc_vision_wrk_x_uint_val_mask_seenCorner_bit, prm_vision_wrk_x_uint_val_off_horizontalOrigin_px, prm_vision_wrk_x_uint_val_off_verticalOrigin_px, prm_vision_wrk_x_dbl_val_in_samplingScale_x);
+        if (int_vision_wrk_x_int_val_err_fatalError_x)
             return;
     }
-    /* Retry unused, actually detected finders only in local_tray_workerThread_owned_int_value_index_a_x local crop.
+    /* Retry unused, actually detected finders only in a local crop.
        A fitted QR must decode and pass the same identity checks. */
-    if (qr->finder_span || attempt != LOCAL)
+    if (int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span || prm_vision_wrk_x_enumFilter_val_in_attempt_x != file_pixel_any_x_int_val_cnst_local_x)
         return;
-    Finder local_tray_workerThread_owned_structFinder_array_geometry_rims_x[QUIRC_MAX_CAPSTONES];
-    for (int local_tray_workerThread_owned_int_value_index_a_x = 0; local_tray_workerThread_owned_int_value_index_a_x < qr->num_capstones;
-         local_tray_workerThread_owned_int_value_index_a_x++)
-        if (!local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_a_x])
-            local_tray_workerThread_owned_structFinder_array_geometry_rims_x[local_tray_workerThread_owned_int_value_index_a_x] =
-                measured_finder(&qr->capstones[local_tray_workerThread_owned_int_value_index_a_x]);
-    for (int local_tray_workerThread_owned_int_value_index_a_x = 0; local_tray_workerThread_owned_int_value_index_a_x < qr->num_capstones;
-         local_tray_workerThread_owned_int_value_index_a_x++) {
-        for (int local_tray_workerThread_owned_int_value_index_b_x = 0;
-             local_tray_workerThread_owned_int_value_index_b_x < qr->num_capstones &&
-             !local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_a_x];
-             local_tray_workerThread_owned_int_value_index_b_x++) {
-            if (local_tray_workerThread_owned_int_value_index_a_x == local_tray_workerThread_owned_int_value_index_b_x ||
-                local_tray_workerThread_owned_uint8T_array_mask_taken_x[local_tray_workerThread_owned_int_value_index_b_x])
+    file_recovery_any_x_recFinder_val_als_finder_x loc_tray_wrk_own_finder_arr96_geometry_rimList_x[QUIRC_MAX_CAPSTONES];
+    for (int loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem = 0; loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem < int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones;
+         loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem++)
+        if (!loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem])
+            loc_tray_wrk_own_finder_arr96_geometry_rimList_x[loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem] =
+                int_recovery_wrk_measure_finder_x_x_finder_px(&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->capstones[loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem]);
+    for (int loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem = 0; loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem < int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones;
+         loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem++) {
+        for (int loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem = 0;
+             loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem < int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones &&
+             !loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem];
+             loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem++) {
+            if (loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem == loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem ||
+                loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem])
                 continue;
-            struct quirc_code local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x;
-            struct quirc_data local_tray_workerThread_owned_structQuircData_value_qr_details_x;
-            struct quirc_grid local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x;
-            Point local_tray_workerThread_owned_structPoint_value_center_location_px;
-            if (match_finders(local_tray_workerThread_owned_structFinder_array_geometry_rims_x, local_tray_workerThread_owned_uint8T_array_mask_taken_x,
-                              local_tray_workerThread_owned_int_value_index_a_x, local_tray_workerThread_owned_int_value_index_b_x,
-                              &local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x, &local_tray_workerThread_owned_structQuircData_value_qr_details_x,
-                              &local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x) &&
-                read_code(&local_tray_workerThread_owned_structQuircCode_value_qr_symbol_x, &local_tray_workerThread_owned_structQuircData_value_qr_details_x,
-                          &local_tray_workerThread_owned_structPoint_value_center_location_px)) {
-                internal_tray_workerThread_x_void_function_accept_recordMark_x(&local_tray_workerThread_owned_structQuircGrid_value_grid_candidate_x,
-                                                               local_tray_workerThread_owned_structPoint_value_center_location_px, &seen, ox, oy,
-                                                               k);
-                if (fatal)
+            struct quirc_code loc_tray_wrk_x_recQuircCode_val_quickResponseCode_symbol_x;
+            struct quirc_data loc_tray_wrk_x_recQuircData_val_quickResponseCode_detailList_x;
+            struct quirc_grid loc_tray_wrk_x_recQuircGrid_val_grid_candidate_x;
+            file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_center_location_px;
+            if (int_recovery_wrk_match_finderPattern_x_x_int_x(loc_tray_wrk_own_finder_arr96_geometry_rimList_x, loc_tray_wrk_own_u8_arr96_flag_isFinderUsed_x, NULL,
+                              loc_tray_wrk_x_int_val_idx_firstFinderIndex_elem, loc_tray_wrk_x_int_val_idx_secondFinderIndex_elem,
+                              &loc_tray_wrk_x_recQuircCode_val_quickResponseCode_symbol_x, &loc_tray_wrk_x_recQuircData_val_quickResponseCode_detailList_x,
+                              &loc_tray_wrk_x_recQuircGrid_val_grid_candidate_x) &&
+                int_vision_wrk_read_code_x_x_int_x(&loc_tray_wrk_x_recQuircCode_val_quickResponseCode_symbol_x, &loc_tray_wrk_x_recQuircData_val_quickResponseCode_detailList_x,
+                          &loc_tray_wrk_x_point_val_center_location_px)) {
+                int_tray_wrk_record_marker_x_x_void_x(&loc_tray_wrk_x_recQuircGrid_val_grid_candidate_x,
+                                                               loc_tray_wrk_x_point_val_center_location_px, &loc_vision_wrk_x_uint_val_mask_seenCorner_bit, prm_vision_wrk_x_uint_val_off_horizontalOrigin_px, prm_vision_wrk_x_uint_val_off_verticalOrigin_px,
+                                                               prm_vision_wrk_x_dbl_val_in_samplingScale_x);
+                if (int_vision_wrk_x_int_val_err_fatalError_x)
                     return;
             }
         }
     }
 }
-static void find(enum filter attempt, int maxside, int split) {
-    unsigned w=width,rows=height,ox=0,oy=0;
-    if (split>=0) {
-        w=width-width*0.40; rows=height-height*0.40;
-        if (split&1) ox=width-w;
-        if (split&2) oy=height-rows;
+static void int_vision_wrk_find_marker_x_x_void_x(enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_vision_wrk_x_enumFilter_val_in_attempt_x, int prm_vision_wrk_x_int_val_dim_maximumSide_px, int prm_vision_wrk_x_int_val_in_split_x) {
+    unsigned loc_vision_wrk_x_uint_val_dim_width_px=int_vision_wrk_x_uint_val_dim_width_px,loc_vision_wrk_x_uint_val_dim_height_px=int_vision_wrk_x_uint_val_dim_height_px,loc_vision_wrk_x_uint_val_stat_horizontalOrigin_px=0,loc_vision_wrk_x_uint_val_stat_verticalOrigin_px=0;
+    if (prm_vision_wrk_x_int_val_in_split_x>=0) {
+        loc_vision_wrk_x_uint_val_dim_width_px=int_vision_wrk_x_uint_val_dim_width_px-int_vision_wrk_x_uint_val_dim_width_px*0.40; loc_vision_wrk_x_uint_val_dim_height_px=int_vision_wrk_x_uint_val_dim_height_px-int_vision_wrk_x_uint_val_dim_height_px*0.40;
+        if (prm_vision_wrk_x_int_val_in_split_x&1) loc_vision_wrk_x_uint_val_stat_horizontalOrigin_px=int_vision_wrk_x_uint_val_dim_width_px-loc_vision_wrk_x_uint_val_dim_width_px;
+        if (prm_vision_wrk_x_int_val_in_split_x&2) loc_vision_wrk_x_uint_val_stat_verticalOrigin_px=int_vision_wrk_x_uint_val_dim_height_px-loc_vision_wrk_x_uint_val_dim_height_px;
     }
-    double k=fmax(1,fmax(w,rows)/maxside);
-    int dw=w/k, dh=rows/k;
-    uint8_t *buf=prepare(dw,dh,attempt);
-    if (!buf) {fatal=-3;return;}
+    double loc_vision_wrk_x_dbl_val_stat_scale_x=fmax(1,fmax(loc_vision_wrk_x_uint_val_dim_width_px,loc_vision_wrk_x_uint_val_dim_height_px)/prm_vision_wrk_x_int_val_dim_maximumSide_px);
+    int loc_vision_wrk_x_int_val_dim_destinationWidth_px=loc_vision_wrk_x_uint_val_dim_width_px/loc_vision_wrk_x_dbl_val_stat_scale_x, loc_vision_wrk_x_int_val_dim_destinationHeight_px=loc_vision_wrk_x_uint_val_dim_height_px/loc_vision_wrk_x_dbl_val_stat_scale_x;
+    uint8_t *loc_vision_wrk_bor_u8_ptr_stat_buffer_px=int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(loc_vision_wrk_x_int_val_dim_destinationWidth_px,loc_vision_wrk_x_int_val_dim_destinationHeight_px,prm_vision_wrk_x_enumFilter_val_in_attempt_x);
+    if (!loc_vision_wrk_bor_u8_ptr_stat_buffer_px) {int_vision_wrk_x_int_val_err_fatalError_x=-3;return;}
     /* The second threshold reuses the immediately preceding source.
        prepare() begins a fresh detection at the same dimensions. */
-    if (attempt!=UNBIASED && attempt!=LOW_CONTRAST) {
-        extract(attempt==LOCAL?work:buf,ox,oy,k);
-        if (attempt==FILTERED) denoise(buf);
+    if (prm_vision_wrk_x_enumFilter_val_in_attempt_x!=file_pixel_any_x_int_val_cnst_unbiased_x && prm_vision_wrk_x_enumFilter_val_in_attempt_x!=file_pixel_any_x_int_val_cnst_lowContrast_x) {
+        int_vision_wrk_extract_region_x_x_void_x(prm_vision_wrk_x_enumFilter_val_in_attempt_x==file_pixel_any_x_int_val_cnst_local_x?int_vision_wrk_own_u8_ptr_stat_work_px:loc_vision_wrk_bor_u8_ptr_stat_buffer_px,loc_vision_wrk_x_uint_val_stat_horizontalOrigin_px,loc_vision_wrk_x_uint_val_stat_verticalOrigin_px,loc_vision_wrk_x_dbl_val_stat_scale_x);
+        if (prm_vision_wrk_x_enumFilter_val_in_attempt_x==file_pixel_any_x_int_val_cnst_filtered_x) int_vision_wrk_denoise_image_x_x_void_x(loc_vision_wrk_bor_u8_ptr_stat_buffer_px);
     }
-    scan_markers(buf,attempt,ox,oy,k);
+    int_vision_wrk_scan_marker_x_x_void_x(loc_vision_wrk_bor_u8_ptr_stat_buffer_px,prm_vision_wrk_x_enumFilter_val_in_attempt_x,loc_vision_wrk_x_uint_val_stat_horizontalOrigin_px,loc_vision_wrk_x_uint_val_stat_verticalOrigin_px,loc_vision_wrk_x_dbl_val_stat_scale_x);
 }
-static inline Point minus(Point a, Point b) { return (Point){a.x-b.x,a.y-b.y}; }
-static inline double cross(Point a, Point b) { return a.x*b.y-a.y*b.x; }
+static inline file_vision_any_x_recPoint_val_als_point_x int_vision_wrk_subtract_point_x_x_point_x(file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_x_point_val_in_minuend_x, file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_x_point_val_in_subtrahend_x) { return (file_vision_any_x_recPoint_val_als_point_x){prm_vision_wrk_x_point_val_in_minuend_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-prm_vision_wrk_x_point_val_in_subtrahend_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_vision_wrk_x_point_val_in_minuend_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-prm_vision_wrk_x_point_val_in_subtrahend_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x}; }
+static inline double int_vision_wrk_calculate_crossProduct_x_x_dbl_x(file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_x_point_val_in_firstVector_x, file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_x_point_val_in_secondVector_x) { return prm_vision_wrk_x_point_val_in_firstVector_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x*prm_vision_wrk_x_point_val_in_secondVector_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-prm_vision_wrk_x_point_val_in_firstVector_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x*prm_vision_wrk_x_point_val_in_secondVector_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x; }
 
 /* Project the unit square onto the ordered fiducial quadrilateral. */
-static int square_to(const Point v[4], Matrix m) {
-    for (int i=0;i<4;i++) {
-        Point b=v[(i+1)%4];
-        if (!(cross(minus(b,v[i]),minus(v[(i+2)%4],b))>0)) return 0;
+static int int_vision_wrk_calculate_squareTransform_x_x_int_x(const file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_bor_point_ptrC_in_vertexList_x[4], file_vision_any_x_dbl_arr3Arr3_als_matrix_x prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x) {
+    for (int loc_vision_wrk_x_int_val_idx_vertexIndex_elem=0;loc_vision_wrk_x_int_val_idx_vertexIndex_elem<4;loc_vision_wrk_x_int_val_idx_vertexIndex_elem++) {
+        file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_nextVertex_x=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[(loc_vision_wrk_x_int_val_idx_vertexIndex_elem+1)%4];
+        if (!(int_vision_wrk_calculate_crossProduct_x_x_dbl_x(int_vision_wrk_subtract_point_x_x_point_x(loc_vision_wrk_x_point_val_stat_nextVertex_x,prm_vision_wrk_bor_point_ptrC_in_vertexList_x[loc_vision_wrk_x_int_val_idx_vertexIndex_elem]),int_vision_wrk_subtract_point_x_x_point_x(prm_vision_wrk_bor_point_ptrC_in_vertexList_x[(loc_vision_wrk_x_int_val_idx_vertexIndex_elem+2)%4],loc_vision_wrk_x_point_val_stat_nextVertex_x))>0)) return 0;
     }
-    Point u=minus(v[1],v[2]), w=minus(v[3],v[2]);
-    Point d=minus(minus(v[0],v[1]),w);
-    double det=cross(u,w);
-    double g=cross(d,w)/det, h=cross(u,d)/det;
-    m[0][0]=v[1].x*(1+g)-v[0].x; m[0][1]=v[3].x*(1+h)-v[0].x; m[0][2]=v[0].x;
-    m[1][0]=v[1].y*(1+g)-v[0].y; m[1][1]=v[3].y*(1+h)-v[0].y; m[1][2]=v[0].y;
-    m[2][0]=g; m[2][1]=h; m[2][2]=1;
+    file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_firstEdge_x=int_vision_wrk_subtract_point_x_x_point_x(prm_vision_wrk_bor_point_ptrC_in_vertexList_x[1],prm_vision_wrk_bor_point_ptrC_in_vertexList_x[2]), loc_vision_wrk_x_point_val_stat_secondEdge_x=int_vision_wrk_subtract_point_x_x_point_x(prm_vision_wrk_bor_point_ptrC_in_vertexList_x[3],prm_vision_wrk_bor_point_ptrC_in_vertexList_x[2]);
+    file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_edgeDifference_x=int_vision_wrk_subtract_point_x_x_point_x(int_vision_wrk_subtract_point_x_x_point_x(prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0],prm_vision_wrk_bor_point_ptrC_in_vertexList_x[1]),loc_vision_wrk_x_point_val_stat_secondEdge_x);
+    double loc_vision_wrk_x_dbl_val_stat_determinant_x=int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_vision_wrk_x_point_val_stat_firstEdge_x,loc_vision_wrk_x_point_val_stat_secondEdge_x);
+    double loc_vision_wrk_x_dbl_val_stat_horizontalPerspective_x=int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_vision_wrk_x_point_val_stat_edgeDifference_x,loc_vision_wrk_x_point_val_stat_secondEdge_x)/loc_vision_wrk_x_dbl_val_stat_determinant_x, loc_vision_wrk_x_dbl_val_stat_verticalPerspective_x=int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_vision_wrk_x_point_val_stat_firstEdge_x,loc_vision_wrk_x_point_val_stat_edgeDifference_x)/loc_vision_wrk_x_dbl_val_stat_determinant_x;
+    prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[0][0]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[1].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x*(1+loc_vision_wrk_x_dbl_val_stat_horizontalPerspective_x)-prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[0][1]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[3].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x*(1+loc_vision_wrk_x_dbl_val_stat_verticalPerspective_x)-prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[0][2]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x;
+    prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[1][0]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[1].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x*(1+loc_vision_wrk_x_dbl_val_stat_horizontalPerspective_x)-prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[1][1]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[3].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x*(1+loc_vision_wrk_x_dbl_val_stat_verticalPerspective_x)-prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[1][2]=prm_vision_wrk_bor_point_ptrC_in_vertexList_x[0].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x;
+    prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[2][0]=loc_vision_wrk_x_dbl_val_stat_horizontalPerspective_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[2][1]=loc_vision_wrk_x_dbl_val_stat_verticalPerspective_x; prm_vision_wrk_bor_matrix_ptr_out_transformationMatrix_x[2][2]=1;
     return 1;
 }
-static int calibrate(void) {
-    Matrix a, b;
+static int int_vision_wrk_calibrate_projection_x_x_int_x(void) {
+    file_vision_any_x_dbl_arr3Arr3_als_matrix_x loc_vision_wrk_x_matrix_val_stat_metricTransform_x, loc_vision_wrk_x_matrix_val_stat_imageTransform_x;
     /* With three identities the affine completion seeds the local axes only.
        It is never added to count, detections or landmark correspondences. */
-    Point local_tray_workerThread_owned_structPoint_array4_position_seed_px[4];
-    memcpy(local_tray_workerThread_owned_structPoint_array4_position_seed_px, corner, sizeof local_tray_workerThread_owned_structPoint_array4_position_seed_px);
-    if (count != 15) {
-        int local_tray_workerThread_owned_int_value_index_missing_x = __builtin_ctz(15u ^ count);
-        Point local_tray_workerThread_owned_structPoint_value_position_rowDelta_px = minus(
-            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 1], corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 2]);
-        local_tray_workerThread_owned_structPoint_array4_position_seed_px[local_tray_workerThread_owned_int_value_index_missing_x] = (Point){
-            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 3].x + local_tray_workerThread_owned_structPoint_value_position_rowDelta_px.x,
-            corner[local_tray_workerThread_owned_int_value_index_missing_x ^ 3].y + local_tray_workerThread_owned_structPoint_value_position_rowDelta_px.y};
+    file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_own_point_arr4_position_seed_px[4];
+    memcpy(loc_tray_wrk_own_point_arr4_position_seed_px, int_vision_wrk_own_point_arr4_stat_corner_px, sizeof loc_tray_wrk_own_point_arr4_position_seed_px);
+    if (int_vision_wrk_x_uint_val_mask_cornerPresence_bit != 15) {
+        int loc_tray_wrk_x_int_val_idx_missing_elem = __builtin_ctz(15u ^ int_vision_wrk_x_uint_val_mask_cornerPresence_bit);
+        file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_position_rowDelta_px = int_vision_wrk_subtract_point_x_x_point_x(
+            int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_missing_elem ^ 1], int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_missing_elem ^ 2]);
+        loc_tray_wrk_own_point_arr4_position_seed_px[loc_tray_wrk_x_int_val_idx_missing_elem] = (file_vision_any_x_recPoint_val_als_point_x){
+            int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_missing_elem ^ 3].fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x + loc_tray_wrk_x_point_val_position_rowDelta_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+            int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_missing_elem ^ 3].fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x + loc_tray_wrk_x_point_val_position_rowDelta_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x};
     }
-    if (!square_to(metric, a) || !square_to(local_tray_workerThread_owned_structPoint_array4_position_seed_px, b))
+    if (!int_vision_wrk_calculate_squareTransform_x_x_int_x(int_vision_wrk_own_point_arr4_stat_metricCorner_mm, loc_vision_wrk_x_matrix_val_stat_metricTransform_x) || !int_vision_wrk_calculate_squareTransform_x_x_int_x(loc_tray_wrk_own_point_arr4_position_seed_px, loc_vision_wrk_x_matrix_val_stat_imageTransform_x))
         return 0;
     /* B * adj(A). The common scale cancels at homogeneous division. */
-    for (int i=0;i<3;i++) for (int j=0;j<3;j++) {
-        int u=(j+1)%3,v=(j+2)%3;
-        double t=0;
-        for (int k=0;k<3;k++){
-            int x=(k+1)%3,y=(k+2)%3;
-            t+=b[i][k]*(a[u][x]*a[v][y]-a[u][y]*a[v][x]);
+    for (int loc_vision_wrk_x_int_val_idx_rowIndex_elem=0;loc_vision_wrk_x_int_val_idx_rowIndex_elem<3;loc_vision_wrk_x_int_val_idx_rowIndex_elem++) for (int loc_vision_wrk_x_int_val_idx_columnIndex_elem=0;loc_vision_wrk_x_int_val_idx_columnIndex_elem<3;loc_vision_wrk_x_int_val_idx_columnIndex_elem++) {
+        int loc_vision_wrk_x_int_val_stat_firstMinorRow_x=(loc_vision_wrk_x_int_val_idx_columnIndex_elem+1)%3,loc_vision_wrk_x_int_val_stat_secondMinorRow_x=(loc_vision_wrk_x_int_val_idx_columnIndex_elem+2)%3;
+        double loc_vision_wrk_x_dbl_val_stat_coefficient_x=0;
+        for (int loc_vision_wrk_x_int_val_idx_productIndex_elem=0;loc_vision_wrk_x_int_val_idx_productIndex_elem<3;loc_vision_wrk_x_int_val_idx_productIndex_elem++){
+            int loc_vision_wrk_x_int_val_stat_firstMinorColumn_x=(loc_vision_wrk_x_int_val_idx_productIndex_elem+1)%3,loc_vision_wrk_x_int_val_stat_secondMinorColumn_x=(loc_vision_wrk_x_int_val_idx_productIndex_elem+2)%3;
+            loc_vision_wrk_x_dbl_val_stat_coefficient_x+=loc_vision_wrk_x_matrix_val_stat_imageTransform_x[loc_vision_wrk_x_int_val_idx_rowIndex_elem][loc_vision_wrk_x_int_val_idx_productIndex_elem]*(loc_vision_wrk_x_matrix_val_stat_metricTransform_x[loc_vision_wrk_x_int_val_stat_firstMinorRow_x][loc_vision_wrk_x_int_val_stat_firstMinorColumn_x]*loc_vision_wrk_x_matrix_val_stat_metricTransform_x[loc_vision_wrk_x_int_val_stat_secondMinorRow_x][loc_vision_wrk_x_int_val_stat_secondMinorColumn_x]-loc_vision_wrk_x_matrix_val_stat_metricTransform_x[loc_vision_wrk_x_int_val_stat_firstMinorRow_x][loc_vision_wrk_x_int_val_stat_secondMinorColumn_x]*loc_vision_wrk_x_matrix_val_stat_metricTransform_x[loc_vision_wrk_x_int_val_stat_secondMinorRow_x][loc_vision_wrk_x_int_val_stat_firstMinorColumn_x]);
         }
-        project[i][j]=t;
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[loc_vision_wrk_x_int_val_idx_rowIndex_elem][loc_vision_wrk_x_int_val_idx_columnIndex_elem]=loc_vision_wrk_x_dbl_val_stat_coefficient_x;
     }
     return 1;
 }
-static inline double affine(const double *a,double x,double y){
-    return x*a[0]+y*a[1]+a[2];
+static inline double int_vision_wrk_apply_affineTransform_x_x_dbl_x(const double *prm_vision_wrk_bor_dbl_ptrC_in_coefficient_x,double prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm){
+    return prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm*prm_vision_wrk_bor_dbl_ptrC_in_coefficient_x[0]+prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm*prm_vision_wrk_bor_dbl_ptrC_in_coefficient_x[1]+prm_vision_wrk_bor_dbl_ptrC_in_coefficient_x[2];
 }
-static inline Point map(double x, double y) {
-    double z=affine(project[2],x,y);
-    if(z==0) return (Point){-1,-1};
-    return (Point){affine(project[0],x,y)/z,affine(project[1],x,y)/z};
+static inline file_vision_any_x_recPoint_val_als_point_x int_vision_wrk_map_point_x_x_point_px(double prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm, double prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm) {
+    double loc_vision_wrk_x_dbl_val_stat_depth_x=int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2],prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm);
+    if(loc_vision_wrk_x_dbl_val_stat_depth_x==0) return (file_vision_any_x_recPoint_val_als_point_x){-1,-1};
+    return (file_vision_any_x_recPoint_val_als_point_x){int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0],prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm)/loc_vision_wrk_x_dbl_val_stat_depth_x,int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1],prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm)/loc_vision_wrk_x_dbl_val_stat_depth_x};
 }
 #include "tray.h"
 /* Preserve weak finder rims before bilinear magnification. Apply the
    symmetric four-neighbour Laplacian in sensor pixels, never in mm.
    The numerator ranges from -1018 to 2042 before clipping. */
-static inline int internal_roi_workerThread_x_int_function_luma_edge_x(const uint8_t *parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px) {
-    int local_roi_workerThread_owned_int_value_luma_v_x =
-        (8*parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[0]
-         - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[-1] - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[1]
-         - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[-(int)width] - parameter_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px[width]+2)/4;
-    return local_roi_workerThread_owned_int_value_luma_v_x<0 ? 0 :
-           local_roi_workerThread_owned_int_value_luma_v_x>255 ? 255 : local_roi_workerThread_owned_int_value_luma_v_x;
+static inline int int_regionOfInterest_wrk_measure_edge_x_x_int_x(const uint8_t *prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px) {
+    int loc_regionOfInterest_wrk_x_int_val_luminance_response_x =
+        (8*prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px[0]
+         - prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px[-1] - prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px[1]
+         - prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px[-(int)int_vision_wrk_x_uint_val_dim_width_px] - prm_regionOfInterest_wrk_bor_u8_ptrC_source_pixel_px[int_vision_wrk_x_uint_val_dim_width_px]+2)/4;
+    return loc_regionOfInterest_wrk_x_int_val_luminance_response_x<0 ? 0 :
+           loc_regionOfInterest_wrk_x_int_val_luminance_response_x>255 ? 255 : loc_regionOfInterest_wrk_x_int_val_luminance_response_x;
 }
 
-static inline uint8_t internal_roi_workerThread_x_uint8T_function_luma_detail_x(Point parameter_roi_workerThread_owned_structPoint_value_position_p_px) {
-    double local_roi_workerThread_owned_double_value_position_x_px=parameter_roi_workerThread_owned_structPoint_value_position_p_px.x-source_x;
-    double local_roi_workerThread_owned_double_value_position_y_px=parameter_roi_workerThread_owned_structPoint_value_position_p_px.y-source_y;
-    if (!(local_roi_workerThread_owned_double_value_position_x_px>=1 && local_roi_workerThread_owned_double_value_position_x_px<width-2. &&
-          local_roi_workerThread_owned_double_value_position_y_px>=1 && local_roi_workerThread_owned_double_value_position_y_px<height-2.))
-        return sample(local_roi_workerThread_owned_double_value_position_x_px,local_roi_workerThread_owned_double_value_position_y_px);
-    const uint8_t *local_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px=gray+(unsigned)local_roi_workerThread_owned_double_value_position_x_px
-        +width*(unsigned)local_roi_workerThread_owned_double_value_position_y_px;
-    local_roi_workerThread_owned_double_value_position_x_px-=(unsigned)local_roi_workerThread_owned_double_value_position_x_px;
-    local_roi_workerThread_owned_double_value_position_y_px-=(unsigned)local_roi_workerThread_owned_double_value_position_y_px;
-    double local_roi_workerThread_owned_double_array2_luma_row_x[2];
-    for (unsigned local_roi_workerThread_owned_unsignedInt_value_index_i_x=0;local_roi_workerThread_owned_unsignedInt_value_index_i_x<2;local_roi_workerThread_owned_unsignedInt_value_index_i_x++) {
-        const uint8_t *local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px=
-            local_roi_workerThread_borrowed_uint8T_ptrConst_source_p_px+width*local_roi_workerThread_owned_unsignedInt_value_index_i_x;
-        int local_roi_workerThread_owned_int_value_luma_a_x=internal_roi_workerThread_x_int_function_luma_edge_x(local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px);
-        int local_roi_workerThread_owned_int_value_luma_b_x=internal_roi_workerThread_x_int_function_luma_edge_x(local_roi_workerThread_borrowed_uint8T_ptrConst_source_row_px+1);
-        local_roi_workerThread_owned_double_array2_luma_row_x[local_roi_workerThread_owned_unsignedInt_value_index_i_x]=local_roi_workerThread_owned_int_value_luma_a_x+
-            local_roi_workerThread_owned_double_value_position_x_px*(local_roi_workerThread_owned_int_value_luma_b_x-local_roi_workerThread_owned_int_value_luma_a_x);
+static inline uint8_t int_regionOfInterest_wrk_calculate_detailScore_x_x_u8_x(file_vision_any_x_recPoint_val_als_point_x prm_regionOfInterest_wrk_x_point_val_position_position_px) {
+    double loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px=prm_regionOfInterest_wrk_x_point_val_position_position_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px;
+    double loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px=prm_regionOfInterest_wrk_x_point_val_position_position_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px;
+    if (!(loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px>=1 && loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px<int_vision_wrk_x_uint_val_dim_width_px-2. &&
+          loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px>=1 && loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px<int_vision_wrk_x_uint_val_dim_height_px-2.))
+        return int_vision_wrk_sample_pixel_x_x_u8_x(loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px,loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px);
+    const uint8_t *loc_regionOfInterest_wrk_bor_u8_ptrC_source_position_px=int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px+(unsigned)loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px
+        +int_vision_wrk_x_uint_val_dim_width_px*(unsigned)loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px;
+    loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px-=(unsigned)loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px;
+    loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px-=(unsigned)loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px;
+    double loc_regionOfInterest_wrk_own_dbl_arr2_luminance_row_x[2];
+    for (unsigned loc_regionOfInterest_wrk_x_uint_val_idx_position_elem=0;loc_regionOfInterest_wrk_x_uint_val_idx_position_elem<2;loc_regionOfInterest_wrk_x_uint_val_idx_position_elem++) {
+        const uint8_t *loc_regionOfInterest_wrk_bor_u8_ptrC_source_row_px=
+            loc_regionOfInterest_wrk_bor_u8_ptrC_source_position_px+int_vision_wrk_x_uint_val_dim_width_px*loc_regionOfInterest_wrk_x_uint_val_idx_position_elem;
+        int loc_regionOfInterest_wrk_x_int_val_luminance_response_x=int_regionOfInterest_wrk_measure_edge_x_x_int_x(loc_regionOfInterest_wrk_bor_u8_ptrC_source_row_px);
+        int loc_regionOfInterest_wrk_x_int_val_luminance_second_x=int_regionOfInterest_wrk_measure_edge_x_x_int_x(loc_regionOfInterest_wrk_bor_u8_ptrC_source_row_px+1);
+        loc_regionOfInterest_wrk_own_dbl_arr2_luminance_row_x[loc_regionOfInterest_wrk_x_uint_val_idx_position_elem]=loc_regionOfInterest_wrk_x_int_val_luminance_response_x+
+            loc_regionOfInterest_wrk_x_dbl_val_position_horizontalCoordinate_px*(loc_regionOfInterest_wrk_x_int_val_luminance_second_x-loc_regionOfInterest_wrk_x_int_val_luminance_response_x);
     }
-    return (uint8_t)(local_roi_workerThread_owned_double_array2_luma_row_x[0]+local_roi_workerThread_owned_double_value_position_y_px*
-        (local_roi_workerThread_owned_double_array2_luma_row_x[1]-local_roi_workerThread_owned_double_array2_luma_row_x[0])+.5);
+    return (uint8_t)(loc_regionOfInterest_wrk_own_dbl_arr2_luminance_row_x[0]+loc_regionOfInterest_wrk_x_dbl_val_position_verticalCoordinate_px*
+        (loc_regionOfInterest_wrk_own_dbl_arr2_luminance_row_x[1]-loc_regionOfInterest_wrk_own_dbl_arr2_luminance_row_x[0])+.5);
 }
 
 /* Project each scanline directly into an 8-bit gray ROI. */
-static inline void internal_roi_workerThread_x_void_function_project_rectify_x(uint8_t *dest,double cx,double cy,double density,int parameter_roi_workerThread_owned_int_value_mode_detail_x) {
-    double u[MAX_SAMPLING_SIDE];
-    for (int x=0;x<qw;x++) u[x]=cx+(x-qw*0.5)/density;
-    for (int y=0;y<qh;y++) {
-        double v=cy+(y-qh*0.5)/density;
-        int x=0;
-#ifdef __wasm_simd128__
-        if (!parameter_roi_workerThread_owned_int_value_mode_detail_x) for (;x+2<=qw;x+=2) {
-            v128_t col=wasm_v128_load(u+x);
-            v128_t z=affine2(project[2],col,v);
-            /* Map either signed zero to NaN. Ordered comparisons in
-               sample2 reject the singular lane before either gather. */
-            z=wasm_v128_or(z,wasm_f64x2_eq(z,wasm_f64x2_splat(0)));
-            v128_t sx=wasm_f64x2_div(affine2(project[0],col,v),z);
-            v128_t sy=wasm_f64x2_div(affine2(project[1],col,v),z);
-            /* Translate after division. Subtracting an integer within a
-               valid sample coordinate preserves its binary64 fraction. */
-            sample2(dest+y*qw+x,gray,width,height,
-                    wasm_f64x2_sub(sx,wasm_f64x2_splat(source_x)),
-                    wasm_f64x2_sub(sy,wasm_f64x2_splat(source_y)));
+/* Bound numerator and denominator independently over the scanline.
+   Their rounded affine evaluations are monotone. Positive denominators
+   let us enclose every quotient without an epsilon or a linear fit.
+   Include the full Laplacian halo as well as the bilinear neighbours. */
+static inline int int_regionOfInterest_wrk_is_uniformSpan_x_x_int_x(double prm_regionOfInterest_wrk_x_dbl_val_in_left_mm,double prm_regionOfInterest_wrk_x_dbl_val_in_right_mm,double prm_regionOfInterest_wrk_x_dbl_val_in_vertical_mm,uint8_t *prm_regionOfInterest_wrk_bor_u8_ptr_out_luminance_x) {
+    double loc_regionOfInterest_wrk_x_dbl_val_stat_first_x=int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2],prm_regionOfInterest_wrk_x_dbl_val_in_left_mm,prm_regionOfInterest_wrk_x_dbl_val_in_vertical_mm), loc_regionOfInterest_wrk_x_dbl_val_stat_last_x=int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2],prm_regionOfInterest_wrk_x_dbl_val_in_right_mm,prm_regionOfInterest_wrk_x_dbl_val_in_vertical_mm);
+    if (!(loc_regionOfInterest_wrk_x_dbl_val_stat_first_x>0 && loc_regionOfInterest_wrk_x_dbl_val_stat_last_x>0)) return 0;
+    double loc_regionOfInterest_wrk_x_dbl_val_stat_nearDepth_x=fmin(loc_regionOfInterest_wrk_x_dbl_val_stat_first_x,loc_regionOfInterest_wrk_x_dbl_val_stat_last_x), loc_regionOfInterest_wrk_x_dbl_val_stat_farDepth_x=fmax(loc_regionOfInterest_wrk_x_dbl_val_stat_first_x,loc_regionOfInterest_wrk_x_dbl_val_stat_last_x);
+    int loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[2], loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[2];
+    for (int loc_regionOfInterest_wrk_x_int_val_idx_axis_elem=0;loc_regionOfInterest_wrk_x_int_val_idx_axis_elem<2;loc_regionOfInterest_wrk_x_int_val_idx_axis_elem++) {
+        double loc_regionOfInterest_wrk_x_dbl_val_stat_start_x=int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[loc_regionOfInterest_wrk_x_int_val_idx_axis_elem],prm_regionOfInterest_wrk_x_dbl_val_in_left_mm,prm_regionOfInterest_wrk_x_dbl_val_in_vertical_mm), loc_regionOfInterest_wrk_x_dbl_val_stat_finish_x=int_vision_wrk_apply_affineTransform_x_x_dbl_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[loc_regionOfInterest_wrk_x_int_val_idx_axis_elem],prm_regionOfInterest_wrk_x_dbl_val_in_right_mm,prm_regionOfInterest_wrk_x_dbl_val_in_vertical_mm);
+        if (!(loc_regionOfInterest_wrk_x_dbl_val_stat_start_x>=0 && loc_regionOfInterest_wrk_x_dbl_val_stat_finish_x>=0)) return 0;
+        double loc_regionOfInterest_wrk_x_dbl_val_stat_origin_px=loc_regionOfInterest_wrk_x_int_val_idx_axis_elem?int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px:int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px;
+        double loc_regionOfInterest_wrk_x_dbl_val_stat_minimum_px=fmin(loc_regionOfInterest_wrk_x_dbl_val_stat_start_x,loc_regionOfInterest_wrk_x_dbl_val_stat_finish_x)/loc_regionOfInterest_wrk_x_dbl_val_stat_farDepth_x-loc_regionOfInterest_wrk_x_dbl_val_stat_origin_px, loc_regionOfInterest_wrk_x_dbl_val_stat_maximum_px=fmax(loc_regionOfInterest_wrk_x_dbl_val_stat_start_x,loc_regionOfInterest_wrk_x_dbl_val_stat_finish_x)/loc_regionOfInterest_wrk_x_dbl_val_stat_nearDepth_x-loc_regionOfInterest_wrk_x_dbl_val_stat_origin_px;
+        if (!(loc_regionOfInterest_wrk_x_dbl_val_stat_minimum_px>=1 && loc_regionOfInterest_wrk_x_dbl_val_stat_maximum_px<(loc_regionOfInterest_wrk_x_int_val_idx_axis_elem?int_vision_wrk_x_uint_val_dim_height_px:int_vision_wrk_x_uint_val_dim_width_px)-2.)) return 0;
+        loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[loc_regionOfInterest_wrk_x_int_val_idx_axis_elem]=(int)loc_regionOfInterest_wrk_x_dbl_val_stat_minimum_px-1;
+        loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[loc_regionOfInterest_wrk_x_int_val_idx_axis_elem]=(int)loc_regionOfInterest_wrk_x_dbl_val_stat_maximum_px+2;
+    }
+    /* Fall back to direct sampling if the projected footprint costs
+       more to inspect than the 32 bilinear neighbourhoods. */
+    if ((loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[0]-loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[0]+1)*(loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[1]-loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[1]+1)>32*4) return 0;
+    uint8_t loc_regionOfInterest_wrk_x_u8_val_stat_value_x=int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[1]*int_vision_wrk_x_uint_val_dim_width_px+loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[0]];
+    uint64_t loc_regionOfInterest_wrk_x_u64_val_stat_pattern_x=loc_regionOfInterest_wrk_x_u8_val_stat_value_x*UINT64_C(0x0101010101010101);
+    for (int loc_regionOfInterest_wrk_x_int_val_idx_row_elem=loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[1];loc_regionOfInterest_wrk_x_int_val_idx_row_elem<=loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[1];loc_regionOfInterest_wrk_x_int_val_idx_row_elem++) {
+        int loc_regionOfInterest_wrk_x_int_val_idx_column_elem=loc_regionOfInterest_wrk_own_int_arr2_stat_lower_px[0];
+        for (;loc_regionOfInterest_wrk_x_int_val_idx_column_elem+7<=loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[0];loc_regionOfInterest_wrk_x_int_val_idx_column_elem+=8) {
+            uint64_t loc_regionOfInterest_wrk_x_u64_val_stat_word_x;
+            memcpy(&loc_regionOfInterest_wrk_x_u64_val_stat_word_x,int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px+loc_regionOfInterest_wrk_x_int_val_idx_row_elem*int_vision_wrk_x_uint_val_dim_width_px+loc_regionOfInterest_wrk_x_int_val_idx_column_elem,8);
+            if (loc_regionOfInterest_wrk_x_u64_val_stat_word_x!=loc_regionOfInterest_wrk_x_u64_val_stat_pattern_x) return 0;
         }
+        for (;loc_regionOfInterest_wrk_x_int_val_idx_column_elem<=loc_regionOfInterest_wrk_own_int_arr2_stat_upper_px[0];loc_regionOfInterest_wrk_x_int_val_idx_column_elem++) if (int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_regionOfInterest_wrk_x_int_val_idx_row_elem*int_vision_wrk_x_uint_val_dim_width_px+loc_regionOfInterest_wrk_x_int_val_idx_column_elem]!=loc_regionOfInterest_wrk_x_u8_val_stat_value_x) return 0;
+    }
+    *prm_regionOfInterest_wrk_bor_u8_ptr_out_luminance_x=loc_regionOfInterest_wrk_x_u8_val_stat_value_x;
+    return 1;
+}
+static inline void int_regionOfInterest_wrk_rectify_image_x_x_void_x(uint8_t *prm_vision_wrk_bor_u8_ptr_out_destination_px,double prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double prm_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,int prm_regionOfInterest_wrk_x_int_val_mode_detail_x) {
+    double loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm[file_binding_any_x_int_val_cnst_maximumSamplingSide_px];
+    for (int loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px=0;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px<int_vision_wrk_x_int_val_dim_decoderWidth_px;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px++) loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]=prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm+(loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px-int_vision_wrk_x_int_val_dim_decoderWidth_px*0.5)/prm_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm;
+    for (int loc_vision_wrk_x_int_val_stat_verticalCoordinate_px=0;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px<int_vision_wrk_x_int_val_dim_decoderHeight_px;loc_vision_wrk_x_int_val_stat_verticalCoordinate_px++) {
+        double loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm=prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm+(loc_vision_wrk_x_int_val_stat_verticalCoordinate_px-int_vision_wrk_x_int_val_dim_decoderHeight_px*0.5)/prm_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm;
+        int loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px=0;
+        int loc_regionOfInterest_wrk_x_int_val_len_stride_px=32;
+        while (loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px<int_vision_wrk_x_int_val_dim_decoderWidth_px) {
+            int loc_regionOfInterest_wrk_x_int_val_idx_end_px=loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+32<int_vision_wrk_x_int_val_dim_decoderWidth_px?loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+32:int_vision_wrk_x_int_val_dim_decoderWidth_px;
+            uint8_t loc_regionOfInterest_wrk_x_u8_val_stat_value_x;
+            if (int_regionOfInterest_wrk_is_uniformSpan_x_x_int_x(loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px],loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm[loc_regionOfInterest_wrk_x_int_val_idx_end_px-1],loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm,&loc_regionOfInterest_wrk_x_u8_val_stat_value_x)) {
+                memset(prm_vision_wrk_bor_u8_ptr_out_destination_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*int_vision_wrk_x_int_val_dim_decoderWidth_px+loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px,loc_regionOfInterest_wrk_x_u8_val_stat_value_x,loc_regionOfInterest_wrk_x_int_val_idx_end_px-loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px);
+                loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px=loc_regionOfInterest_wrk_x_int_val_idx_end_px;
+                loc_regionOfInterest_wrk_x_int_val_len_stride_px=32;
+                continue;
+            }
+            /* On textured rows, probe progressively less often. */
+            loc_regionOfInterest_wrk_x_int_val_idx_end_px=loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+loc_regionOfInterest_wrk_x_int_val_len_stride_px<int_vision_wrk_x_int_val_dim_decoderWidth_px?loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+loc_regionOfInterest_wrk_x_int_val_len_stride_px:int_vision_wrk_x_int_val_dim_decoderWidth_px;
+            loc_regionOfInterest_wrk_x_int_val_len_stride_px*=2;
+#ifdef __wasm_simd128__
+            if (!prm_regionOfInterest_wrk_x_int_val_mode_detail_x) for (;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+2<=loc_regionOfInterest_wrk_x_int_val_idx_end_px;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px+=2) {
+                v128_t loc_vision_wrk_x_v128T_val_idx_column_elem=wasm_v128_load(loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm+loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px);
+                v128_t loc_vision_wrk_x_v128T_val_stat_depth_x=int_pixel_wrk_apply_affineTransform2_x_x_v128T_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2],loc_vision_wrk_x_v128T_val_idx_column_elem,loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm);
+                /* Map either signed zero to NaN. Ordered comparisons in
+                   sample2 reject the singular lane before either gather. */
+                loc_vision_wrk_x_v128T_val_stat_depth_x=wasm_v128_or(loc_vision_wrk_x_v128T_val_stat_depth_x,wasm_f64x2_eq(loc_vision_wrk_x_v128T_val_stat_depth_x,wasm_f64x2_splat(0)));
+                v128_t loc_vision_wrk_x_v128T_val_stat_sourceHorizontalCoordinate_px=wasm_f64x2_div(int_pixel_wrk_apply_affineTransform2_x_x_v128T_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0],loc_vision_wrk_x_v128T_val_idx_column_elem,loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm),loc_vision_wrk_x_v128T_val_stat_depth_x);
+                v128_t loc_vision_wrk_x_v128T_val_stat_sourceVerticalCoordinate_px=wasm_f64x2_div(int_pixel_wrk_apply_affineTransform2_x_x_v128T_x(int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1],loc_vision_wrk_x_v128T_val_idx_column_elem,loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm),loc_vision_wrk_x_v128T_val_stat_depth_x);
+                /* Translate after division. Subtracting an integer within a
+                   valid sample coordinate preserves its binary64 fraction. */
+                int_pixel_wrk_sample_pixel2_x_x_void_x(prm_vision_wrk_bor_u8_ptr_out_destination_px+loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*int_vision_wrk_x_int_val_dim_decoderWidth_px+loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px,int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,
+                        wasm_f64x2_sub(loc_vision_wrk_x_v128T_val_stat_sourceHorizontalCoordinate_px,wasm_f64x2_splat(int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px)),
+                        wasm_f64x2_sub(loc_vision_wrk_x_v128T_val_stat_sourceVerticalCoordinate_px,wasm_f64x2_splat(int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px)));
+            }
 #endif
-        for (;x<qw;x++) {
-            Point p=map(u[x],v);
-            dest[y*qw+x]=parameter_roi_workerThread_owned_int_value_mode_detail_x ? internal_roi_workerThread_x_uint8T_function_luma_detail_x(p) : sample(p.x-source_x,p.y-source_y);
+            for (;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px<loc_regionOfInterest_wrk_x_int_val_idx_end_px;loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px++) {
+                file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_imagePoint_px=int_vision_wrk_map_point_x_x_point_px(loc_vision_wrk_own_dbl_arr4096_stat_horizontalCoordinateList_mm[loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px],loc_vision_wrk_x_dbl_val_stat_verticalPosition_mm);
+                prm_vision_wrk_bor_u8_ptr_out_destination_px[loc_vision_wrk_x_int_val_stat_verticalCoordinate_px*int_vision_wrk_x_int_val_dim_decoderWidth_px+loc_vision_wrk_x_int_val_stat_horizontalCoordinate_px]=prm_regionOfInterest_wrk_x_int_val_mode_detail_x ? int_regionOfInterest_wrk_calculate_detailScore_x_x_u8_x(loc_vision_wrk_x_point_val_stat_imagePoint_px) : int_vision_wrk_sample_pixel_x_x_u8_x(loc_vision_wrk_x_point_val_stat_imagePoint_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px,loc_vision_wrk_x_point_val_stat_imagePoint_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px);
+            }
         }
     }
 }
-static void rectify(uint8_t *dest,double cx,double cy,double density) {
-    internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,0);
+static void int_vision_wrk_rectify_image_x_x_void_x(uint8_t *prm_vision_wrk_bor_u8_ptr_out_destination_px,double prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double prm_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm) {
+    int_regionOfInterest_wrk_rectify_image_x_x_void_x(prm_vision_wrk_bor_u8_ptr_out_destination_px,prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,prm_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,0);
 }
 int focus(void) {
-    if (!gray || loaded!=height) return 0;
-    double sum=0, sq=0, n=0;
-    for (unsigned y=1;y+1<height;y+=3) {
-        unsigned off=y*width;
-        for (unsigned x=1;x+1<width;x+=3) {
-            unsigned i=off+x;
-            int a=4*gray[i]-gray[i-1]-gray[i+1]-gray[i-width]-gray[i+width];
-            sq+=(double)a*a; sum+=a; n++;
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || int_vision_wrk_x_uint_val_cnt_loadedRow_row!=int_vision_wrk_x_uint_val_dim_height_px) return 0;
+    double loc_vision_wrk_x_dbl_val_stat_sum_x=0, loc_vision_wrk_x_dbl_val_stat_squareSum_x=0, loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem=0;
+    for (unsigned loc_vision_wrk_x_uint_val_stat_verticalCoordinate_px=1;loc_vision_wrk_x_uint_val_stat_verticalCoordinate_px+1<int_vision_wrk_x_uint_val_dim_height_px;loc_vision_wrk_x_uint_val_stat_verticalCoordinate_px+=3) {
+        unsigned loc_vision_wrk_x_uint_val_off_offset_elem=loc_vision_wrk_x_uint_val_stat_verticalCoordinate_px*int_vision_wrk_x_uint_val_dim_width_px;
+        for (unsigned loc_vision_wrk_x_uint_val_stat_horizontalCoordinate_px=1;loc_vision_wrk_x_uint_val_stat_horizontalCoordinate_px+1<int_vision_wrk_x_uint_val_dim_width_px;loc_vision_wrk_x_uint_val_stat_horizontalCoordinate_px+=3) {
+            unsigned loc_vision_wrk_x_uint_val_idx_pixelIndex_elem=loc_vision_wrk_x_uint_val_off_offset_elem+loc_vision_wrk_x_uint_val_stat_horizontalCoordinate_px;
+            int loc_vision_wrk_x_int_val_stat_response_x=4*int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_vision_wrk_x_uint_val_idx_pixelIndex_elem]-int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_vision_wrk_x_uint_val_idx_pixelIndex_elem-1]-int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_vision_wrk_x_uint_val_idx_pixelIndex_elem+1]-int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_vision_wrk_x_uint_val_idx_pixelIndex_elem-int_vision_wrk_x_uint_val_dim_width_px]-int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px[loc_vision_wrk_x_uint_val_idx_pixelIndex_elem+int_vision_wrk_x_uint_val_dim_width_px];
+            loc_vision_wrk_x_dbl_val_stat_squareSum_x+=(double)loc_vision_wrk_x_int_val_stat_response_x*loc_vision_wrk_x_int_val_stat_response_x; loc_vision_wrk_x_dbl_val_stat_sum_x+=loc_vision_wrk_x_int_val_stat_response_x; loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem++;
         }
     }
-    return n?(int)(sq/n-(sum/n)*(sum/n)):0;
+    return loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem?(int)(loc_vision_wrk_x_dbl_val_stat_squareSum_x/loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem-(loc_vision_wrk_x_dbl_val_stat_sum_x/loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem)*(loc_vision_wrk_x_dbl_val_stat_sum_x/loc_vision_wrk_x_dbl_val_cnt_sampleCount_elem)):0;
 }
 /* The inverted view is independent. A second physical marker with the
    same name must still pass the usual duplicate and identity checks. */
-static void internal_candidate_workerThread_x_void_function_result_scanPolarity_x(void) {
-    double local_candidate_workerThread_owned_double_value_state_step_pixel=fmax(1.,fmax(width,height)/(count==15?2160:MAX_SAMPLING_SIDE));
-    uint8_t *local_candidate_workerThread_borrowed_uint8T_ptr_inputOutput_image_pixel=prepare((int)(width/local_candidate_workerThread_owned_double_value_state_step_pixel),(int)(height/local_candidate_workerThread_owned_double_value_state_step_pixel),1);
-    if (!local_candidate_workerThread_borrowed_uint8T_ptr_inputOutput_image_pixel) {fatal=-3;return;}
-    extract(work,0,0,local_candidate_workerThread_owned_double_value_state_step_pixel);
-    qr->finder_span=40;
-    if (count!=15) scan_markers(local_candidate_workerThread_borrowed_uint8T_ptr_inputOutput_image_pixel,file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,0,0,local_candidate_workerThread_owned_double_value_state_step_pixel);
-    if (!fatal) {
-        internal_hybrid_workerThread_x_void_function_result_invert_x();
-        memcpy(quirc_begin(qr,NULL,NULL),work,qw*qh);
-        scan_markers(local_candidate_workerThread_borrowed_uint8T_ptr_inputOutput_image_pixel,ORIGINAL,0,0,local_candidate_workerThread_owned_double_value_state_step_pixel);
-        if (!fatal && count!=15) scan_markers(quirc_begin(qr,NULL,NULL),file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,0,0,local_candidate_workerThread_owned_double_value_state_step_pixel);
+static void int_candidate_wrk_scan_polarity_x_x_void_x(void) {
+    double loc_candidate_wrk_x_dbl_val_stat_step_px=fmax(1.,fmax(int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px)/(int_vision_wrk_x_uint_val_mask_cornerPresence_bit==15?2160:file_binding_any_x_int_val_cnst_maximumSamplingSide_px));
+    uint8_t *loc_candidate_wrk_bor_u8_ptr_io_image_px=int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px((int)(int_vision_wrk_x_uint_val_dim_width_px/loc_candidate_wrk_x_dbl_val_stat_step_px),(int)(int_vision_wrk_x_uint_val_dim_height_px/loc_candidate_wrk_x_dbl_val_stat_step_px),1);
+    if (!loc_candidate_wrk_bor_u8_ptr_io_image_px) {int_vision_wrk_x_int_val_err_fatalError_x=-3;return;}
+    int_vision_wrk_extract_region_x_x_void_x(int_vision_wrk_own_u8_ptr_stat_work_px,0,0,loc_candidate_wrk_x_dbl_val_stat_step_px);
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=40;
+    if (int_vision_wrk_x_uint_val_mask_cornerPresence_bit!=15) int_vision_wrk_scan_marker_x_x_void_x(loc_candidate_wrk_bor_u8_ptr_io_image_px,file_hybrid_any_x_int_val_cnst_hybrid_x,0,0,loc_candidate_wrk_x_dbl_val_stat_step_px);
+    if (!int_vision_wrk_x_int_val_err_fatalError_x) {
+        int_hybrid_wrk_invert_image_x_x_void_x();
+        memcpy(quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),int_vision_wrk_own_u8_ptr_stat_work_px,int_vision_wrk_x_int_val_dim_decoderWidth_px*int_vision_wrk_x_int_val_dim_decoderHeight_px);
+        int_vision_wrk_scan_marker_x_x_void_x(loc_candidate_wrk_bor_u8_ptr_io_image_px,file_pixel_any_x_int_val_cnst_original_x,0,0,loc_candidate_wrk_x_dbl_val_stat_step_px);
+        if (!int_vision_wrk_x_int_val_err_fatalError_x && int_vision_wrk_x_uint_val_mask_cornerPresence_bit!=15) int_vision_wrk_scan_marker_x_x_void_x(quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_hybrid_any_x_int_val_cnst_hybrid_x,0,0,loc_candidate_wrk_x_dbl_val_stat_step_px);
     }
-    qr->finder_span=0;
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=0;
 }
 
 #include "motion.h"
+/* Four observed marks need no missing-corner search. Only estimate
+   the projection here. The caller must still finish every locate pass. */
+int external_tray_workerThread_x_int_function_result_previewProjection_x(void) {
+    return int_vision_wrk_x_uint_val_mask_cornerPresence_bit==15 && !int_vision_wrk_x_int_val_err_fatalError_x && int_tray_wrk_calibrate_tray_x_x_int_x()==1;
+}
 /* Pass numbers start at zero. A zero result requests the next pass.
    Keep all overlapping tiles and rechecks even after finding four tags. */
-int locate_step(unsigned pass) {
-    static const struct { int side; enum filter kind; int tile; } checks[]={
-        {MAX_SAMPLING_SIDE,ORIGINAL,0},{MAX_SAMPLING_SIDE,ORIGINAL,1},
-        {MAX_SAMPLING_SIDE,ORIGINAL,2},{MAX_SAMPLING_SIDE,ORIGINAL,3},
-        {1750,ORIGINAL,-1},{2160,LOCAL,-1},{2160,UNBIASED,-1},
-        {1920,ORIGINAL,-1},{960,ORIGINAL,-1},{1280,ORIGINAL,-1},
-        {1536,LOCAL,-1},{1536,UNBIASED,-1},{2560,FILTERED,-1},{2560,LOW_CONTRAST,-1},
-        {1800,FILTERED,0},{1800,FILTERED,1},{1800,FILTERED,2},{1800,FILTERED,3}
+int locate_step(unsigned prm_vision_wrk_x_uint_val_in_pass_x) {
+    static const struct { int fld_vision_wrk_x_int_val_stat_side_x; enum tag_pixel_any_x_enumFilter_val_type_filter_x fld_vision_wrk_x_enumFilter_val_stat_kind_x; int fld_vision_wrk_x_int_val_stat_tile_x; } loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[]={
+        {file_binding_any_x_int_val_cnst_maximumSamplingSide_px,file_pixel_any_x_int_val_cnst_original_x,0},{file_binding_any_x_int_val_cnst_maximumSamplingSide_px,file_pixel_any_x_int_val_cnst_original_x,1},
+        {file_binding_any_x_int_val_cnst_maximumSamplingSide_px,file_pixel_any_x_int_val_cnst_original_x,2},{file_binding_any_x_int_val_cnst_maximumSamplingSide_px,file_pixel_any_x_int_val_cnst_original_x,3},
+        {1750,file_pixel_any_x_int_val_cnst_original_x,-1},{2160,file_pixel_any_x_int_val_cnst_local_x,-1},{2160,file_pixel_any_x_int_val_cnst_unbiased_x,-1},
+        {1920,file_pixel_any_x_int_val_cnst_original_x,-1},{960,file_pixel_any_x_int_val_cnst_original_x,-1},{1280,file_pixel_any_x_int_val_cnst_original_x,-1},
+        {1536,file_pixel_any_x_int_val_cnst_local_x,-1},{1536,file_pixel_any_x_int_val_cnst_unbiased_x,-1},{2560,file_pixel_any_x_int_val_cnst_filtered_x,-1},{2560,file_pixel_any_x_int_val_cnst_lowContrast_x,-1},
+        {1800,file_pixel_any_x_int_val_cnst_filtered_x,0},{1800,file_pixel_any_x_int_val_cnst_filtered_x,1},{1800,file_pixel_any_x_int_val_cnst_filtered_x,2},{1800,file_pixel_any_x_int_val_cnst_filtered_x,3}
     };
-    if (!pass) {
-        internal_candidate_workerThread_x_void_function_result_clear_x();
-        internal_assist_workerThread_x_void_function_result_clear_x();
-        count=fatal=calibrated=0;
-        issue=-1;
-        internal_tray_workerThread_owned_int_value_version_protocol_x=0;
-        *internal_tray_workerThread_owned_char_array_identity_door_x=0;
+    if (!prm_vision_wrk_x_uint_val_in_pass_x) {
+        int_candidate_wrk_clear_state_x_x_void_x();
+        int_assist_wrk_clear_state_x_x_void_x();
+        int_vision_wrk_x_uint_val_mask_cornerPresence_bit=int_vision_wrk_x_int_val_err_fatalError_x=int_vision_wrk_x_int_val_flag_isCalibrated_x=0;
+        int_vision_wrk_x_int_val_stat_issue_x=-1;
+        int_tray_wrk_x_int_val_version_protocol_x=0;
+        *int_tray_wrk_own_char_arr8897_identity_door_byte=0;
     }
-    unsigned first=width>1750 || height>1750 ? 0 : 4;
-    if (!gray || loaded!=height || pass>=sizeof checks/sizeof *checks-first) return -3;
-    unsigned i=first+pass;
+    unsigned loc_vision_wrk_x_uint_val_stat_first_x=int_vision_wrk_x_uint_val_dim_width_px>1750 || int_vision_wrk_x_uint_val_dim_height_px>1750 ? 0 : 4;
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || int_vision_wrk_x_uint_val_cnt_loadedRow_row!=int_vision_wrk_x_uint_val_dim_height_px || prm_vision_wrk_x_uint_val_in_pass_x>=sizeof loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem/sizeof *loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem-loc_vision_wrk_x_uint_val_stat_first_x) return -3;
+    unsigned loc_vision_wrk_x_uint_val_idx_checkIndex_elem=loc_vision_wrk_x_uint_val_stat_first_x+prm_vision_wrk_x_uint_val_in_pass_x;
     /* Full-frame passes at native resolution with the same filter
        read identical pixels. Skip only exact repeats. */
-    if (checks[i].tile<0 && width<=checks[i].side && height<=checks[i].side)
-        for (unsigned j=first;j<i;j++)
-            if (checks[j].tile<0 && checks[i].kind==checks[j].kind &&
-                width<=checks[j].side && height<=checks[j].side) return 0;
-    qr->finder_span=40;
-    find(checks[i].kind,checks[i].side,checks[i].tile);
-    if (!fatal && i+1<sizeof checks/sizeof *checks) return 0;
-    qr->finder_span=0;
-    if (fatal) return fatal;
-    internal_candidate_workerThread_x_void_function_result_scanPolarity_x();
-    if (internal_motion_workerThread_owned_double_array57_state_projection_x[8]) internal_motion_workerThread_x_void_function_result_search_x();
-    if (fatal) return fatal;
-    if (*internal_tray_workerThread_owned_char_array_identity_door_x && __builtin_popcount(count)<3) {
-        internal_tray_workerThread_x_void_function_search_searchNeighbours_x();
-        if(fatal) return fatal;
+    if (loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_int_val_stat_tile_x<0 && int_vision_wrk_x_uint_val_dim_width_px<=loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_int_val_stat_side_x && int_vision_wrk_x_uint_val_dim_height_px<=loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_int_val_stat_side_x)
+        for (unsigned loc_vision_wrk_x_uint_val_idx_previousIndex_elem=loc_vision_wrk_x_uint_val_stat_first_x;loc_vision_wrk_x_uint_val_idx_previousIndex_elem<loc_vision_wrk_x_uint_val_idx_checkIndex_elem;loc_vision_wrk_x_uint_val_idx_previousIndex_elem++)
+            if (loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_previousIndex_elem].fld_vision_wrk_x_int_val_stat_tile_x<0 && loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_enumFilter_val_stat_kind_x==loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_previousIndex_elem].fld_vision_wrk_x_enumFilter_val_stat_kind_x &&
+                int_vision_wrk_x_uint_val_dim_width_px<=loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_previousIndex_elem].fld_vision_wrk_x_int_val_stat_side_x && int_vision_wrk_x_uint_val_dim_height_px<=loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_previousIndex_elem].fld_vision_wrk_x_int_val_stat_side_x) return 0;
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=40;
+    int_vision_wrk_find_marker_x_x_void_x(loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_enumFilter_val_stat_kind_x,loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_int_val_stat_side_x,loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem[loc_vision_wrk_x_uint_val_idx_checkIndex_elem].fld_vision_wrk_x_int_val_stat_tile_x);
+    if (!int_vision_wrk_x_int_val_err_fatalError_x && loc_vision_wrk_x_uint_val_idx_checkIndex_elem+1<sizeof loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem/sizeof *loc_vision_wrk_own_recSamplingPass_arr18C_cnt_checkList_elem) return 0;
+    int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=0;
+    if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
+    int_candidate_wrk_scan_polarity_x_x_void_x();
+    if (int_motion_wrk_own_dbl_arr57_stat_projection_x[8]) int_motion_wrk_search_region_x_x_void_x();
+    if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
+    if (*int_tray_wrk_own_char_arr8897_identity_door_byte && __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3) {
+        int_tray_wrk_search_neighbor_x_x_void_x();
+        if(int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
     }
     /* Subpixel finder edges on small frames can merge in a binary scan.
        Retry at twice the sampling density, mapping observations back
        to the original frame before the usual calibration checks. */
-    if (__builtin_popcount(count)<3 && width<=MAX_SAMPLING_SIDE/2 && height<=MAX_SAMPLING_SIDE/2) {
-        uint8_t *local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel=prepare(width*2,height*2,1);
-        if (!local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel) return -3;
-        extract(work,0,0,.5);
-        qr->finder_span=40;
-        scan_markers(local_tray_workerThread_borrowed_uint8T_ptr_inputOutput_enlarged_pixel,LOCAL,0,0,.5);
-        qr->finder_span=0;
-        if (fatal) return fatal;
+    if (__builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3 && int_vision_wrk_x_uint_val_dim_width_px<=file_binding_any_x_int_val_cnst_maximumSamplingSide_px/2 && int_vision_wrk_x_uint_val_dim_height_px<=file_binding_any_x_int_val_cnst_maximumSamplingSide_px/2) {
+        uint8_t *loc_tray_wrk_bor_u8_ptr_io_enlarged_px=int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(int_vision_wrk_x_uint_val_dim_width_px*2,int_vision_wrk_x_uint_val_dim_height_px*2,1);
+        if (!loc_tray_wrk_bor_u8_ptr_io_enlarged_px) return -3;
+        int_vision_wrk_extract_region_x_x_void_x(int_vision_wrk_own_u8_ptr_stat_work_px,0,0,.5);
+        int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=40;
+        int_vision_wrk_scan_marker_x_x_void_x(loc_tray_wrk_bor_u8_ptr_io_enlarged_px,file_pixel_any_x_int_val_cnst_local_x,0,0,.5);
+        int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=0;
+        if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
     }
-    if (__builtin_popcount(count)<3) {
-        internal_candidate_workerThread_x_void_function_result_detect_x(1);
-        if (fatal) return fatal;
+    if (__builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3) {
+        int_candidate_wrk_detect_code_x_x_void_x(1);
+        if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
     }
-    int local_tray_workerThread_owned_int_value_state_resultFit_x=internal_tray_workerThread_x_int_function_state_calibrateTray_x();
-    if(fatal) return fatal;
-    if(local_tray_workerThread_owned_int_value_state_resultFit_x<0) return -1;
-    calibrated=local_tray_workerThread_owned_int_value_state_resultFit_x;
-    if(!calibrated)issue=-3;
-    return calibrated?1:-2;
+    int loc_tray_wrk_x_int_val_stat_resultFit_x=int_tray_wrk_calibrate_tray_x_x_int_x();
+    if(int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
+    if(loc_tray_wrk_x_int_val_stat_resultFit_x<0) return -1;
+    int_vision_wrk_x_int_val_flag_isCalibrated_x=loc_tray_wrk_x_int_val_stat_resultFit_x;
+    if(!int_vision_wrk_x_int_val_flag_isCalibrated_x)int_vision_wrk_x_int_val_stat_issue_x=-3;
+    return int_vision_wrk_x_int_val_flag_isCalibrated_x?1:-2;
 }
 /* Raw identity is needed before allowing cross-frame continuation.
    Keep the existing cabinet accessors restricted to calibrated frames. */
-const char *observed_cabinet(void) { return internal_tray_workerThread_owned_char_array_identity_door_x; }
-int observed_version(void) { return internal_tray_workerThread_owned_int_value_version_protocol_x; }
+const char *observed_cabinet(void) { return int_tray_wrk_own_char_arr8897_identity_door_byte; }
+int observed_version(void) { return int_tray_wrk_x_int_val_version_protocol_x; }
 int slot_resume(void) {
-    if (!gray || fatal || issue!=-1 || __builtin_popcount(count)>=3) return 0;
-    Point local_tray_workerThread_owned_point_array4_result_corner_pixel[4];
-    Matrix local_tray_workerThread_owned_matrix_value_result_orientation_x;
-    for(int local_tray_workerThread_owned_int_value_index_corner_x=0;local_tray_workerThread_owned_int_value_index_corner_x<4;local_tray_workerThread_owned_int_value_index_corner_x++) {
-        Point local_tray_workerThread_owned_point_value_input_position_millimeter=metric[local_tray_workerThread_owned_int_value_index_corner_x];
-        local_tray_workerThread_owned_point_array4_result_corner_pixel[local_tray_workerThread_owned_int_value_index_corner_x]=map(
-            local_tray_workerThread_owned_point_value_input_position_millimeter.x,local_tray_workerThread_owned_point_value_input_position_millimeter.y);
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || int_vision_wrk_x_int_val_err_fatalError_x || int_vision_wrk_x_int_val_stat_issue_x!=-1 || __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)>=3) return 0;
+    file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_own_point_arr4_res_corner_px[4];
+    file_vision_any_x_dbl_arr3Arr3_als_matrix_x loc_tray_wrk_x_matrix_val_res_orientation_x;
+    for(int loc_tray_wrk_x_int_val_idx_corner_elem=0;loc_tray_wrk_x_int_val_idx_corner_elem<4;loc_tray_wrk_x_int_val_idx_corner_elem++) {
+        file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_in_position_mm=int_vision_wrk_own_point_arr4_stat_metricCorner_mm[loc_tray_wrk_x_int_val_idx_corner_elem];
+        loc_tray_wrk_own_point_arr4_res_corner_px[loc_tray_wrk_x_int_val_idx_corner_elem]=int_vision_wrk_map_point_x_x_point_px(
+            loc_tray_wrk_x_point_val_in_position_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,loc_tray_wrk_x_point_val_in_position_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
     }
-    calibrated=square_to(local_tray_workerThread_owned_point_array4_result_corner_pixel,local_tray_workerThread_owned_matrix_value_result_orientation_x);
-    return calibrated;
+    int_vision_wrk_x_int_val_flag_isCalibrated_x=int_vision_wrk_calculate_squareTransform_x_x_int_x(loc_tray_wrk_own_point_arr4_res_corner_px,loc_tray_wrk_x_matrix_val_res_orientation_x);
+    return int_vision_wrk_x_int_val_flag_isCalibrated_x;
 }
 int locate(void) {
-    unsigned pass=0;
-    int rc;
-    do { rc=locate_step(pass++); } while (!rc);
-    return rc;
+    unsigned loc_vision_wrk_x_uint_val_stat_pass_x=0;
+    int loc_vision_wrk_x_int_val_stat_returnCode_x;
+    do { loc_vision_wrk_x_int_val_stat_returnCode_x=locate_step(loc_vision_wrk_x_uint_val_stat_pass_x++); } while (!loc_vision_wrk_x_int_val_stat_returnCode_x);
+    return loc_vision_wrk_x_int_val_stat_returnCode_x;
 }
-static char payload[QUIRC_MAX_PAYLOAD+1];
-static Point prior_center;
-static double prior_radius;
-static int unresolved;
-static int internal_roi_workerThread_owned_int_value_flag_extraFinders_x;
+static char int_vision_wrk_own_char_arr8897_stat_payload_byte[QUIRC_MAX_PAYLOAD+1];
+static file_vision_any_x_recPoint_val_als_point_x int_vision_wrk_x_point_val_stat_priorCenter_x;
+static double int_vision_wrk_x_dbl_val_stat_priorRadius_x;
+static int int_vision_wrk_x_int_val_flag_isUnresolved_x;
+static int int_regionOfInterest_wrk_x_int_val_flag_hasExtraFinder_x;
 
 /* All successful observations must refer to a single label. Keep centres in
    common coordinates (mm for slots, source pixels for a close-up). */
 #include "volume.h"
 #include "candidate.h"
-static void observe(Point p,int *seen,double scale,double half_w,double half_h,
-                    double parameter_roi_workerThread_owned_double_value_offset_phase_px, const Point *parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel) {
-    int local_tray_workerThread_owned_int_value_state_identified_x = anchor(code);
-    if (local_tray_workerThread_owned_int_value_state_identified_x != -1 &&
-        !(internal_tray_workerThread_owned_int_value_state_closeUp_x && local_tray_workerThread_owned_int_value_state_identified_x >= 0 &&
-          internal_tray_workerThread_borrowed_char_functionPtrConst_payload_doorTail_x(code)))
+static void int_vision_wrk_record_observation_x_x_void_x(file_vision_any_x_recPoint_val_als_point_x prm_vision_wrk_x_point_val_in_position_px,int *prm_vision_wrk_bor_int_ptr_io_hasObservation_x,double prm_vision_wrk_x_dbl_val_in_scale_x,double prm_vision_wrk_x_dbl_val_in_halfWidth_x,double prm_vision_wrk_x_dbl_val_in_halfHeight_x,
+                    double prm_regionOfInterest_wrk_x_dbl_val_off_phase_px, const file_vision_any_x_recPoint_val_als_point_x *prm_candidate_wrk_bor_point_ptrC_in_origin_x) {
+    int loc_tray_wrk_x_int_val_idx_anchor_elem = int_vision_wrk_find_anchor_x_x_int_x(int_vision_wrk_own_char_arr8897_stat_code_byte);
+    if (loc_tray_wrk_x_int_val_idx_anchor_elem != -1 &&
+        !(int_tray_wrk_x_int_val_flag_isCloseUp_x && loc_tray_wrk_x_int_val_idx_anchor_elem >= 0 &&
+          int_tray_wrk_get_doorSuffix_x_bor_charPtrC_byte(int_vision_wrk_own_char_arr8897_stat_code_byte)))
         return;
-    p=internal_grid_workerThread_x_point_function_result_symbolCenter_pixel(p);
-    Detection hit={p.x*scale,p.y*scale,label_radius*scale};
-    if (parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel) {
-        hit.x+=parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel->x;
-        hit.y+=parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel->y;
-        if (internal_tray_workerThread_owned_int_value_state_closeUp_x) {
-            p=(Point){hit.x-width*.5,hit.y-height*.5};
+    prm_vision_wrk_x_point_val_in_position_px=int_grid_wrk_get_symbolCenter_x_x_point_px(prm_vision_wrk_x_point_val_in_position_px);
+    file_vision_any_x_recDetection_val_als_detection_x loc_vision_wrk_x_detection_val_stat_observation_x={prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x*prm_vision_wrk_x_dbl_val_in_scale_x,prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x*prm_vision_wrk_x_dbl_val_in_scale_x,int_vision_wrk_x_dbl_val_stat_labelRadius_px*prm_vision_wrk_x_dbl_val_in_scale_x};
+    if (prm_candidate_wrk_bor_point_ptrC_in_origin_x) {
+        loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x+=prm_candidate_wrk_bor_point_ptrC_in_origin_x->fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x;
+        loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x+=prm_candidate_wrk_bor_point_ptrC_in_origin_x->fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x;
+        if (int_tray_wrk_x_int_val_flag_isCloseUp_x) {
+            prm_vision_wrk_x_point_val_in_position_px=(file_vision_any_x_recPoint_val_als_point_x){loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-int_vision_wrk_x_uint_val_dim_width_px*.5,loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-int_vision_wrk_x_uint_val_dim_height_px*.5};
         } else {
-            Point local_candidate_workerThread_owned_point_value_result_center_millimeter=internal_candidate_workerThread_x_point_function_result_unproject_millimeter((Point){hit.x,hit.y});
-            Point local_candidate_workerThread_owned_point_value_result_edge_millimeter=internal_candidate_workerThread_x_point_function_result_unproject_millimeter((Point){hit.x+hit.radius,hit.y});
-            p=minus(local_candidate_workerThread_owned_point_value_result_center_millimeter,internal_volume_workerThread_owned_point_value_state_origin_x);
-            hit.radius=hypot(local_candidate_workerThread_owned_point_value_result_center_millimeter.x-local_candidate_workerThread_owned_point_value_result_edge_millimeter.x,local_candidate_workerThread_owned_point_value_result_center_millimeter.y-local_candidate_workerThread_owned_point_value_result_edge_millimeter.y);
-            if (!(hit.radius>0 && isfinite(hit.radius))) return;
+            file_vision_any_x_recPoint_val_als_point_x loc_candidate_wrk_x_point_val_res_center_mm=int_candidate_wrk_unproject_point_x_x_point_mm((file_vision_any_x_recPoint_val_als_point_x){loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x});
+            file_vision_any_x_recPoint_val_als_point_x loc_candidate_wrk_x_point_val_res_edge_mm=int_candidate_wrk_unproject_point_x_x_point_mm((file_vision_any_x_recPoint_val_als_point_x){loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x+loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x,loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x});
+            prm_vision_wrk_x_point_val_in_position_px=int_vision_wrk_subtract_point_x_x_point_x(loc_candidate_wrk_x_point_val_res_center_mm,int_volume_wrk_x_point_val_stat_origin_mm);
+            loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x=hypot(loc_candidate_wrk_x_point_val_res_center_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-loc_candidate_wrk_x_point_val_res_edge_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,loc_candidate_wrk_x_point_val_res_center_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-loc_candidate_wrk_x_point_val_res_edge_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
+            if (!(loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x>0 && isfinite(loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x))) return;
         }
     } else {
-        p.x=(p.x+parameter_roi_workerThread_owned_double_value_offset_phase_px-qw*0.5)*scale;
-        p.y=(p.y+parameter_roi_workerThread_owned_double_value_offset_phase_px-qh*0.5)*scale;
+        prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x=(prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x+prm_regionOfInterest_wrk_x_dbl_val_off_phase_px-int_vision_wrk_x_int_val_dim_decoderWidth_px*0.5)*prm_vision_wrk_x_dbl_val_in_scale_x;
+        prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x=(prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x+prm_regionOfInterest_wrk_x_dbl_val_off_phase_px-int_vision_wrk_x_int_val_dim_decoderHeight_px*0.5)*prm_vision_wrk_x_dbl_val_in_scale_x;
     }
     /* The additional border is decoding context, never assignable area. */
-    if (!internal_volume_workerThread_x_int_function_result_unique_x(p,half_w,half_h)) return;
-    double distance=hypot(p.x-prior_center.x,p.y-prior_center.y);
-    if (distinct_observation(*payload,*seen,!strcmp(payload,code),
-                             distance<=fmin(prior_radius,hit.radius))) {
-        ambiguity=1;
-        payload[0]=0;
+    if (!int_volume_wrk_is_uniquePoint_x_x_int_x(prm_vision_wrk_x_point_val_in_position_px,prm_vision_wrk_x_dbl_val_in_halfWidth_x,prm_vision_wrk_x_dbl_val_in_halfHeight_x)) return;
+    double loc_vision_wrk_x_dbl_val_stat_distance_x=hypot(prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-int_vision_wrk_x_point_val_stat_priorCenter_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_vision_wrk_x_point_val_in_position_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-int_vision_wrk_x_point_val_stat_priorCenter_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x);
+    if (ext_binding_call_is_distinctObservation_x_x_int_x(*int_vision_wrk_own_char_arr8897_stat_payload_byte,*prm_vision_wrk_bor_int_ptr_io_hasObservation_x,!strcmp(int_vision_wrk_own_char_arr8897_stat_payload_byte,int_vision_wrk_own_char_arr8897_stat_code_byte),
+                             loc_vision_wrk_x_dbl_val_stat_distance_x<=fmin(int_vision_wrk_x_dbl_val_stat_priorRadius_x,loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x))) {
+        int_vision_wrk_x_int_val_flag_isAmbiguous_x=1;
+        int_vision_wrk_own_char_arr8897_stat_payload_byte[0]=0;
         return;
     }
-    prior_center=p;
-    prior_radius=hit.radius;
-    observed=hit;
-    *seen=1;
-    strcpy(payload,code);
+    int_vision_wrk_x_point_val_stat_priorCenter_x=prm_vision_wrk_x_point_val_in_position_px;
+    int_vision_wrk_x_dbl_val_stat_priorRadius_x=loc_vision_wrk_x_detection_val_stat_observation_x.fld_vision_wrk_x_dbl_val_dim_radius_x;
+    int_vision_wrk_x_detection_val_stat_observed_x=loc_vision_wrk_x_detection_val_stat_observation_x;
+    *prm_vision_wrk_bor_int_ptr_io_hasObservation_x=1;
+    strcpy(int_vision_wrk_own_char_arr8897_stat_payload_byte,int_vision_wrk_own_char_arr8897_stat_code_byte);
 }
-static void read_area(uint8_t *buf, enum filter kind, double scale, double half_w, double half_h,
-                     double parameter_roi_workerThread_owned_double_value_offset_phase_px, const Point *parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel) {
-    if (kind!=ORIGINAL) {
-        local_filter(buf,20,kind);
-        quirc_end_binary(qr);
+static void int_vision_wrk_read_area_x_x_void_x(file_recovery_any_x_recRejectedGridList_val_als_rejectedGridList_x *prm_vision_wrk_bor_rejectedGridList_ptr_io_failureList_x, uint8_t *prm_vision_wrk_bor_u8_ptr_io_buffer_px, enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_vision_wrk_x_enumFilter_val_in_kind_x, double prm_vision_wrk_x_dbl_val_in_scale_x, double prm_vision_wrk_x_dbl_val_in_halfWidth_x, double prm_vision_wrk_x_dbl_val_in_halfHeight_x,
+                     double prm_regionOfInterest_wrk_x_dbl_val_off_phase_px, const file_vision_any_x_recPoint_val_als_point_x *prm_candidate_wrk_bor_point_ptrC_in_origin_x) {
+    if (prm_vision_wrk_x_enumFilter_val_in_kind_x!=file_pixel_any_x_int_val_cnst_original_x) {
+        int_vision_wrk_filter_localNeighborhood_x_x_void_x(prm_vision_wrk_bor_u8_ptr_io_buffer_px,20,prm_vision_wrk_x_enumFilter_val_in_kind_x);
+        quirc_end_binary(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);
     } else {
-        if (buf!=qr->image) memcpy(qr->image,buf,qw*qh);
-        quirc_end(qr);
+        if (prm_vision_wrk_bor_u8_ptr_io_buffer_px!=int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->image) memcpy(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->image,prm_vision_wrk_bor_u8_ptr_io_buffer_px,int_vision_wrk_x_int_val_dim_decoderWidth_px*int_vision_wrk_x_int_val_dim_decoderHeight_px);
+        quirc_end(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);
     }
-    uint8_t used[QUIRC_MAX_CAPSTONES]={0};
-    int seen=0;
-    for (int i=0;i<quirc_count(qr);i++) {
-        Point p;
-        if (!decode(i,&p,kind==ORIGINAL?buf:work)) {unresolved=1;continue;}
-        for (int j=0;j<3;j++) used[qr->grids[i].caps[j]]=1;
-        observe(p,&seen,scale,half_w,half_h,parameter_roi_workerThread_owned_double_value_offset_phase_px,parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel);
-        if (ambiguity) return;
+    uint8_t loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x[QUIRC_MAX_CAPSTONES]={0};
+    int loc_vision_wrk_x_int_val_flag_hasObservation_x=0;
+    for (int loc_vision_wrk_x_int_val_idx_position_elem=0;loc_vision_wrk_x_int_val_idx_position_elem<quirc_count(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x);loc_vision_wrk_x_int_val_idx_position_elem++) {
+        file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_center_px;
+        if (!int_vision_wrk_decode_symbol_x_x_int_x(loc_vision_wrk_x_int_val_idx_position_elem,&loc_vision_wrk_x_point_val_stat_center_px,prm_vision_wrk_x_enumFilter_val_in_kind_x==file_pixel_any_x_int_val_cnst_original_x?prm_vision_wrk_bor_u8_ptr_io_buffer_px:int_vision_wrk_own_u8_ptr_stat_work_px)) {int_vision_wrk_x_int_val_flag_isUnresolved_x=1;continue;}
+        for (int loc_vision_wrk_x_int_val_idx_secondIndex_elem=0;loc_vision_wrk_x_int_val_idx_secondIndex_elem<3;loc_vision_wrk_x_int_val_idx_secondIndex_elem++) loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x[int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->grids[loc_vision_wrk_x_int_val_idx_position_elem].caps[loc_vision_wrk_x_int_val_idx_secondIndex_elem]]=1;
+        int_vision_wrk_record_observation_x_x_void_x(loc_vision_wrk_x_point_val_stat_center_px,&loc_vision_wrk_x_int_val_flag_hasObservation_x,prm_vision_wrk_x_dbl_val_in_scale_x,prm_vision_wrk_x_dbl_val_in_halfWidth_x,prm_vision_wrk_x_dbl_val_in_halfHeight_x,prm_regionOfInterest_wrk_x_dbl_val_off_phase_px,prm_candidate_wrk_bor_point_ptrC_in_origin_x);
+        if (int_vision_wrk_x_int_val_flag_isAmbiguous_x) return;
     }
     /* A single QR has three finder patterns. Extra candidates warrant
        an independent detail check even if a first code was readable. */
-    if (qr->num_capstones>3) internal_roi_workerThread_owned_int_value_flag_extraFinders_x=1;
+    if (int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones>3) int_regionOfInterest_wrk_x_int_val_flag_hasExtraFinder_x=1;
     /* A recovered symbol participates in the same per-pass conflict
        checks. Never reuse the finders of a decoded symbol. */
-    Finder finders[QUIRC_MAX_CAPSTONES];
-    for (int i=0;i<qr->num_capstones;i++)
-        if (!used[i]) finders[i]=measured_finder(&qr->capstones[i]);
-    if (!parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel && !*payload && internal_candidate_workerThread_owned_int_value_count_support_element<3)
-        internal_candidate_workerThread_x_void_function_result_collect_x(finders,used,scale,parameter_roi_workerThread_owned_double_value_offset_phase_px,half_w,half_h);
-    for (int i=0;i<qr->num_capstones;i++) {
-        for (int j=0;j<qr->num_capstones && !used[i];j++) {
-            if (i==j || used[j]) continue;
-            struct quirc_code q;
-            struct quirc_data d;
-            Point p;
-            if (match_finders(finders,used,i,j,&q,&d,NULL) && read_code(&q,&d,&p)) {
-                observe(p,&seen,scale,half_w,half_h,parameter_roi_workerThread_owned_double_value_offset_phase_px,parameter_candidate_workerThread_borrowed_point_ptrConst_input_origin_pixel);
-                if (ambiguity) return;
+    file_recovery_any_x_recFinder_val_als_finder_x loc_vision_wrk_own_finder_arr96_stat_finderList_x[QUIRC_MAX_CAPSTONES];
+    for (int loc_vision_wrk_x_int_val_idx_position_elem=0;loc_vision_wrk_x_int_val_idx_position_elem<int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones;loc_vision_wrk_x_int_val_idx_position_elem++)
+        if (!loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_vision_wrk_x_int_val_idx_position_elem]) loc_vision_wrk_own_finder_arr96_stat_finderList_x[loc_vision_wrk_x_int_val_idx_position_elem]=int_recovery_wrk_measure_finder_x_x_finder_px(&int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->capstones[loc_vision_wrk_x_int_val_idx_position_elem]);
+    if (!prm_candidate_wrk_bor_point_ptrC_in_origin_x && !*int_vision_wrk_own_char_arr8897_stat_payload_byte && int_candidate_wrk_x_int_val_cnt_support_elem<3)
+        int_candidate_wrk_collect_candidate_x_x_void_x(loc_vision_wrk_own_finder_arr96_stat_finderList_x,loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x,prm_vision_wrk_x_dbl_val_in_scale_x,prm_regionOfInterest_wrk_x_dbl_val_off_phase_px,prm_vision_wrk_x_dbl_val_in_halfWidth_x,prm_vision_wrk_x_dbl_val_in_halfHeight_x);
+    for (int loc_vision_wrk_x_int_val_idx_position_elem=0;loc_vision_wrk_x_int_val_idx_position_elem<int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones;loc_vision_wrk_x_int_val_idx_position_elem++) {
+        for (int loc_vision_wrk_x_int_val_idx_secondIndex_elem=0;loc_vision_wrk_x_int_val_idx_secondIndex_elem<int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->num_capstones && !loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_vision_wrk_x_int_val_idx_position_elem];loc_vision_wrk_x_int_val_idx_secondIndex_elem++) {
+            if (loc_vision_wrk_x_int_val_idx_position_elem==loc_vision_wrk_x_int_val_idx_secondIndex_elem || loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x[loc_vision_wrk_x_int_val_idx_secondIndex_elem]) continue;
+            struct quirc_code loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x;
+            struct quirc_data loc_vision_wrk_x_recQuircData_val_stat_decodedData_x;
+            file_vision_any_x_recPoint_val_als_point_x loc_vision_wrk_x_point_val_stat_center_px;
+            if (int_recovery_wrk_match_finderPattern_x_x_int_x(loc_vision_wrk_own_finder_arr96_stat_finderList_x,loc_vision_wrk_own_u8_arr96_flag_isFinderUsed_x,prm_vision_wrk_bor_rejectedGridList_ptr_io_failureList_x,loc_vision_wrk_x_int_val_idx_position_elem,loc_vision_wrk_x_int_val_idx_secondIndex_elem,&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,NULL) && int_vision_wrk_read_code_x_x_int_x(&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,&loc_vision_wrk_x_point_val_stat_center_px)) {
+                int_vision_wrk_record_observation_x_x_void_x(loc_vision_wrk_x_point_val_stat_center_px,&loc_vision_wrk_x_int_val_flag_hasObservation_x,prm_vision_wrk_x_dbl_val_in_scale_x,prm_vision_wrk_x_dbl_val_in_halfWidth_x,prm_vision_wrk_x_dbl_val_in_halfHeight_x,prm_regionOfInterest_wrk_x_dbl_val_off_phase_px,prm_candidate_wrk_bor_point_ptrC_in_origin_x);
+                if (int_vision_wrk_x_int_val_flag_isAmbiguous_x) return;
             }
         }
     }
@@ -809,140 +864,143 @@ static void read_area(uint8_t *buf, enum filter kind, double scale, double half_
 const unsigned *slot_band(double,double,double,double);
 #include "enhance.h"
 /* Measurements from all slot passes use the same reference plane. */
-static void internal_candidate_workerThread_x_void_function_result_store_x(double parameter_candidate_workerThread_owned_double_value_input_horizontal_millimeter,double parameter_candidate_workerThread_owned_double_value_input_vertical_millimeter) {
-    double local_candidate_workerThread_owned_double_value_state_horizontal_millimeter=parameter_candidate_workerThread_owned_double_value_input_horizontal_millimeter+prior_center.x, local_candidate_workerThread_owned_double_value_state_vertical_millimeter=parameter_candidate_workerThread_owned_double_value_input_vertical_millimeter+prior_center.y;
-    Point local_candidate_workerThread_owned_point_value_result_center_pixel=map(local_candidate_workerThread_owned_double_value_state_horizontal_millimeter,local_candidate_workerThread_owned_double_value_state_vertical_millimeter), local_candidate_workerThread_owned_point_value_state_edge_pixel=map(local_candidate_workerThread_owned_double_value_state_horizontal_millimeter+prior_radius,local_candidate_workerThread_owned_double_value_state_vertical_millimeter);
-    observed=(Detection){local_candidate_workerThread_owned_point_value_result_center_pixel.x,local_candidate_workerThread_owned_point_value_result_center_pixel.y,hypot(local_candidate_workerThread_owned_point_value_state_edge_pixel.x-local_candidate_workerThread_owned_point_value_result_center_pixel.x,local_candidate_workerThread_owned_point_value_state_edge_pixel.y-local_candidate_workerThread_owned_point_value_result_center_pixel.y)};
+static void int_candidate_wrk_store_code_x_x_void_x(double prm_candidate_wrk_x_dbl_val_in_horizontal_mm,double prm_candidate_wrk_x_dbl_val_in_vertical_mm) {
+    double loc_candidate_wrk_x_dbl_val_stat_horizontal_mm=prm_candidate_wrk_x_dbl_val_in_horizontal_mm+int_vision_wrk_x_point_val_stat_priorCenter_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x, loc_candidate_wrk_x_dbl_val_stat_vertical_mm=prm_candidate_wrk_x_dbl_val_in_vertical_mm+int_vision_wrk_x_point_val_stat_priorCenter_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x;
+    file_vision_any_x_recPoint_val_als_point_x loc_candidate_wrk_x_point_val_res_center_px=int_vision_wrk_map_point_x_x_point_px(loc_candidate_wrk_x_dbl_val_stat_horizontal_mm,loc_candidate_wrk_x_dbl_val_stat_vertical_mm), loc_candidate_wrk_x_point_val_stat_edge_px=int_vision_wrk_map_point_x_x_point_px(loc_candidate_wrk_x_dbl_val_stat_horizontal_mm+int_vision_wrk_x_dbl_val_stat_priorRadius_x,loc_candidate_wrk_x_dbl_val_stat_vertical_mm);
+    int_vision_wrk_x_detection_val_stat_observed_x=(file_vision_any_x_recDetection_val_als_detection_x){loc_candidate_wrk_x_point_val_res_center_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,loc_candidate_wrk_x_point_val_res_center_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,hypot(loc_candidate_wrk_x_point_val_stat_edge_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-loc_candidate_wrk_x_point_val_res_center_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,loc_candidate_wrk_x_point_val_stat_edge_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x-loc_candidate_wrk_x_point_val_res_center_px.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)};
 }
 
 #include "assist.h"
-static void start_area(void) {
-    payload[0]=ambiguity=unresolved=0;
-    internal_roi_workerThread_owned_int_value_flag_extraFinders_x=0;
+static void int_vision_wrk_start_area_x_x_void_x(void) {
+    int_vision_wrk_own_char_arr8897_stat_payload_byte[0]=int_vision_wrk_x_int_val_flag_isAmbiguous_x=int_vision_wrk_x_int_val_flag_isUnresolved_x=0;
+    int_regionOfInterest_wrk_x_int_val_flag_hasExtraFinder_x=0;
 }
-static const double pitches[]={8.,16.,12.};
-const char *read_slot(int slot,double cx,double cy,double ww,double hh) {
-    internal_assist_workerThread_x_void_function_result_clear_x();
-    internal_candidate_workerThread_x_void_function_result_clear_x();
-    if (!calibrated || slot<0 || slot>12) return NULL;
-    if (!(ww>0 && hh>0 && isfinite(ww) && isfinite(hh))) return NULL;
-    double half_w=ww*0.5,half_h=hh*0.5;
-    internal_volume_workerThread_x_void_function_result_extent_x(cx,cy,&ww,&hh);
-    internal_tray_workerThread_owned_int_value_state_closeUp_x=0;
-    start_area();
+static const double int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[]={8.,16.,12.};
+const char *read_slot(int prm_vision_wrk_x_int_val_idx_slot_elem,double prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_regionWidth_mm,double prm_vision_wrk_x_dbl_val_in_regionHeight_mm) {
+    int_assist_wrk_clear_state_x_x_void_x();
+    int_candidate_wrk_clear_state_x_x_void_x();
+    if (!int_vision_wrk_x_int_val_flag_isCalibrated_x || prm_vision_wrk_x_int_val_idx_slot_elem<0 || prm_vision_wrk_x_int_val_idx_slot_elem>12) return NULL;
+    if (!(prm_vision_wrk_x_dbl_val_in_regionWidth_mm>0 && prm_vision_wrk_x_dbl_val_in_regionHeight_mm>0 && isfinite(prm_vision_wrk_x_dbl_val_in_regionWidth_mm) && isfinite(prm_vision_wrk_x_dbl_val_in_regionHeight_mm))) return NULL;
+    double loc_vision_wrk_x_dbl_val_stat_halfWidth_mm=prm_vision_wrk_x_dbl_val_in_regionWidth_mm*0.5,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm=prm_vision_wrk_x_dbl_val_in_regionHeight_mm*0.5;
+    int_volume_wrk_get_extent_x_x_void_x(prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,&prm_vision_wrk_x_dbl_val_in_regionWidth_mm,&prm_vision_wrk_x_dbl_val_in_regionHeight_mm);
+    int_tray_wrk_x_int_val_flag_isCloseUp_x=0;
+    int_vision_wrk_start_area_x_x_void_x();
     /* The enclosing image changes histogram thresholds and finder
        grouping. Recover missed labels on the original sampling window,
        retaining the same ray and conflict tests in both passes. */
-    for (int local_volume_workerThread_owned_int_value_index_pass_x=0;
-         local_volume_workerThread_owned_int_value_index_pass_x<2 && !ambiguity && !*payload;
-         local_volume_workerThread_owned_int_value_index_pass_x++) {
-        if (local_volume_workerThread_owned_int_value_index_pass_x) {
-            if (ww==2.3*half_w && hh==2.3*half_h) break;
-            ww=2.3*half_w;
-            hh=2.3*half_h;
+    for (int loc_volume_wrk_x_int_val_idx_pass_elem=0;
+         loc_volume_wrk_x_int_val_idx_pass_elem<2 && !int_vision_wrk_x_int_val_flag_isAmbiguous_x && !*int_vision_wrk_own_char_arr8897_stat_payload_byte;
+         loc_volume_wrk_x_int_val_idx_pass_elem++) {
+        if (loc_volume_wrk_x_int_val_idx_pass_elem) {
+            if (prm_vision_wrk_x_dbl_val_in_regionWidth_mm==2.3*loc_vision_wrk_x_dbl_val_stat_halfWidth_mm && prm_vision_wrk_x_dbl_val_in_regionHeight_mm==2.3*loc_vision_wrk_x_dbl_val_stat_halfHeight_mm) break;
+            prm_vision_wrk_x_dbl_val_in_regionWidth_mm=2.3*loc_vision_wrk_x_dbl_val_stat_halfWidth_mm;
+            prm_vision_wrk_x_dbl_val_in_regionHeight_mm=2.3*loc_vision_wrk_x_dbl_val_stat_halfHeight_mm;
         }
         /* A dim second label can be visible only in the detail passes. Every
            active slot needs all scales until a conflict is established. */
-        for (size_t a=0;a<sizeof pitches/sizeof *pitches && !ambiguity;a++) {
-            double density=fmin(pitches[a],MAX_SAMPLING_SIDE/fmax(ww,hh));
-            if (!(density>0)) return NULL;
-            int w=lround(ww*density), rows=lround(hh*density);
-            uint8_t *buf=prepare(w,rows,1);
-            if (!buf) return NULL;
-            uint8_t *dest=work;
+        for (size_t loc_vision_wrk_x_size_val_idx_pitchIndex_elem=0;loc_vision_wrk_x_size_val_idx_pitchIndex_elem<sizeof int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm/sizeof *int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm && !int_vision_wrk_x_int_val_flag_isAmbiguous_x;loc_vision_wrk_x_size_val_idx_pitchIndex_elem++) {
+            double loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm=fmin(int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[loc_vision_wrk_x_size_val_idx_pitchIndex_elem],file_binding_any_x_int_val_cnst_maximumSamplingSide_px/fmax(prm_vision_wrk_x_dbl_val_in_regionWidth_mm,prm_vision_wrk_x_dbl_val_in_regionHeight_mm));
+            if (!(loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm>0)) return NULL;
+            int loc_vision_wrk_x_int_val_dim_width_px=lround(prm_vision_wrk_x_dbl_val_in_regionWidth_mm*loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm), loc_vision_wrk_x_int_val_dim_height_px=lround(prm_vision_wrk_x_dbl_val_in_regionHeight_mm*loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm);
+            uint8_t *loc_vision_wrk_bor_u8_ptr_stat_buffer_px=int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(loc_vision_wrk_x_int_val_dim_width_px,loc_vision_wrk_x_int_val_dim_height_px,1);
+            if (!loc_vision_wrk_bor_u8_ptr_stat_buffer_px) return NULL;
+            uint8_t *loc_vision_wrk_bor_u8_ptr_out_destination_px=int_vision_wrk_own_u8_ptr_stat_work_px;
             /* Always keep the raw observations. Recover weak edges in source
                pixels and retry unread grids midway between samples. The shift
                stays inside the original sampling band and is undone in observe. */
-            for (int local_roi_workerThread_owned_int_value_mode_detail_x=0;
-                 local_roi_workerThread_owned_int_value_mode_detail_x<3 && !ambiguity;
-                 local_roi_workerThread_owned_int_value_mode_detail_x++) {
-                if (local_roi_workerThread_owned_int_value_mode_detail_x && *payload &&
-                    (a!=2 || local_roi_workerThread_owned_int_value_mode_detail_x!=1 || !internal_roi_workerThread_owned_int_value_flag_extraFinders_x))
+            for (int loc_regionOfInterest_wrk_x_int_val_mode_detail_x=0;
+                 loc_regionOfInterest_wrk_x_int_val_mode_detail_x<3 && !int_vision_wrk_x_int_val_flag_isAmbiguous_x;
+                 loc_regionOfInterest_wrk_x_int_val_mode_detail_x++) {
+                if (loc_regionOfInterest_wrk_x_int_val_mode_detail_x && *int_vision_wrk_own_char_arr8897_stat_payload_byte &&
+                    (loc_vision_wrk_x_size_val_idx_pitchIndex_elem!=2 || loc_regionOfInterest_wrk_x_int_val_mode_detail_x!=1 || !int_regionOfInterest_wrk_x_int_val_flag_hasExtraFinder_x))
                     break;
-                double local_roi_workerThread_owned_double_value_offset_phase_px=local_roi_workerThread_owned_int_value_mode_detail_x==2 ? .5 : 0;
-                if (local_roi_workerThread_owned_int_value_mode_detail_x==1)
-                    internal_roi_workerThread_x_void_function_project_rectify_x(dest,cx,cy,density,1);
+                double loc_regionOfInterest_wrk_x_dbl_val_off_phase_px=loc_regionOfInterest_wrk_x_int_val_mode_detail_x==2 ? .5 : 0;
+                if (loc_regionOfInterest_wrk_x_int_val_mode_detail_x==1)
+                    int_regionOfInterest_wrk_rectify_image_x_x_void_x(loc_vision_wrk_bor_u8_ptr_out_destination_px,prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,1);
                 else
-                    rectify(dest,cx+local_roi_workerThread_owned_double_value_offset_phase_px/density,
-                            cy+local_roi_workerThread_owned_double_value_offset_phase_px/density,density);
-                if (!local_roi_workerThread_owned_int_value_mode_detail_x || !*payload) {
-                    if (local_roi_workerThread_owned_int_value_mode_detail_x) quirc_begin(qr,NULL,NULL);
-                    read_area(dest,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px,NULL);
+                    int_vision_wrk_rectify_image_x_x_void_x(loc_vision_wrk_bor_u8_ptr_out_destination_px,prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm+loc_regionOfInterest_wrk_x_dbl_val_off_phase_px/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,
+                            prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm+loc_regionOfInterest_wrk_x_dbl_val_off_phase_px/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm);
+                if (!loc_regionOfInterest_wrk_x_int_val_mode_detail_x || !*int_vision_wrk_own_char_arr8897_stat_payload_byte) {
+                    if (loc_regionOfInterest_wrk_x_int_val_mode_detail_x) quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL);
+                    int_vision_wrk_read_area_x_x_void_x(NULL, loc_vision_wrk_bor_u8_ptr_out_destination_px,file_pixel_any_x_int_val_cnst_original_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,loc_regionOfInterest_wrk_x_dbl_val_off_phase_px,NULL);
                     /* At the coarsest density a full 41-pixel window spans several
                        modules. A second, faint symbol can survive only without bias. */
-                    if (!ambiguity)
-                        read_area(quirc_begin(qr,NULL,NULL),a?LOCAL:UNBIASED,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px,NULL);
-                    if (!ambiguity && !a)
-                        read_area(quirc_begin(qr,NULL,NULL),LOCAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px,NULL);
+                    if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x)
+                        int_vision_wrk_read_area_x_x_void_x(NULL, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),loc_vision_wrk_x_size_val_idx_pitchIndex_elem?file_pixel_any_x_int_val_cnst_local_x:file_pixel_any_x_int_val_cnst_unbiased_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,loc_regionOfInterest_wrk_x_dbl_val_off_phase_px,NULL);
+                    if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x && !loc_vision_wrk_x_size_val_idx_pitchIndex_elem)
+                        int_vision_wrk_read_area_x_x_void_x(NULL, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_pixel_any_x_int_val_cnst_local_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,loc_regionOfInterest_wrk_x_dbl_val_off_phase_px,NULL);
                 }
-                if (!a && !local_roi_workerThread_owned_int_value_mode_detail_x && !ambiguity) {
-                    read_area(quirc_begin(qr,NULL,NULL),file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,1/density,half_w,half_h,0,NULL);
-                    if (!ambiguity) {
-                        internal_hybrid_workerThread_x_void_function_result_invert_x();
-                        quirc_begin(qr,NULL,NULL);
-                        read_area(work,ORIGINAL,1/density,half_w,half_h,0,NULL);
-                        if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,1/density,half_w,half_h,0,NULL);
+                if (!loc_vision_wrk_x_size_val_idx_pitchIndex_elem && !loc_regionOfInterest_wrk_x_int_val_mode_detail_x && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) {
+                    int_vision_wrk_read_area_x_x_void_x(NULL, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_hybrid_any_x_int_val_cnst_hybrid_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,0,NULL);
+                    if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) {
+                        int_hybrid_wrk_invert_image_x_x_void_x();
+                        quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL);
+                        int_vision_wrk_read_area_x_x_void_x(NULL, int_vision_wrk_own_u8_ptr_stat_work_px,file_pixel_any_x_int_val_cnst_original_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,0,NULL);
+                        if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_vision_wrk_read_area_x_x_void_x(NULL, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_hybrid_any_x_int_val_cnst_hybrid_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,0,NULL);
                     }
                 }
                 /* At the intermediate density check both detail scales, even if the first
                    produced a payload. Keep all observations in physical units. */
-                if (a==2) for(int j=2;j<=3 && !ambiguity;j++) {
-                    uint8_t *detail=quirc_begin(qr,NULL,NULL);
-                    local_filter(detail,(int)lround(density*j/5),SHARPEN);
-                    read_area(detail,ORIGINAL,1/density,half_w,half_h,local_roi_workerThread_owned_double_value_offset_phase_px,NULL);
+                if (loc_vision_wrk_x_size_val_idx_pitchIndex_elem==2) for(int loc_vision_wrk_x_int_val_idx_secondIndex_elem=2;loc_vision_wrk_x_int_val_idx_secondIndex_elem<=3 && !int_vision_wrk_x_int_val_flag_isAmbiguous_x;loc_vision_wrk_x_int_val_idx_secondIndex_elem++) {
+                    uint8_t *loc_vision_wrk_bor_u8_ptr_stat_detail_x=quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL);
+                    int_vision_wrk_filter_localNeighborhood_x_x_void_x(loc_vision_wrk_bor_u8_ptr_stat_detail_x,(int)lround(loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm*loc_vision_wrk_x_int_val_idx_secondIndex_elem/5),file_pixel_any_x_int_val_cnst_sharpen_x);
+                    int_vision_wrk_read_area_x_x_void_x(NULL, loc_vision_wrk_bor_u8_ptr_stat_detail_x,file_pixel_any_x_int_val_cnst_original_x,1/loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm,loc_regionOfInterest_wrk_x_dbl_val_off_phase_px,NULL);
                 }
             }
         }
     }
-    internal_candidate_workerThread_x_void_function_result_restore_x(half_w,half_h);
-    if (!slot && !*payload && unresolved && !ambiguity) ambiguity=2;
-    if (*payload) internal_candidate_workerThread_x_void_function_result_store_x(cx,cy);
-    else if (!ambiguity) internal_assist_workerThread_x_void_function_result_begin_x(slot,cx,cy,half_w,half_h);
-    return payload;
+    int_candidate_wrk_restore_region_x_x_void_x(loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm);
+    if (!prm_vision_wrk_x_int_val_idx_slot_elem && !*int_vision_wrk_own_char_arr8897_stat_payload_byte && int_vision_wrk_x_int_val_flag_isUnresolved_x && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_vision_wrk_x_int_val_flag_isAmbiguous_x=2;
+    if (*int_vision_wrk_own_char_arr8897_stat_payload_byte) int_candidate_wrk_store_code_x_x_void_x(prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm);
+    else if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_assist_wrk_begin_pass_x_x_void_x(prm_vision_wrk_x_int_val_idx_slot_elem,prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm);
+    return int_vision_wrk_own_char_arr8897_stat_payload_byte;
 }
-int single_step(unsigned a) {
-    if (!a) {internal_assist_workerThread_x_void_function_result_clear_x(); internal_candidate_workerThread_x_void_function_result_clear_x();}
-    const int sides[]={1280,2100,MAX_SAMPLING_SIDE};
-    if (!gray || loaded!=height || a>=sizeof sides/sizeof *sides) return -3;
-    if (!a) {internal_tray_workerThread_owned_int_value_state_closeUp_x=1;start_area();}
-    double k=fmax(1,fmax(width,height)/sides[a]);
-    int w=width/k,rows=height/k;
-    int last=k==1 || a==2;
-    if (!prepare(w,rows,1)) return -3;
-    extract(work,0,0,k);
-    read_area(work,ORIGINAL,k,width,height,0,NULL);
-    if (last && !ambiguity) read_area(quirc_begin(qr,NULL,NULL),LOCAL,k,width,height,0,NULL);
+int single_step(unsigned prm_vision_wrk_x_uint_val_idx_passIndex_elem) {
+    if (!prm_vision_wrk_x_uint_val_idx_passIndex_elem) {int_assist_wrk_clear_state_x_x_void_x(); int_candidate_wrk_clear_state_x_x_void_x();}
+    const int loc_vision_wrk_own_int_arr3C_stat_sideList_x[]={1280,2100,file_binding_any_x_int_val_cnst_maximumSamplingSide_px};
+    if (!int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px || int_vision_wrk_x_uint_val_cnt_loadedRow_row!=int_vision_wrk_x_uint_val_dim_height_px || prm_vision_wrk_x_uint_val_idx_passIndex_elem>=sizeof loc_vision_wrk_own_int_arr3C_stat_sideList_x/sizeof *loc_vision_wrk_own_int_arr3C_stat_sideList_x) return -3;
+    if (!prm_vision_wrk_x_uint_val_idx_passIndex_elem) {int_tray_wrk_x_int_val_flag_isCloseUp_x=1;int_vision_wrk_start_area_x_x_void_x();}
+    double loc_vision_wrk_x_dbl_val_stat_scale_x=fmax(1,fmax(int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px)/loc_vision_wrk_own_int_arr3C_stat_sideList_x[prm_vision_wrk_x_uint_val_idx_passIndex_elem]);
+    int loc_vision_wrk_x_int_val_dim_width_px=int_vision_wrk_x_uint_val_dim_width_px/loc_vision_wrk_x_dbl_val_stat_scale_x,loc_vision_wrk_x_int_val_dim_height_px=int_vision_wrk_x_uint_val_dim_height_px/loc_vision_wrk_x_dbl_val_stat_scale_x;
+    int loc_vision_wrk_x_int_val_flag_isLastPass_x=loc_vision_wrk_x_dbl_val_stat_scale_x==1 || prm_vision_wrk_x_uint_val_idx_passIndex_elem==2;
+    if (!int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(loc_vision_wrk_x_int_val_dim_width_px,loc_vision_wrk_x_int_val_dim_height_px,1)) return -3;
+    int_vision_wrk_extract_region_x_x_void_x(int_vision_wrk_own_u8_ptr_stat_work_px,0,0,loc_vision_wrk_x_dbl_val_stat_scale_x);
+    file_recovery_any_x_recRejectedGridList_val_als_rejectedGridList_x loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x;
+    loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x.fld_recovery_wrk_x_uint_val_cnt_rejectedGrid_elem = 0;
+    int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, int_vision_wrk_own_u8_ptr_stat_work_px,file_pixel_any_x_int_val_cnst_original_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
+    if (loc_vision_wrk_x_int_val_flag_isLastPass_x && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_pixel_any_x_int_val_cnst_local_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
     /* Large labels need the same contrast check at reduced scales. */
-    if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),UNBIASED,k,width,height,0,NULL);
-    if (last && !ambiguity) {
-        read_area(quirc_begin(qr,NULL,NULL),file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,k,width,height,0,NULL);
-        if (!ambiguity) {
-            internal_hybrid_workerThread_x_void_function_result_invert_x();
-            quirc_begin(qr,NULL,NULL);
-            read_area(work,ORIGINAL,k,width,height,0,NULL);
-            if (!ambiguity) read_area(quirc_begin(qr,NULL,NULL),file_hybrid_workerThread_x_enumFilter_value_input_hybrid_x,k,width,height,0,NULL);
+    if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_pixel_any_x_int_val_cnst_unbiased_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
+    if (loc_vision_wrk_x_int_val_flag_isLastPass_x && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) {
+        int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_hybrid_any_x_int_val_cnst_hybrid_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
+        if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) {
+            int_hybrid_wrk_invert_image_x_x_void_x();
+            loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x.fld_recovery_wrk_x_uint_val_cnt_rejectedGrid_elem = 0;
+            quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL);
+            int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, int_vision_wrk_own_u8_ptr_stat_work_px,file_pixel_any_x_int_val_cnst_original_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
+            if (!int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_vision_wrk_read_area_x_x_void_x(&loc_vision_wrk_x_rejectedGridList_val_stat_failureList_x, quirc_begin(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x,NULL,NULL),file_hybrid_any_x_int_val_cnst_hybrid_x,loc_vision_wrk_x_dbl_val_stat_scale_x,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px,0,NULL);
         }
-        internal_candidate_workerThread_x_void_function_result_restore_x(width,height);
-        if (!*payload && !ambiguity) internal_candidate_workerThread_x_void_function_result_detect_x(0);
-        if (!*payload && !ambiguity) internal_assist_workerThread_x_void_function_result_begin_x(-1,0,0,width,height);
+        int_candidate_wrk_restore_region_x_x_void_x(int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px);
+        if (!*int_vision_wrk_own_char_arr8897_stat_payload_byte && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_candidate_wrk_detect_code_x_x_void_x(0);
+        if (!*int_vision_wrk_own_char_arr8897_stat_payload_byte && !int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_assist_wrk_begin_pass_x_x_void_x(-1,0,0,int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px);
     }
-    if (ambiguity) internal_candidate_workerThread_x_void_function_result_clear_x();
-    return last || ambiguity;
+    if (int_vision_wrk_x_int_val_flag_isAmbiguous_x) int_candidate_wrk_clear_state_x_x_void_x();
+    return loc_vision_wrk_x_int_val_flag_isLastPass_x || int_vision_wrk_x_int_val_flag_isAmbiguous_x;
 }
 const char *single_result(void) {
-    return payload;
+    return int_vision_wrk_own_char_arr8897_stat_payload_byte;
 }
 const char *single(void) {
-    unsigned pass=0;
-    int rc;
-    do { rc=single_step(pass++); } while (!rc);
-    return rc>0 ? single_result() : NULL;
+    unsigned loc_vision_wrk_x_uint_val_stat_pass_x=0;
+    int loc_vision_wrk_x_int_val_stat_returnCode_x;
+    do { loc_vision_wrk_x_int_val_stat_returnCode_x=single_step(loc_vision_wrk_x_uint_val_stat_pass_x++); } while (!loc_vision_wrk_x_int_val_stat_returnCode_x);
+    return loc_vision_wrk_x_int_val_stat_returnCode_x>0 ? single_result() : NULL;
 }
-int multiple(void) { return ambiguity; }
+int multiple(void) { return int_vision_wrk_x_int_val_flag_isAmbiguous_x; }
 
-const Detection *detected(int marker) {
-    if (marker==-1) return *payload ? &observed : NULL;
-    return (count&corner_flag(marker)) && issue!=marker ? markers_seen+marker : NULL;
+const file_vision_any_x_recDetection_val_als_detection_x *detected(int prm_vision_wrk_x_int_val_in_marker_x) {
+    if (prm_vision_wrk_x_int_val_in_marker_x==-1) return *int_vision_wrk_own_char_arr8897_stat_payload_byte ? &int_vision_wrk_x_detection_val_stat_observed_x : NULL;
+    return (int_vision_wrk_x_uint_val_mask_cornerPresence_bit&ext_binding_call_get_cornerBit_x_x_uint_bit(prm_vision_wrk_x_int_val_in_marker_x)) && int_vision_wrk_x_int_val_stat_issue_x!=prm_vision_wrk_x_int_val_in_marker_x ? int_vision_wrk_own_detection_arr4_stat_observedMarkerList_x+prm_vision_wrk_x_int_val_in_marker_x : NULL;
 }
 
 #include "slots.h"

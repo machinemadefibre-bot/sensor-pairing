@@ -436,10 +436,7 @@
                       "width",
                       "height"
                     ]
-                  },
-                  "required": [
-                    "GW"
-                  ]
+                  }
                 },
                 "corner_tags_json": {
                   "type": "object",
@@ -929,10 +926,7 @@
                       "width",
                       "height"
                     ]
-                  },
-                  "required": [
-                    "GW"
-                  ]
+                  }
                 },
                 "corner_tags_json": {
                   "type": "object",

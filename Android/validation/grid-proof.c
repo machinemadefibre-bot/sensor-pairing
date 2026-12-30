@@ -3,43 +3,86 @@
 #include "../vendor/quirc/identify.c"
 #include "../engine/grid.h"
 
-void verify_word(_Bool ink)
+void ext_proofGrid_call_validate_packedWord_x_x_void_x(_Bool prm_proofGrid_call_x_bool_val_flag_isInk_x)
 {
-    quirc_pixel_t p[sizeof(uint64_t)/sizeof(quirc_pixel_t)];
-    __CPROVER_havoc_object(&p);
-    int match=1;
-    for (unsigned i=0;i<sizeof p/sizeof *p;i++)
-        match &= ((p[i]!=0)==ink);
-    assert(same_color(p,ink)==match);
+    quirc_pixel_t loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px[sizeof(uint64_t)/sizeof(quirc_pixel_t)];
+    __CPROVER_havoc_object(&loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px);
+    int loc_proofGrid_call_x_int_val_flag_matchesInk_x=1;
+    for (unsigned loc_proofGrid_call_x_uint_val_idx_pixel_px = 0;
+        loc_proofGrid_call_x_uint_val_idx_pixel_px < sizeof loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px /
+                                                         sizeof *loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px;
+        loc_proofGrid_call_x_uint_val_idx_pixel_px++)
+        loc_proofGrid_call_x_int_val_flag_matchesInk_x &=
+            ((loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px[loc_proofGrid_call_x_uint_val_idx_pixel_px] != 0) ==
+                prm_proofGrid_call_x_bool_val_flag_isInk_x);
+    assert(same_color(loc_proofGrid_call_own_quircPixelT_arr4_in_packedPixel_px, prm_proofGrid_call_x_bool_val_flag_isInk_x) ==
+           loc_proofGrid_call_x_int_val_flag_matchesInk_x);
 }
 
 /* One initial pixel, two packed groups and a possible trailing pixel. */
-void verify_run(unsigned x,unsigned w)
-{
-    quirc_pixel_t row[10];
-    __CPROVER_havoc_object(&row);
-    __CPROVER_assume(x<w && w<=10);
-    int ink=row[x]!=0;
-    unsigned end=run_end(row,x,w,ink);
-    assert(x<end && end<=w);
-    unsigned scalar=x;
-    while (scalar<w && (row[scalar]!=0)==ink) scalar++;
-    assert(end==scalar);
+void ext_proofGrid_call_validate_colorRun_x_x_void_x(
+    unsigned prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px, unsigned prm_proofGrid_call_x_uint_val_dim_width_px) {
+    quirc_pixel_t loc_proofGrid_call_own_quircPixelT_arr10_in_pixelRow_px[10];
+    __CPROVER_havoc_object(&loc_proofGrid_call_own_quircPixelT_arr10_in_pixelRow_px);
+    __CPROVER_assume(prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px < prm_proofGrid_call_x_uint_val_dim_width_px &&
+                     prm_proofGrid_call_x_uint_val_dim_width_px <= 10);
+    int loc_proofGrid_call_x_int_val_flag_isInk_x =
+        loc_proofGrid_call_own_quircPixelT_arr10_in_pixelRow_px[prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px] != 0;
+    unsigned loc_proofGrid_call_x_uint_val_off_runEnd_px = run_end(loc_proofGrid_call_own_quircPixelT_arr10_in_pixelRow_px,
+        prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px,
+        prm_proofGrid_call_x_uint_val_dim_width_px,
+        loc_proofGrid_call_x_int_val_flag_isInk_x);
+    assert(prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px < loc_proofGrid_call_x_uint_val_off_runEnd_px &&
+           loc_proofGrid_call_x_uint_val_off_runEnd_px <= prm_proofGrid_call_x_uint_val_dim_width_px);
+    unsigned loc_proofGrid_call_x_uint_val_off_scalarRunEnd_px=prm_proofGrid_call_x_uint_val_idx_horizontalCoordinate_px;
+    while (loc_proofGrid_call_x_uint_val_off_scalarRunEnd_px < prm_proofGrid_call_x_uint_val_dim_width_px &&
+           (loc_proofGrid_call_own_quircPixelT_arr10_in_pixelRow_px[loc_proofGrid_call_x_uint_val_off_scalarRunEnd_px] != 0) ==
+               loc_proofGrid_call_x_int_val_flag_isInk_x)
+        loc_proofGrid_call_x_uint_val_off_scalarRunEnd_px++;
+    assert(loc_proofGrid_call_x_uint_val_off_runEnd_px==loc_proofGrid_call_x_uint_val_off_scalarRunEnd_px);
 }
 
-void verify_grid(int x,int y,int fallback)
-{
-    uint8_t a[9];
-    __CPROVER_havoc_object(&a);
-    __CPROVER_assume(x>=0 && x<3 && y>=0 && y<3 && fallback>=0 && fallback<=510);
-    int low=255,high=0;
-    for (int k=0;k<9;k++) {
-        int dx=k%3-x,dy=k/3-y;
-        if (dx>=-1 && dx<=1 && dy>=-1 && dy<=1) {
-            low=low<a[k]?low:a[k];
-            high=high>a[k]?high:a[k];
+void ext_proofGrid_call_validate_grid_x_x_void_x(int prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px,
+    int prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px,
+    int prm_proofGrid_call_x_int_val_in_fallbackThreshold_x) {
+    uint8_t loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[9];
+    __CPROVER_havoc_object(&loc_proofGrid_call_own_u8_arr9_in_neighborhood_px);
+    __CPROVER_assume(
+        prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px >= 0 && prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px < 3 &&
+        prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px >= 0 && prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px < 3 &&
+        prm_proofGrid_call_x_int_val_in_fallbackThreshold_x >= 0 && prm_proofGrid_call_x_int_val_in_fallbackThreshold_x <= 510);
+    int loc_proofGrid_call_x_int_val_lim_minimumIntensity_x=255,loc_proofGrid_call_x_int_val_lim_maximumIntensity_x=0;
+    for (int loc_proofGrid_call_x_int_val_idx_neighbor_px = 0; loc_proofGrid_call_x_int_val_idx_neighbor_px < 9;
+        loc_proofGrid_call_x_int_val_idx_neighbor_px++) {
+        int loc_proofGrid_call_x_int_val_off_horizontalDistance_px =
+                loc_proofGrid_call_x_int_val_idx_neighbor_px % 3 - prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px,
+            loc_proofGrid_call_x_int_val_off_verticalDistance_px =
+                loc_proofGrid_call_x_int_val_idx_neighbor_px / 3 - prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px;
+        if (loc_proofGrid_call_x_int_val_off_horizontalDistance_px >= -1 &&
+            loc_proofGrid_call_x_int_val_off_horizontalDistance_px <= 1 && loc_proofGrid_call_x_int_val_off_verticalDistance_px >= -1 &&
+            loc_proofGrid_call_x_int_val_off_verticalDistance_px <= 1) {
+            loc_proofGrid_call_x_int_val_lim_minimumIntensity_x =
+                loc_proofGrid_call_x_int_val_lim_minimumIntensity_x <
+                        loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[loc_proofGrid_call_x_int_val_idx_neighbor_px]
+                    ? loc_proofGrid_call_x_int_val_lim_minimumIntensity_x
+                    : loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[loc_proofGrid_call_x_int_val_idx_neighbor_px];
+            loc_proofGrid_call_x_int_val_lim_maximumIntensity_x =
+                loc_proofGrid_call_x_int_val_lim_maximumIntensity_x >
+                        loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[loc_proofGrid_call_x_int_val_idx_neighbor_px]
+                    ? loc_proofGrid_call_x_int_val_lim_maximumIntensity_x
+                    : loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[loc_proofGrid_call_x_int_val_idx_neighbor_px];
         }
     }
-    int mid=high-low<=24?fallback:low+high;
-    assert(black_module(a,3,x,y,fallback)==(a[3*y+x]<(mid+1)/2));
+    int loc_proofGrid_call_x_int_val_res_thresholdSum_x =
+        loc_proofGrid_call_x_int_val_lim_maximumIntensity_x - loc_proofGrid_call_x_int_val_lim_minimumIntensity_x <= 24
+            ? prm_proofGrid_call_x_int_val_in_fallbackThreshold_x
+            : loc_proofGrid_call_x_int_val_lim_minimumIntensity_x + loc_proofGrid_call_x_int_val_lim_maximumIntensity_x;
+    assert(int_grid_wrk_is_blackModule_x_x_int_x(loc_proofGrid_call_own_u8_arr9_in_neighborhood_px,
+               3,
+               prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px,
+               prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px,
+               prm_proofGrid_call_x_int_val_in_fallbackThreshold_x) ==
+           (loc_proofGrid_call_own_u8_arr9_in_neighborhood_px[3 * prm_proofGrid_call_x_int_val_idx_verticalCoordinate_px +
+                                                              prm_proofGrid_call_x_int_val_idx_horizontalCoordinate_px] <
+               (loc_proofGrid_call_x_int_val_res_thresholdSum_x + 1) / 2));
 }

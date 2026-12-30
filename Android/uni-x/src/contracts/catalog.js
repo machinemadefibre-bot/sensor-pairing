@@ -4,10 +4,7 @@ const text = value => typeof value === "string"
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value)
 const nonempty = value => text(value) && value.trim() !== ""
 
-// V2 passes the extension verbatim plus its printed cabinet number.
-// Site adapters may add project and room to disambiguate that number.
-export function readCabinet(payload,marker) {
-  if(marker?.version===2)return {cabinet:marker.cabinet}
+export function readCabinet(payload) {
   return nonempty(payload) ? {cabinet:payload.trim()} : null
 }
 const entries = (obj, test) => object(obj) && Object.values(obj).every(test)
@@ -24,7 +21,7 @@ const definitions = {
   t_mold_spec: {
     mold_code: text, rows: Number.isSafeInteger, cols: Number.isSafeInteger,
     width_mm: Number.isFinite, height_mm: Number.isFinite,
-    slot_roi_json: value => entries(value, area) && !!value.GW, corner_tags_json: corners
+    slot_roi_json: value => entries(value, area), corner_tags_json: corners
   },
   t_point_template: {
     template_id: text, template_name: nonempty, point_count: Number.isSafeInteger,

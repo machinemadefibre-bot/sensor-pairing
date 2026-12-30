@@ -3,60 +3,37 @@
 import re
 import ezdxf
 from OCP.TopExp import TopExp_Explorer
-from math import pi
 from OCP.TopAbs import TopAbs_SOLID
-from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace,
-                                 BRepBuilderAPI_Sewing, BRepBuilderAPI_MakeSolid)
-from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism, BRepPrimAPI_MakeRevol
-from OCP.BRepLib import BRepLib
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-from OCP.gp import gp_Ax1, gp_Ax2, gp_Pnt, gp_Dir, gp_Elips, gp_Vec
-from OCP.TopoDS import TopoDS
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from build import ROOT, src, W, H, T, round_face, EDGE, GRIP, TAG, UP, outline, wire, offset, slab, write_step, A
+from build import ROOT, src, W, H, T, round_face, EDGE, GRIP, UP, pocket, INSET, DEPTH, outline, wire, offset, slab, write_step, write_stl, A
 
 OUT = ROOT / '05 EVA整块加工'
 NAME = '12P_V1_EVA_CNC'
-DEPTH, INSET, RADIUS = 8, 2, 2
+RADIUS = 2
 MID = T - DEPTH
 POCKET = f'POCKET_{DEPTH:g}MM'
 HANDLE = 'HANDLE_THRU'
 PROFILE = 'PROFILE_THRU'
 
 
-def pocket(rect):
-    # The major axis points down and the minor axis points outwards.
-    # Sweep the same exact quarter ellipse along each side and around each corner.
-    x,y,w,h,r = rect
-    a,b = w/2-r, h/2-r
-    sew = BRepBuilderAPI_Sewing()
-    sew.Add(BRepBuilderAPI_MakeFace(wire(rect,T)).Face())
-    sew.Add(BRepBuilderAPI_MakeFace(wire(offset(rect,-INSET),MID)).Face())
-    for dx,dy,length in [(0,-1,2*a),(1,0,2*b),(0,1,2*a),(-1,0,2*b)]:
-        u,v = x+a*(dx-dy), H-y+b*(dy+dx)
-        centre = gp_Pnt(u+(r-INSET)*dx,v+(r-INSET)*dy,T)
-        frame = gp_Ax2(centre,gp_Dir(dy,-dx,0),gp_Dir(0,0,-1))
-        arc = BRepBuilderAPI_MakeEdge(gp_Elips(frame,DEPTH,INSET),0,pi/2).Edge()
-        axis = gp_Ax1(gp_Pnt(u,v,T),gp_Dir(0,0,1))
-        sew.Add(BRepPrimAPI_MakeRevol(arc,axis,pi/2).Shape())
-        sew.Add(BRepPrimAPI_MakePrism(arc,gp_Vec(dy*length,-dx*length,0)).Shape())
-    sew.Perform()
-    solid = BRepBuilderAPI_MakeSolid(TopoDS.Shell(sew.SewedShape())).Solid()
-    BRepLib.OrientClosedSolid_s(solid)
-    return solid
-
-
-def model():
+def block_shape():
     block = slab(EDGE,0,T,[GRIP])
-    for rect in [TAG,*UP]:
+    for rect in UP:
         block = BRepAlgoAPI_Cut(block,pocket(rect)).Shape()
     for z in (0, T):
         block = round_face(block, z, [(GRIP, RADIUS)])
+    return TopExp_Explorer(block, TopAbs_SOLID).Current()
+
+
+def model():
+    block = block_shape()
     path = OUT / '标准12槽定位装配托盘.step'
-    write_step(path, TopExp_Explorer(block, TopAbs_SOLID).Current())
+    write_stl(OUT/(NAME+'.stl'),block)
+    write_step(path, block)
     data = path.read_text('ascii').replace("'12P_V1'", repr(NAME))
     data = re.sub(r"'Open CASCADE STEP translator [^']+'", repr(NAME), data)
     path.write_text(data, encoding='ascii', newline='\n')
@@ -66,7 +43,7 @@ def machining():
     doc = ezdxf.new('R2010', units=4)
     doc.header['$MEASUREMENT'] = 1
     doc.header['$LASTSAVEDBY'] = A
-    for layer, color, contours in [(POCKET, 3, [TAG, *UP]), (HANDLE, 30, [GRIP]), (PROFILE, 7, [EDGE])]:
+    for layer, color, contours in [(POCKET, 3, UP), (HANDLE, 30, [GRIP]), (PROFILE, 7, [EDGE])]:
         doc.layers.add(layer, color=color)
         for rect in contours:
             doc.modelspace().add_lwpolyline(outline(rect), format='xyb', close=True,
@@ -105,11 +82,10 @@ def drawing():
     text(35, 548, '整块 EVA 托盘加工图', 21)
     text(568, 549, f'12P_V1   /   {W} × {H} × {T} mm   /   单件', 12)
     line(35, 531, 805, 531, ink, 1.2)
-    x0, y0, k = 80, 54, 1.29
+    x0, y0, k = 72, 54, 422/H
     yt, xr = y0+H*k, x0+W*k
-    for rect, label, color, fill in [(EDGE,'',ink,'#F2F4F2'), (GRIP,'提手 · 贯穿',amber,'#FFF5E9'),
-                                      (TAG,'GW',green,'#D8F2EA')] + [
-            (r,s['code'],green,'#D8F2EA') for r,s in zip(UP,src['slots'][1:])]:
+    for rect, label, color, fill in [(EDGE,'',ink,'#F2F4F2'), (GRIP,'提手',amber,'#FFF5E9')] + [
+            (r,s['code'],green,'#D8F2EA') for r,s in zip(UP,src['slots'])]:
         x,y,w,h,r = rect
         cx,cy = x0+k*x, yt-k*y
         c.setStrokeColor(color)
@@ -133,19 +109,18 @@ def drawing():
     x = 462
     text(x,496,'加工轮廓与切深',15)
     text(x,469,f'{POCKET}    正面平底盲槽，深 {DEPTH}，保留 {MID}',12,green)
-    for yy,rect,name in [(447,TAG,'采集器'),(427,UP[0],'传感器')]:
-        text(x,yy,f'{name}   {1 if rect == TAG else len(UP)} 处     {rect[2]} × {rect[3]}    R{rect[4]}')
+    text(x,439,f'传感器   {len(UP)} 处    {UP[0][2]} × {UP[0][3]}    R{UP[0][4]}')
     text(x,397,f'{HANDLE}    提手贯穿     {GRIP[2]} × {GRIP[3]}    R{GRIP[4]}',11,amber)
     text(x,373,f'{PROFILE}    外轮廓切通     四角 R{EDGE[4]}',11)
     line(x,354,805,354)
     text(x,326,'中心坐标   /   正面左上角起算，向右 X，向下 Y',12)
     text(x,301,f"列 X    {'   /   '.join(map(str,src['col_x']))}")
     text(x,280,f"排 Y    {'   /   '.join(map(str,src['row_y']))}")
-    text(x,259,f'采集器 ({TAG[0]}, {TAG[1]})        提手 ({GRIP[0]}, {GRIP[1]})')
+    text(x,259,f'提手 ({GRIP[0]}, {GRIP[1]})')
     line(x,240,805,240)
     text(x,210,'A—A   横剖面',14)
     text(625,210,'整块材料，厚度方向放大',10,gray)
-    left, bottom, scale, kz = 480, 99, 1.13, 4
+    left, bottom, scale, kz = 480, 99, 292/W, 4
     right, top, floor = left+W*scale, bottom+T*kz, bottom+MID*kz
     p = c.beginPath()
     p.moveTo(left,bottom)
@@ -181,9 +156,7 @@ def drawing():
     text(40,460,'槽口保持原尺寸，曲面从槽口起。',12)
     text(40,436,'高 8 mm，每侧向内收 2 mm，与平底相切。',12)
     text(40,390,'传感器槽   × 12',13)
-    text(40,365,'槽口 66 × 45   R5     平底 62 × 41   R3',11)
-    text(40,327,'采集器槽   × 1',13)
-    text(40,302,'槽口 70 × 23   R3     平底 66 × 19   R1',11)
+    text(40,365,f'槽口 {UP[0][2]} × {UP[0][3]}   R{UP[0][4]}     平底 {UP[0][2]-2*INSET} × {UP[0][3]-2*INSET}   R{UP[0][4]-INSET}',11)
     text(40,258,'提手孔双面圆角',16,green)
     text(40,230,'贯穿净孔 74 × 23，平面转角 R11。',11)
     text(40,207,'正反面孔沿均为 R2，直壁高 14。',11)

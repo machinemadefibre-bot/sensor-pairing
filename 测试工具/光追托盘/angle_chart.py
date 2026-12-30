@@ -173,7 +173,7 @@ def factors(group, title, result, missing, adjusted):
     return image
 
 
-GROUPS = [('sensor','传感器','angles'), ('gateway','采集器','angles-gateway'), ('all','全部设备','angles-all')]
+GROUPS = [('sensor','传感器','angles'), ('all','全部设备','angles-all')]
 
 
 def render(batch, output):

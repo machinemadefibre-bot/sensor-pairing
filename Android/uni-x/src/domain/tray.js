@@ -11,7 +11,13 @@ function markers(frame){
 
 export function liveTray(C,targets,first,identify,accept){
   const session=new Float64Array(89),raws=[],observed=[],slots=new Map(),corners=new Set()
-  session[3]=first?0:1
+  function reset(){
+    session.fill(0)
+    session[3]=first?0:1
+    raws.length=observed.length=0
+    corners.clear()
+    basis=lock=null
+  }
   let active=15<<13,optional=0
   for(const {i,j} of targets){
     slots.set(i,j)
@@ -21,30 +27,37 @@ export function liveTray(C,targets,first,identify,accept){
   const address=C.external_liveTray_workerThread_borrowed_double_functionPtr_result_acquireSession_x()
   let data=new Float64Array(C.memory.buffer,address,302)
   let basis,identity,lock
+  reset()
   return (frame,width,height,matches=[])=>{
     const {rc,tracked,matrix,cabinetId,cabinetVersion}=frame
-    const reject=caption=>({points:[],action:"next",caption,clear:true,scanned:session[2]})
-    let visible=0
-    for(const [i] of matches){
+    const reject=caption=>{
+      reset()
+      return {points:[],action:"next",caption,clear:true,scanned:0}
+    }
+    let visible=tracked?frame.matched:0
+    for(const [i] of lock?.detached?[]:matches??[]){
       const j=i<0?12-i:slots.get(i)
       if(j!==undefined)visible|=1<<j
     }
     if(data.buffer!==C.memory.buffer)data=new Float64Array(C.memory.buffer,address,302)
     data.set(session)
     const mismatch=basis&&(cabinetId!==basis.cabinetId||cabinetVersion!==basis.cabinetVersion)
-    const gate=C.external_liveTray_workerThread_x_int_function_result_beginFrame_x(rc,+!!tracked,session[2],visible,+!!mismatch)
+    const weak=basis&&(rc===-2&&frame.issue===-3||rc===-3)
+    const gate=C.external_liveTray_workerThread_x_int_function_result_beginFrame_x(weak?-1:rc,+!!tracked,session[2],visible,+!!mismatch)
     session[0]=data[0];session[1]=data[1]
-    if(gate===0){
-      if(!session[0])lock=null
-      else if(lock?.guides)lock={...lock,guides:undefined}
-      return {lock,points:markers(frame),action:"track",scanned:basis?session[2]:frame.mask<<13,
+    if(gate===0||gate===-1&&session[0]){
+      // Keep verified payloads and their tray coordinates. Screen tracks and
+      // per-frame search guides expire independently of the physical anchors.
+      if(lock)lock={...lock,guides:undefined,detached:!!session[1]}
+      return {lock,points:markers(frame),action:lock&&!lock.detached?"track":"hold",scanned:basis?session[2]:frame.mask<<13,
         caption:basis||!frame.mask?"":"需至少三个角"}
     }
     lock=null
-    if(gate<0)return reject(gate===-2?"柜门信息不一致":"")
+    if(gate<0)return reject(gate===-2?"托盘信息不一致":"")
     const {key,label,error}=identify(tracked?basis:frame)
     if(error)return reject(error.replace("定位失败 · ",""))
-    if(identity&&key!==identity)return reject("柜门信息不一致")
+    if(rc!==1)return reject("")
+    if(identity&&key!==identity)return reject("托盘信息不一致")
     if(!matrix||matrix.length!==9||!matrix.every(Number.isFinite))return reject("")
     identity=key
     if(!tracked)basis={rc,mask:frame.mask,corners:frame.corners,cabinetId,cabinetVersion}
@@ -101,8 +114,10 @@ export function liveTray(C,targets,first,identify,accept){
       if(data[offset+5])guides[j]=Array.from(data.subarray(offset+8,offset+12))
       batch.push({i,raw,multiple:data[state+1]})
     }
-    lock={matrix,cabinetId,cabinetVersion,anchors}
-    if(guides.length)lock.guides=guides
+    if(action!==1){
+      lock={matrix,cabinetId,cabinetVersion,anchors}
+      if(guides.length)lock.guides=guides
+    }
     return {action:["","swap","ready","done"][action],caption:label,points,lock,scanned,
       snapshot:{...basis,batch,sharp:frame.sharp,size:frame.size}}
   }

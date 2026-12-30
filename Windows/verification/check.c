@@ -5,76 +5,209 @@
 unsigned char *encode(unsigned,unsigned);
 void *__real_malloc(size_t);
 void *__real_calloc(size_t,size_t);
-static int fail_alloc;
+static int int_testJob_call_x_int_val_res_allocationFailureStage_x;
 extern char *(*__real___imp__strdup)(const char *);
-static char *internal_check_callerThread_transferred_char_functionPtr_copy_duplicate_x(const char *parameter_check_callerThread_borrowed_char_ptrConst_input_source_x){
-    if(fail_alloc==3){fail_alloc=0;return NULL;}
-    return __real___imp__strdup(parameter_check_callerThread_borrowed_char_ptrConst_input_source_x);
+static char *int_testJob_call_copy_string_x_give_charPtr_byte(const char *prm_testJob_call_bor_char_ptrC_in_sourceString_byte){
+    if(int_testJob_call_x_int_val_res_allocationFailureStage_x == 3) {
+        int_testJob_call_x_int_val_res_allocationFailureStage_x = 0;
+        return NULL;
+    }
+    return __real___imp__strdup(prm_testJob_call_bor_char_ptrC_in_sourceString_byte);
 }
-char *(*__wrap___imp__strdup)(const char *)=internal_check_callerThread_transferred_char_functionPtr_copy_duplicate_x;
-void *__wrap_malloc(size_t n){
-    if(fail_alloc==1){fail_alloc=0;return NULL;}
-    return __real_malloc(n);
+char *(*__wrap___imp__strdup)(const char *)=int_testJob_call_copy_string_x_give_charPtr_byte;
+void *__wrap_malloc(size_t prm_testJob_call_x_size_val_len_length_byte){
+    if(int_testJob_call_x_int_val_res_allocationFailureStage_x == 1) {
+        int_testJob_call_x_int_val_res_allocationFailureStage_x = 0;
+        return NULL;
+    }
+    return __real_malloc(prm_testJob_call_x_size_val_len_length_byte);
 }
-void *__wrap_calloc(size_t count,size_t n){
-    if(fail_alloc==2){fail_alloc=0;return NULL;}
-    return __real_calloc(count,n);
+void *__wrap_calloc(size_t prm_testJob_call_x_size_val_cnt_elementCount_elem,size_t prm_testJob_call_x_size_val_size_elementSize_byte){
+    if(int_testJob_call_x_int_val_res_allocationFailureStage_x == 2) {
+        int_testJob_call_x_int_val_res_allocationFailureStage_x = 0;
+        return NULL;
+    }
+    return __real_calloc(prm_testJob_call_x_size_val_cnt_elementCount_elem,prm_testJob_call_x_size_val_size_elementSize_byte);
 }
 int main(void){
-    Job j;
-    char shortrows[]="\xef\xbb\xbf" "123\r\n\n999\n-\n  \t001\t\r\n";
-    assert(!make_job(&j,(Config){PLATE,T6,0,false,true},shortrows));
-    assert(!strcmp(j.codes[5].text,"YT|S1|123") && !j.codes[6].text);
-    assert(!strcmp(j.codes[7].text,"YT|S1|999") && !j.codes[8].text);
-    assert(!strcmp(j.codes[9].text,"YT|S1|001") && !j.codes[10].text);
-    release_job(&j);
-    char thirteen[]="20260088\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\r\n";
-    assert(!make_job(&j,(Config){PLATE,T12B,0,true,false},thirteen));
-    assert(!strcmp(j.codes[4].text,"YT|GW|20260088"));
-    assert(!strcmp(j.codes[11].text,"YT|S2|07"));
-    assert(!strcmp(j.codes[16].text,"YT|S3|12"));
-    release_job(&j);
-    char one[]="01";
-    assert(!make_job(&j,(Config){.mode=PLATE,.pattern=T3},one));
-    assert(!strcmp(j.codes[5].text,"YT|S2|01"));release_job(&j);
-    assert(!make_job(&j,(Config){.mode=PLATE,.pattern=T12A},one));
-    assert(!strcmp(j.codes[5].text,"YT|S1|01"));release_job(&j);
-    char all[]="YT|GW|20260088|3A\n-\n \t\nYT|S1|260A1B2C0001|7F\n13";
-    assert(!make_job(&j,(Config){DEVICE,T3,2,false,false},all));
-    assert(j.count==3 && !strcmp(j.codes[1].text,"YT|S1|260A1B2C0001|7F"));
-    assert(!strcmp(j.codes[2].text,"YT|S3|13"));release_job(&j);
-    char marks[]="";
-    assert(!make_job(&j,(Config){.mode=MARKS},marks));assert(j.count==4);release_job(&j);
-    for(int i=1;i<=2;i++){
-        fail_alloc=i;
-        assert(make_job(&j,(Config){.mode=MARKS},marks));
-        assert(!fail_alloc);release_job(&j);
+    file_job_call_x_recJob_val_als_job_x loc_testJob_call_x_job_val_res_job_x;
+    char loc_testJob_call_own_char_arr25_buffer_sparseManifest_byte[]="\xef\xbb\xbf" "123\r\n\n999\n-\n  \t001\t\r\n";
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            file_job_call_x_int_val_cnst_plateMode_x, file_job_call_x_int_val_cnst_sixPoint_x, 0, false, true},
+        loc_testJob_call_own_char_arr25_buffer_sparseManifest_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[5]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+               "YT|S1|123") &&
+           !loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[6]
+               .fld_job_call_own_char_ptr_encoding_codeText_byte);
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[7]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+               "YT|S1|999") &&
+           !loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[8]
+               .fld_job_call_own_char_ptr_encoding_codeText_byte);
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[9]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+               "YT|S1|001") &&
+           !loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[10]
+               .fld_job_call_own_char_ptr_encoding_codeText_byte);
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr47_buffer_fullManifest_byte[]="20260088\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\r\n";
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            file_job_call_x_int_val_cnst_plateMode_x, file_job_call_x_int_val_cnst_twelvePointCombined_x, 0, true, false},
+        loc_testJob_call_own_char_arr47_buffer_fullManifest_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[4]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|GW|20260088"));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[11]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|S2|07"));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[16]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|S3|12"));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr3_buffer_singleIdentifier_byte[]="01";
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_plateMode_x,
+            .fld_job_call_x_int_val_idx_templateIndex_elem = file_job_call_x_int_val_cnst_threePointCable_x},
+        loc_testJob_call_own_char_arr3_buffer_singleIdentifier_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[5]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|S2|01"));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_plateMode_x,
+            .fld_job_call_x_int_val_idx_templateIndex_elem = file_job_call_x_int_val_cnst_twelvePointContact_x},
+        loc_testJob_call_own_char_arr3_buffer_singleIdentifier_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[5]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|S1|01"));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr48_buffer_mixedManifest_byte[]="YT|GW|20260088|3A\n-\n \t\nYT|S1|260A1B2C0001|7F\n13";
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            file_job_call_x_int_val_cnst_deviceMode_x, file_job_call_x_int_val_cnst_threePointCable_x, 2, false, false},
+        loc_testJob_call_own_char_arr48_buffer_mixedManifest_byte));
+    assert(loc_testJob_call_x_job_val_res_job_x.fld_job_call_x_size_val_cnt_codeCount_elem == 3 &&
+           !strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[1]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+               "YT|S1|260A1B2C0001|7F"));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[2]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "YT|S3|13"));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr1_buffer_markerInput_byte[]="";
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    assert(loc_testJob_call_x_job_val_res_job_x.fld_job_call_x_size_val_cnt_codeCount_elem == 4);
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    for(int loc_testJob_call_x_int_val_idx_faultIndex_elem = 1; loc_testJob_call_x_int_val_idx_faultIndex_elem <= 2;
+        loc_testJob_call_x_int_val_idx_faultIndex_elem++) {
+        int_testJob_call_x_int_val_res_allocationFailureStage_x=loc_testJob_call_x_int_val_idx_faultIndex_elem;
+        assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+            (file_job_call_x_recConfiguration_val_als_configuration_x){
+                .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x},
+            loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+        assert(!int_testJob_call_x_int_val_res_allocationFailureStage_x);
+        ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
     }
-    char too_many[]="A\nB\nC\nD";
-    assert(make_job(&j,(Config){.mode=PLATE,.pattern=T3},too_many));release_job(&j);
-    assert(make_job(&j,(Config){.mode=DEVICE},marks));release_job(&j);
-    assert(!make_job(&j,(Config){.mode=PLATE},marks));release_job(&j);
-    char skip[]="-";assert(make_job(&j,(Config){.mode=DEVICE},skip));release_job(&j);
-    char capacity[CODE_LIMIT+2];memset(capacity,'A',sizeof capacity-1);capacity[sizeof capacity-1]=0;
-    assert(make_job(&j,(Config){.mode=DEVICE},capacity));release_job(&j);
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=capacity},marks));
-    release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="A:01"},marks));
-    assert(!strcmp(j.codes[2].text,"V1:BR:A:01"));
-    release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x=""},marks));
-    assert(!strcmp(j.codes[2].text,anchors[2]));
-    release_job(&j);
-    assert(!make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="柜:1",.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=":A:B"},marks));
-    assert(!strcmp(j.codes[1].text,"V2:TR:5:柜:1:A:B") && j.codes[1].bits[0]==29);
-    release_job(&j);
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_payload_x="X"},marks));
-    release_job(&j);
-    fail_alloc=3;
-    assert(make_job(&j,(Config){.mode=MARKS,.member_job_callerThread_borrowed_char_ptrConst_input_cabinet_x="A",.member_job_callerThread_borrowed_char_ptrConst_input_payload_x=""},marks));
-    assert(!fail_alloc);
-    release_job(&j);
-    capacity[2400]=0;assert(make_job(&j,(Config){.mode=DEVICE},capacity));release_job(&j);
-    assert(!encode(0,0) && !encode(CODE_LIMIT+1,1) && !encode(CODE_LIMIT,1));
+    char loc_testJob_call_own_char_arr8_buffer_oversizeManifest_byte[]="A\nB\nC\nD";
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_plateMode_x,
+            .fld_job_call_x_int_val_idx_templateIndex_elem = file_job_call_x_int_val_cnst_threePointCable_x},
+        loc_testJob_call_own_char_arr8_buffer_oversizeManifest_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_deviceMode_x},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_plateMode_x},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr2_buffer_emptySlot_byte[] = "-";
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_deviceMode_x},
+        loc_testJob_call_own_char_arr2_buffer_emptySlot_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    char loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte[file_job_call_x_int_val_cnst_maximumCodeLength_byte + 2];
+    memset(loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte,
+        'A',
+        sizeof loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte - 1);
+    loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte[sizeof loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte -
+                                                                  1] = 0;
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_deviceMode_x},
+        loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = "A:01"},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[2]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        "V3:BR:4:A:01"));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = ""},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[2]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+        ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[2]));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = "柜:1",
+            .fld_job_call_bor_char_ptrC_setting_extraPayload_byte = ":A:B"},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[1]
+                       .fld_job_call_own_char_ptr_encoding_codeText_byte,
+               "V3:TR:5:柜:1:A:B") &&
+           loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[1]
+                   .fld_job_call_own_uChr_arr3918_buffer_moduleBuffer_byte[0] == 29);
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_extraPayload_byte = "X"},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    int_testJob_call_x_int_val_res_allocationFailureStage_x=3;
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+            .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = "A",
+            .fld_job_call_bor_char_ptrC_setting_extraPayload_byte = ""},
+        loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+    assert(!int_testJob_call_x_int_val_res_allocationFailureStage_x);
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte[2400] = 0;
+    assert(ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+        (file_job_call_x_recConfiguration_val_als_configuration_x){
+            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_deviceMode_x},
+        loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte));
+    ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    assert(!encode(0, 0) && !encode(file_job_call_x_int_val_cnst_maximumCodeLength_byte + 1, 1) &&
+           !encode(file_job_call_x_int_val_cnst_maximumCodeLength_byte, 1));
     return 0;
 }

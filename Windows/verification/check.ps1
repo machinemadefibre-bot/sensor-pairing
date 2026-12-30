@@ -36,32 +36,32 @@ $all+="$dir/printing.o"
 gcc --coverage -static verification/command.c @all build/runtime.a build/res.o -lz -lgdi32 -lwinspool -lshell32 -o "$dir/labels.exe"
 if ($LASTEXITCODE){throw 'link'}
 $bin="$dir/labels.exe"
-$list='../交付/制码工具/样张/12B.txt'
+$list='../交付/制码工具/样张/12B-贴纸.tsv'
 'AA00BC01' | Set-Content -Encoding utf8 "$dir/one.txt"
 "12345678`n`n-\n".Replace('\n',"`n") | Set-Content -Encoding utf8 "$dir/holes.txt"
 1..36 | Set-Content -Encoding utf8 "$dir/many.txt"
 $cases=@(
     @(0,'marks',"$dir/stickers.pdf"),
-    @(0,'marks','--cabinet','AH01','BL',"$dir/BL.svg"),
-    @(0,'marks','--cabinet','A&B','--payload','x:1','TR',"$dir/TR.svg"),
-    @(0,'plate','--cabinet','AH01','--payload','A:B','12B+GW',$list,"$dir/custom-cabinet.png"),
-    @(0,'plate','--cabinet','AH01','12B+GW',$list,"$dir/cabinet.pdf"),
-    @(2,'device','--cabinet','AH01','RAW',$list,"$dir/invalid.pdf"),
-    @(4,'marks','--cabinet',('X'*4000),"$dir/invalid.pdf"),
+    @(0,'marks','--model','KYN28','BL',"$dir/BL.svg"),
+    @(0,'marks','--model','A&B','--payload','x:1','TR',"$dir/TR.svg"),
+    @(0,'plate','--model','KYN28','--payload','A:B','12B',$list,"$dir/custom-cabinet.png"),
+    @(0,'plate','--model','KYN28','12B',$list,"$dir/cabinet.pdf"),
+    @(2,'device','--model','KYN28','RAW',$list,"$dir/invalid.pdf"),
+    @(4,'marks','--model',('X'*4000),"$dir/invalid.pdf"),
     @(0,'marks','BL',"$dir/lower.svg"),
-    @(0,'plate','12B+GW',$list,"$dir/12B.png"),
-    @(0,'plate','12B+GW',$list,"$dir/12B-贴纸.pdf",'M'),
+    @(0,'plate','12B',$list,"$dir/12B.png"),
+    @(0,'plate','12B',$list,"$dir/12B-贴纸.pdf",'M'),
     @(0,'plate','3',"$dir/holes.txt","$dir/holes.pdf"),
     @(3,'print','缺失文件','编号01',"$dir/report.json",'plate','12B',"$dir/missing.txt"),
     @(2,'print','缺少任务','编号02',"$dir/empty.json"),
     @(20,'print',("空队列_"+[guid]::NewGuid()),'编号03',"$dir/order.json",'plate','15-2',"$dir/one.txt",'Q'),
     @(2,'print'),
-    @(0,'plate','12A+GW',$list,"$dir/12A.pdf"),
+    @(0,'plate','12A',$list,"$dir/12A.pdf"),
     @(0,'plate','3',"$dir/holes.txt","$dir/3.png"),
     @(0,'plate','3B',"$dir/one.txt","$dir/3B.png"),
     @(0,'plate','15-2',"$dir/one.txt","$dir/15-2.png"),
     @(0,'plate','18-2',"$dir/one.txt","$dir/18-2.png"),
-    @(0,'plate','CUSTOM+GW',$list,"$dir/custom.png"),
+    @(0,'plate','CUSTOM',$list,"$dir/custom.png"),
     @(2,'plate','18-2+GW',$list,"$dir/bad.png"),
     @(0,'plate','9',"$dir/one.txt","$dir/9.png"),
     @(0,'device','GW',"$dir/one.txt","$dir/unit.svg",'Q'),
@@ -107,7 +107,7 @@ if($LASTEXITCODE){throw "bridge"}
 if($LASTEXITCODE){throw 'bridge'}
 & $Python verification/coverage.py $dir
 if($LASTEXITCODE){throw 'coverage'}
-$envline='call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && cbmc verification/prove.c -I src -I vendor --function verify --unwind 2 --arrays-uf-always --slice-formula'
+$envline='call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && cbmc verification/prove.c -I src -I vendor --function ext_proof_call_validate_layout_x_x_void_x --unwind 2 --arrays-uf-always --slice-formula'
 cmd.exe /d /c "$envline --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/model.log
 if($LASTEXITCODE){throw 'model'}
 cmd.exe /d /c "$envline --cover location" | Tee-Object -FilePath build/locations.log

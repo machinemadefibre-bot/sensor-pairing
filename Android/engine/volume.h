@@ -1,87 +1,175 @@
 /* Camera centre in tray coordinates. A ray through a measured tray-plane
    point P crosses height z at P+(C-P)*z/H. The same z must satisfy both
    slot axes. The reference rectangles are the physical mold ROIs. */
-static double internal_volume_workerThread_owned_double_array55_state_layout_x[55];
-double *slot_volume(void) { return internal_volume_workerThread_owned_double_array55_state_layout_x; }
-static Point internal_volume_workerThread_owned_point_value_state_camera_x, internal_volume_workerThread_owned_point_value_state_origin_x;
-static double internal_volume_workerThread_owned_double_value_state_ratio_x;
+static double int_volume_wrk_own_dbl_arr55_stat_layout_x[55];
+double *slot_volume(void) { return int_volume_wrk_own_dbl_arr55_stat_layout_x; }
+static file_vision_any_x_recPoint_val_als_point_x int_volume_wrk_x_point_val_stat_camera_mm, int_volume_wrk_x_point_val_stat_origin_mm;
+static double int_volume_wrk_x_dbl_val_stat_ratio_x;
 
 /* Pinhole model, centred principal point and square pixels. If the
    camera supplies no focal length, minimize the equal-length and
    orthogonality residuals of the first two columns of K^-1 H.
    One pixel across the image regularizes the front-facing degeneracy. */
-static void internal_volume_workerThread_x_void_function_result_pose_x(double parameter_volume_workerThread_owned_double_value_input_cx_x,double parameter_volume_workerThread_owned_double_value_input_cy_x) {
-    internal_volume_workerThread_owned_point_value_state_origin_x=(Point){parameter_volume_workerThread_owned_double_value_input_cx_x,parameter_volume_workerThread_owned_double_value_input_cy_x};
-    internal_volume_workerThread_owned_double_value_state_ratio_x=0;
-    double local_volume_workerThread_owned_double_value_input_w_x=internal_volume_workerThread_owned_double_array55_state_layout_x[0],local_volume_workerThread_owned_double_value_input_h_x=internal_volume_workerThread_owned_double_array55_state_layout_x[1],local_volume_workerThread_owned_double_value_input_f_x=internal_volume_workerThread_owned_double_array55_state_layout_x[2];
-    if (!(local_volume_workerThread_owned_double_value_input_w_x>0 && local_volume_workerThread_owned_double_value_input_h_x>0)) return;
-    Point local_volume_workerThread_owned_point_value_input_u_x={project[0][0]-local_volume_workerThread_owned_double_value_input_w_x*.5*project[2][0],project[1][0]-local_volume_workerThread_owned_double_value_input_h_x*.5*project[2][0]};
-    Point local_volume_workerThread_owned_point_value_input_v_x={project[0][1]-local_volume_workerThread_owned_double_value_input_w_x*.5*project[2][1],project[1][1]-local_volume_workerThread_owned_double_value_input_h_x*.5*project[2][1]};
-    Point local_volume_workerThread_owned_point_value_input_t_x={project[0][2]-local_volume_workerThread_owned_double_value_input_w_x*.5*project[2][2],project[1][2]-local_volume_workerThread_owned_double_value_input_h_x*.5*project[2][2]};
-    double local_volume_workerThread_owned_double_value_input_a_x=project[2][0],local_volume_workerThread_owned_double_value_input_b_x=project[2][1],local_volume_workerThread_owned_double_value_input_c_x=project[2][2];
-    if (!(local_volume_workerThread_owned_double_value_input_f_x>0)) {
-        double local_volume_workerThread_owned_double_value_input_prior_x=fmax(local_volume_workerThread_owned_double_value_input_w_x,local_volume_workerThread_owned_double_value_input_h_x);
-        double local_volume_workerThread_owned_double_value_input_reg_x=(local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_u_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_u_x.y+local_volume_workerThread_owned_point_value_input_v_x.x*local_volume_workerThread_owned_point_value_input_v_x.x+local_volume_workerThread_owned_point_value_input_v_x.y*local_volume_workerThread_owned_point_value_input_v_x.y)/(local_volume_workerThread_owned_double_value_input_prior_x*local_volume_workerThread_owned_double_value_input_prior_x*local_volume_workerThread_owned_double_value_input_prior_x);
-        double local_volume_workerThread_owned_double_value_input_x_x=local_volume_workerThread_owned_double_value_input_a_x*local_volume_workerThread_owned_double_value_input_a_x-local_volume_workerThread_owned_double_value_input_b_x*local_volume_workerThread_owned_double_value_input_b_x,local_volume_workerThread_owned_double_value_input_y_x=2*local_volume_workerThread_owned_double_value_input_a_x*local_volume_workerThread_owned_double_value_input_b_x;
-        double local_volume_workerThread_owned_double_value_input_sq_x=(local_volume_workerThread_owned_double_value_input_reg_x*local_volume_workerThread_owned_double_value_input_reg_x*local_volume_workerThread_owned_double_value_input_prior_x*local_volume_workerThread_owned_double_value_input_prior_x-local_volume_workerThread_owned_double_value_input_x_x*(local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_u_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_u_x.y-local_volume_workerThread_owned_point_value_input_v_x.x*local_volume_workerThread_owned_point_value_input_v_x.x-local_volume_workerThread_owned_point_value_input_v_x.y*local_volume_workerThread_owned_point_value_input_v_x.y)
-                    -local_volume_workerThread_owned_double_value_input_y_x*2*(local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_v_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_v_x.y))/(local_volume_workerThread_owned_double_value_input_reg_x*local_volume_workerThread_owned_double_value_input_reg_x+local_volume_workerThread_owned_double_value_input_x_x*local_volume_workerThread_owned_double_value_input_x_x+local_volume_workerThread_owned_double_value_input_y_x*local_volume_workerThread_owned_double_value_input_y_x);
-        local_volume_workerThread_owned_double_value_input_f_x=local_volume_workerThread_owned_double_value_input_sq_x>0?sqrt(local_volume_workerThread_owned_double_value_input_sq_x):local_volume_workerThread_owned_double_value_input_prior_x;
+static void int_volume_wrk_calculate_pose_x_x_void_x(double prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm) {
+    int_volume_wrk_x_point_val_stat_origin_mm = (file_vision_any_x_recPoint_val_als_point_x){
+        prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm, prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm};
+    int_volume_wrk_x_dbl_val_stat_ratio_x=0;
+    double loc_volume_wrk_x_dbl_val_stat_imageWidth_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[0],loc_volume_wrk_x_dbl_val_stat_imageHeight_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[1],loc_volume_wrk_x_dbl_val_stat_focalLength_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[2];
+    if (!(loc_volume_wrk_x_dbl_val_stat_imageWidth_px>0 && loc_volume_wrk_x_dbl_val_stat_imageHeight_px>0)) return;
+    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_horizontalAxis_x = {
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][0] -
+            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0],
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][0] -
+            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0]};
+    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_verticalAxis_x = {
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][1] -
+            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1],
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][1] -
+            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1]};
+    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_translation_x = {
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][2] -
+            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2],
+        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][2] -
+            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2]};
+    double loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0],
+           loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1],
+           loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2];
+    if (!(loc_volume_wrk_x_dbl_val_stat_focalLength_px>0)) {
+        double loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px=fmax(loc_volume_wrk_x_dbl_val_stat_imageWidth_px,loc_volume_wrk_x_dbl_val_stat_imageHeight_px);
+        double loc_volume_wrk_x_dbl_val_stat_regularizer_x =
+            (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                    loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+                loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                    loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+                loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                    loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+                loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                    loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) /
+            (loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px);
+        double loc_volume_wrk_x_dbl_val_stat_squareDifference_x=loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x-loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x,loc_volume_wrk_x_dbl_val_stat_doubleProduct_x=2*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
+        double loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel =
+            (loc_volume_wrk_x_dbl_val_stat_regularizer_x * loc_volume_wrk_x_dbl_val_stat_regularizer_x *
+                    loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px -
+                loc_volume_wrk_x_dbl_val_stat_squareDifference_x *
+                    (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+                        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
+                        loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
+                        loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) -
+                loc_volume_wrk_x_dbl_val_stat_doubleProduct_x * 2 *
+                    (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+                        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)) /
+            (loc_volume_wrk_x_dbl_val_stat_regularizer_x * loc_volume_wrk_x_dbl_val_stat_regularizer_x +
+                loc_volume_wrk_x_dbl_val_stat_squareDifference_x * loc_volume_wrk_x_dbl_val_stat_squareDifference_x +
+                loc_volume_wrk_x_dbl_val_stat_doubleProduct_x * loc_volume_wrk_x_dbl_val_stat_doubleProduct_x);
+        loc_volume_wrk_x_dbl_val_stat_focalLength_px=loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel>0?sqrt(loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel):loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px;
     }
-    local_volume_workerThread_owned_double_value_input_a_x*=local_volume_workerThread_owned_double_value_input_f_x; local_volume_workerThread_owned_double_value_input_b_x*=local_volume_workerThread_owned_double_value_input_f_x; local_volume_workerThread_owned_double_value_input_c_x*=local_volume_workerThread_owned_double_value_input_f_x;
-    double local_volume_workerThread_owned_double_value_input_uu_x=local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_u_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_u_x.y+local_volume_workerThread_owned_double_value_input_a_x*local_volume_workerThread_owned_double_value_input_a_x,local_volume_workerThread_owned_double_value_input_vv_x=local_volume_workerThread_owned_point_value_input_v_x.x*local_volume_workerThread_owned_point_value_input_v_x.x+local_volume_workerThread_owned_point_value_input_v_x.y*local_volume_workerThread_owned_point_value_input_v_x.y+local_volume_workerThread_owned_double_value_input_b_x*local_volume_workerThread_owned_double_value_input_b_x;
-    double local_volume_workerThread_owned_double_value_input_uv_x=local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_v_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_v_x.y+local_volume_workerThread_owned_double_value_input_a_x*local_volume_workerThread_owned_double_value_input_b_x;
-    double local_volume_workerThread_owned_double_value_input_ut_x=local_volume_workerThread_owned_point_value_input_u_x.x*local_volume_workerThread_owned_point_value_input_t_x.x+local_volume_workerThread_owned_point_value_input_u_x.y*local_volume_workerThread_owned_point_value_input_t_x.y+local_volume_workerThread_owned_double_value_input_a_x*local_volume_workerThread_owned_double_value_input_c_x,local_volume_workerThread_owned_double_value_input_vt_x=local_volume_workerThread_owned_point_value_input_v_x.x*local_volume_workerThread_owned_point_value_input_t_x.x+local_volume_workerThread_owned_point_value_input_v_x.y*local_volume_workerThread_owned_point_value_input_t_x.y+local_volume_workerThread_owned_double_value_input_b_x*local_volume_workerThread_owned_double_value_input_c_x;
-    double local_volume_workerThread_owned_double_value_input_det_x=local_volume_workerThread_owned_double_value_input_uu_x*local_volume_workerThread_owned_double_value_input_vv_x-local_volume_workerThread_owned_double_value_input_uv_x*local_volume_workerThread_owned_double_value_input_uv_x;
-    if (!(local_volume_workerThread_owned_double_value_input_det_x>0)) return;
-    internal_volume_workerThread_owned_point_value_state_camera_x=(Point){(local_volume_workerThread_owned_double_value_input_uv_x*local_volume_workerThread_owned_double_value_input_vt_x-local_volume_workerThread_owned_double_value_input_vv_x*local_volume_workerThread_owned_double_value_input_ut_x)/local_volume_workerThread_owned_double_value_input_det_x,(local_volume_workerThread_owned_double_value_input_uv_x*local_volume_workerThread_owned_double_value_input_ut_x-local_volume_workerThread_owned_double_value_input_uu_x*local_volume_workerThread_owned_double_value_input_vt_x)/local_volume_workerThread_owned_double_value_input_det_x};
-    double local_volume_workerThread_owned_double_value_input_height_x=fabs(cross(local_volume_workerThread_owned_point_value_input_u_x,local_volume_workerThread_owned_point_value_input_v_x)*local_volume_workerThread_owned_double_value_input_c_x+cross(local_volume_workerThread_owned_point_value_input_v_x,local_volume_workerThread_owned_point_value_input_t_x)*local_volume_workerThread_owned_double_value_input_a_x+cross(local_volume_workerThread_owned_point_value_input_t_x,local_volume_workerThread_owned_point_value_input_u_x)*local_volume_workerThread_owned_double_value_input_b_x)/sqrt(local_volume_workerThread_owned_double_value_input_det_x*(local_volume_workerThread_owned_double_value_input_uu_x+local_volume_workerThread_owned_double_value_input_vv_x)*.5);
-    if (local_volume_workerThread_owned_double_value_input_height_x>10 && isfinite(local_volume_workerThread_owned_double_value_input_height_x)) internal_volume_workerThread_owned_double_value_state_ratio_x=10/local_volume_workerThread_owned_double_value_input_height_x;
+    loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px; loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px; loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px;
+    double loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x =
+               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+               loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x,
+           loc_volume_wrk_x_dbl_val_stat_verticalSquare_x =
+               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+               loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x * loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
+    double loc_volume_wrk_x_dbl_val_stat_axisProduct_x =
+        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+        loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
+    double loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x =
+               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+               loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x,
+           loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x =
+               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
+                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+               loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x * loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x;
+    double loc_volume_wrk_x_dbl_val_stat_determinant_x=loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x*loc_volume_wrk_x_dbl_val_stat_verticalSquare_x-loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_axisProduct_x;
+    if (!(loc_volume_wrk_x_dbl_val_stat_determinant_x>0)) return;
+    int_volume_wrk_x_point_val_stat_camera_mm=(file_vision_any_x_recPoint_val_als_point_x){(loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x-loc_volume_wrk_x_dbl_val_stat_verticalSquare_x*loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x)/loc_volume_wrk_x_dbl_val_stat_determinant_x,(loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x-loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x*loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x)/loc_volume_wrk_x_dbl_val_stat_determinant_x};
+    double loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm=fabs(int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_horizontalAxis_x,loc_volume_wrk_x_point_val_stat_verticalAxis_x)*loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x+int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_verticalAxis_x,loc_volume_wrk_x_point_val_stat_translation_x)*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x+int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_translation_x,loc_volume_wrk_x_point_val_stat_horizontalAxis_x)*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x)/sqrt(loc_volume_wrk_x_dbl_val_stat_determinant_x*(loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x+loc_volume_wrk_x_dbl_val_stat_verticalSquare_x)*.5);
+    if (loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm>10 && isfinite(loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm)) int_volume_wrk_x_dbl_val_stat_ratio_x=10/loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm;
 }
 
 /* Extremal projected offsets of the two faces, in reference-plane mm. */
-static void internal_volume_workerThread_x_void_function_result_extent_x(double parameter_volume_workerThread_owned_double_value_input_cx_x,double parameter_volume_workerThread_owned_double_value_input_cy_x,double *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x,double *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x) {
-    internal_volume_workerThread_x_void_function_result_pose_x(parameter_volume_workerThread_owned_double_value_input_cx_x,parameter_volume_workerThread_owned_double_value_input_cy_x);
-    if (internal_volume_workerThread_owned_double_value_state_ratio_x>0) {
+static void int_volume_wrk_get_extent_x_x_void_x(double prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm,double *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm) {
+    int_volume_wrk_calculate_pose_x_x_void_x(prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm);
+    if (int_volume_wrk_x_dbl_val_stat_ratio_x>0) {
         /* Preserve decoding context for a full symbol centred on a face
            boundary. Use the narrowest mold opening as the symbol span.
            This padding never participates in the ray test. */
-        double local_volume_workerThread_owned_double_value_input_span_x=fmin(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x,*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x);
-        for (int local_volume_workerThread_owned_int_value_input_index_x=3;local_volume_workerThread_owned_int_value_input_index_x<55;local_volume_workerThread_owned_int_value_input_index_x+=4)
-            if (internal_volume_workerThread_owned_double_array55_state_layout_x[local_volume_workerThread_owned_int_value_input_index_x+2]>0 && internal_volume_workerThread_owned_double_array55_state_layout_x[local_volume_workerThread_owned_int_value_input_index_x+3]>0)
-                local_volume_workerThread_owned_double_value_input_span_x=fmin(local_volume_workerThread_owned_double_value_input_span_x,fmin(internal_volume_workerThread_owned_double_array55_state_layout_x[local_volume_workerThread_owned_int_value_input_index_x+2],internal_volume_workerThread_owned_double_array55_state_layout_x[local_volume_workerThread_owned_int_value_input_index_x+3]));
+        double loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm,*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm);
+        for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<55;loc_volume_wrk_x_int_val_idx_layout_elem+=4)
+            if (int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2]>0 && int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]>0)
+                loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(loc_volume_wrk_x_dbl_val_stat_span_mm,fmin(int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2],int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]));
         /* At the 8/12/16 pixel-per-mm scales, padding each side by
            whole quarter millimetres keeps every original sample in phase. */
-        double local_volume_workerThread_owned_double_value_input_extra_x=(internal_volume_workerThread_owned_double_value_state_ratio_x/(1-internal_volume_workerThread_owned_double_value_state_ratio_x));
-        *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x=1.15*(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x)+.5*ceil(2*fmax(0,local_volume_workerThread_owned_double_value_input_extra_x*(2*fabs(parameter_volume_workerThread_owned_double_value_input_cx_x-internal_volume_workerThread_owned_point_value_state_camera_x.x)+*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x)+local_volume_workerThread_owned_double_value_input_span_x-.15*(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x)));
-        *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x=1.15*(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x)+.5*ceil(2*fmax(0,local_volume_workerThread_owned_double_value_input_extra_x*(2*fabs(parameter_volume_workerThread_owned_double_value_input_cy_x-internal_volume_workerThread_owned_point_value_state_camera_x.y)+*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x)+local_volume_workerThread_owned_double_value_input_span_x-.15*(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x)));
+        double loc_volume_wrk_x_dbl_val_stat_extra_x=(int_volume_wrk_x_dbl_val_stat_ratio_x/(1-int_volume_wrk_x_dbl_val_stat_ratio_x));
+        *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm=1.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)+.5*ceil(2*fmax(0,loc_volume_wrk_x_dbl_val_stat_extra_x*(2*fabs(prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm-int_volume_wrk_x_point_val_stat_camera_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x)+*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)+loc_volume_wrk_x_dbl_val_stat_span_mm-.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)));
+        *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm=1.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)+.5*ceil(2*fmax(0,loc_volume_wrk_x_dbl_val_stat_extra_x*(2*fabs(prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm-int_volume_wrk_x_point_val_stat_camera_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)+*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)+loc_volume_wrk_x_dbl_val_stat_span_mm-.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)));
     } else {
-        *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_ww_x*=1.15;
-        *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hh_x*=1.15;
+        *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm*=1.15;
+        *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm*=1.15;
     }
 }
 
-static int internal_volume_workerThread_x_int_function_result_clip_x(double parameter_volume_workerThread_owned_double_value_input_p_x,double parameter_volume_workerThread_owned_double_value_input_d_x,double parameter_volume_workerThread_owned_double_value_input_r_x,double *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_lo_x,double *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hi_x) {
-    if (parameter_volume_workerThread_owned_double_value_input_d_x==0) return fabs(parameter_volume_workerThread_owned_double_value_input_p_x)<parameter_volume_workerThread_owned_double_value_input_r_x;
-    *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_lo_x=fmax(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_lo_x,(-parameter_volume_workerThread_owned_double_value_input_r_x-copysign(1.,parameter_volume_workerThread_owned_double_value_input_d_x)*parameter_volume_workerThread_owned_double_value_input_p_x)/fabs(parameter_volume_workerThread_owned_double_value_input_d_x));
-    *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hi_x=fmin(*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hi_x,(parameter_volume_workerThread_owned_double_value_input_r_x-copysign(1.,parameter_volume_workerThread_owned_double_value_input_d_x)*parameter_volume_workerThread_owned_double_value_input_p_x)/fabs(parameter_volume_workerThread_owned_double_value_input_d_x));
-    return *parameter_volume_workerThread_borrowed_double_ptr_inputOutput_lo_x<*parameter_volume_workerThread_borrowed_double_ptr_inputOutput_hi_x;
+static int int_volume_wrk_clip_extent_x_x_int_x(double prm_volume_wrk_x_dbl_val_in_offset_x,double prm_volume_wrk_x_dbl_val_in_direction_x,double prm_volume_wrk_x_dbl_val_in_halfExtent_x,double *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x,double *prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x) {
+    if (prm_volume_wrk_x_dbl_val_in_direction_x==0) return fabs(prm_volume_wrk_x_dbl_val_in_offset_x)<prm_volume_wrk_x_dbl_val_in_halfExtent_x;
+    *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x=fmax(*prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x,(-prm_volume_wrk_x_dbl_val_in_halfExtent_x-copysign(1.,prm_volume_wrk_x_dbl_val_in_direction_x)*prm_volume_wrk_x_dbl_val_in_offset_x)/fabs(prm_volume_wrk_x_dbl_val_in_direction_x));
+    *prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x=fmin(*prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x,(prm_volume_wrk_x_dbl_val_in_halfExtent_x-copysign(1.,prm_volume_wrk_x_dbl_val_in_direction_x)*prm_volume_wrk_x_dbl_val_in_offset_x)/fabs(prm_volume_wrk_x_dbl_val_in_direction_x));
+    return *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x<*prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x;
 }
-static int internal_volume_workerThread_x_int_function_result_inside_x(Point parameter_volume_workerThread_owned_point_value_input_offset_x,double parameter_volume_workerThread_owned_double_value_input_rx_x,double parameter_volume_workerThread_owned_double_value_input_ry_x,Point parameter_volume_workerThread_owned_point_value_input_delta_x) {
-    double local_volume_workerThread_owned_double_value_input_lower_x=-internal_volume_workerThread_owned_double_value_state_ratio_x,local_volume_workerThread_owned_double_value_input_upper_x=internal_volume_workerThread_owned_double_value_state_ratio_x;
-    return internal_volume_workerThread_x_int_function_result_clip_x(parameter_volume_workerThread_owned_point_value_input_offset_x.x,parameter_volume_workerThread_owned_point_value_input_delta_x.x,parameter_volume_workerThread_owned_double_value_input_rx_x,&local_volume_workerThread_owned_double_value_input_lower_x,&local_volume_workerThread_owned_double_value_input_upper_x) &&
-           internal_volume_workerThread_x_int_function_result_clip_x(parameter_volume_workerThread_owned_point_value_input_offset_x.y,parameter_volume_workerThread_owned_point_value_input_delta_x.y,parameter_volume_workerThread_owned_double_value_input_ry_x,&local_volume_workerThread_owned_double_value_input_lower_x,&local_volume_workerThread_owned_double_value_input_upper_x);
+static int int_volume_wrk_is_insideVolume_x_x_int_x(file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_offset_x,
+    double prm_volume_wrk_x_dbl_val_in_halfWidth_x,
+    double prm_volume_wrk_x_dbl_val_in_halfHeight_x,
+    file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_delta_x) {
+    double loc_volume_wrk_x_dbl_val_stat_lowerRatio_x=-int_volume_wrk_x_dbl_val_stat_ratio_x,loc_volume_wrk_x_dbl_val_stat_upperRatio_x=int_volume_wrk_x_dbl_val_stat_ratio_x;
+    return int_volume_wrk_clip_extent_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_volume_wrk_x_point_val_in_delta_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_volume_wrk_x_dbl_val_in_halfWidth_x,&loc_volume_wrk_x_dbl_val_stat_lowerRatio_x,&loc_volume_wrk_x_dbl_val_stat_upperRatio_x) &&
+           int_volume_wrk_clip_extent_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,prm_volume_wrk_x_point_val_in_delta_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,prm_volume_wrk_x_dbl_val_in_halfHeight_x,&loc_volume_wrk_x_dbl_val_stat_lowerRatio_x,&loc_volume_wrk_x_dbl_val_stat_upperRatio_x);
 }
-static int internal_volume_workerThread_x_int_function_result_unique_x(Point parameter_volume_workerThread_owned_point_value_input_offset_x,double parameter_volume_workerThread_owned_double_value_input_rx_x,double parameter_volume_workerThread_owned_double_value_input_ry_x) {
-    if (internal_tray_workerThread_owned_int_value_state_closeUp_x || !internal_volume_workerThread_owned_double_value_state_ratio_x)
-        return fabs(parameter_volume_workerThread_owned_point_value_input_offset_x.x)<parameter_volume_workerThread_owned_double_value_input_rx_x && fabs(parameter_volume_workerThread_owned_point_value_input_offset_x.y)<parameter_volume_workerThread_owned_double_value_input_ry_x;
-    Point local_volume_workerThread_owned_point_value_input_absolute_x={internal_volume_workerThread_owned_point_value_state_origin_x.x+parameter_volume_workerThread_owned_point_value_input_offset_x.x,internal_volume_workerThread_owned_point_value_state_origin_x.y+parameter_volume_workerThread_owned_point_value_input_offset_x.y};
-    Point local_volume_workerThread_owned_point_value_input_direction_x=minus(internal_volume_workerThread_owned_point_value_state_camera_x,local_volume_workerThread_owned_point_value_input_absolute_x);
-    if (!internal_volume_workerThread_x_int_function_result_inside_x(parameter_volume_workerThread_owned_point_value_input_offset_x,parameter_volume_workerThread_owned_double_value_input_rx_x,parameter_volume_workerThread_owned_double_value_input_ry_x,local_volume_workerThread_owned_point_value_input_direction_x)) return 0;
-    for (int local_volume_workerThread_owned_int_value_input_index_x=3;local_volume_workerThread_owned_int_value_input_index_x<55;local_volume_workerThread_owned_int_value_input_index_x+=4) {
-        const double *local_volume_workerThread_borrowed_double_ptrConst_input_row_x=internal_volume_workerThread_owned_double_array55_state_layout_x+local_volume_workerThread_owned_int_value_input_index_x;
-        if (local_volume_workerThread_borrowed_double_ptrConst_input_row_x[0]==internal_volume_workerThread_owned_point_value_state_origin_x.x && local_volume_workerThread_borrowed_double_ptrConst_input_row_x[1]==internal_volume_workerThread_owned_point_value_state_origin_x.y) continue;
-        Point local_volume_workerThread_owned_point_value_input_other_x={local_volume_workerThread_owned_point_value_input_absolute_x.x-local_volume_workerThread_borrowed_double_ptrConst_input_row_x[0],local_volume_workerThread_owned_point_value_input_absolute_x.y-local_volume_workerThread_borrowed_double_ptrConst_input_row_x[1]};
-        if (internal_volume_workerThread_x_int_function_result_inside_x(local_volume_workerThread_owned_point_value_input_other_x,local_volume_workerThread_borrowed_double_ptrConst_input_row_x[2]*.5,local_volume_workerThread_borrowed_double_ptrConst_input_row_x[3]*.5,local_volume_workerThread_owned_point_value_input_direction_x)) return 0;
+static int int_volume_wrk_is_uniquePoint_x_x_int_x(file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_offset_x,double prm_volume_wrk_x_dbl_val_in_halfWidth_x,double prm_volume_wrk_x_dbl_val_in_halfHeight_x) {
+    if (int_tray_wrk_x_int_val_flag_isCloseUp_x || !int_volume_wrk_x_dbl_val_stat_ratio_x)
+        return fabs(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x) <
+                   prm_volume_wrk_x_dbl_val_in_halfWidth_x &&
+               fabs(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) <
+                   prm_volume_wrk_x_dbl_val_in_halfHeight_x;
+    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_absolute_mm = {
+        int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
+            prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
+        int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
+            prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x};
+    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_direction_mm =
+        int_vision_wrk_subtract_point_x_x_point_x(int_volume_wrk_x_point_val_stat_camera_mm, loc_volume_wrk_x_point_val_stat_absolute_mm);
+    if (!int_volume_wrk_is_insideVolume_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x,prm_volume_wrk_x_dbl_val_in_halfWidth_x,prm_volume_wrk_x_dbl_val_in_halfHeight_x,loc_volume_wrk_x_point_val_stat_direction_mm)) return 0;
+    for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<55;loc_volume_wrk_x_int_val_idx_layout_elem+=4) {
+        const double *loc_volume_wrk_bor_dbl_ptrC_stat_row_x=int_volume_wrk_own_dbl_arr55_stat_layout_x+loc_volume_wrk_x_int_val_idx_layout_elem;
+        if (loc_volume_wrk_bor_dbl_ptrC_stat_row_x[0] ==
+                int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x &&
+            loc_volume_wrk_bor_dbl_ptrC_stat_row_x[1] ==
+                int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)
+            continue;
+        file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_other_mm = {
+            loc_volume_wrk_x_point_val_stat_absolute_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
+                loc_volume_wrk_bor_dbl_ptrC_stat_row_x[0],
+            loc_volume_wrk_x_point_val_stat_absolute_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
+                loc_volume_wrk_bor_dbl_ptrC_stat_row_x[1]};
+        if (int_volume_wrk_is_insideVolume_x_x_int_x(loc_volume_wrk_x_point_val_stat_other_mm,loc_volume_wrk_bor_dbl_ptrC_stat_row_x[2]*.5,loc_volume_wrk_bor_dbl_ptrC_stat_row_x[3]*.5,loc_volume_wrk_x_point_val_stat_direction_mm)) return 0;
     }
     return 1;
 }

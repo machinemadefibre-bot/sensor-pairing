@@ -43,7 +43,7 @@ tables={
      catalog_revision=integer,revision=integer,installed=opt_int,finish_photo_url=nullable,
      collector_raw_code=nullable,operator=nullable,paired_at=nullable,base_addr=opt_int),
  "t_mold_spec":dict(mold_code=key,rows=integer,cols=integer,width_mm=num,height_mm=num,
-     slot_roi_json=mapping(roi,required=["GW"]),corner_tags_json=obj(dict.fromkeys(["TL","TR","BR","BL"],corner))),
+     slot_roi_json=mapping(roi),corner_tags_json=obj(dict.fromkeys(["TL","TR","BR","BL"],corner))),
  "t_point_template":dict(template_id=key,template_name=key,point_count=integer,mold_code=key,
      slot_mapping_json=mapping(slot)),
  "t_qr_rule":dict(rule_id=key,vendor_name=key,regex_pattern=key,id_group=opt_int,type_group=opt_int,

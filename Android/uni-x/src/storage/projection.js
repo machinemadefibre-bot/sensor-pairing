@@ -1,5 +1,6 @@
 import {pairingCore,fillRandom} from "../domain/pairing.js"
 import {kinds} from "../domain/catalog.js"
+import {pairingEventId} from "../contracts/ports.js"
 import {rows} from "./schema.js"
 
 const stringify = JSON.stringify
@@ -156,7 +157,7 @@ function writeRecord(run, entry, old) {
     if (previous[i] !== entry.eventKeys[i] || operator !== old?.operator)
       run("INSERT OR REPLACE INTO t_operation_log VALUES (?,?,?,?,?,?,?)",id+"/"+i,id,operator,action,at,i,extra(rest))
   })
-  run("INSERT OR REPLACE INTO local_outbox VALUES (?,?,?)", id+":"+revision,id,revision)
+  run("INSERT OR REPLACE INTO local_outbox VALUES (?,?,?)", pairingEventId(id,revision),id,revision)
 }
 
 export function applyFrame(run, next, before, current, catalog, syncRoom) {

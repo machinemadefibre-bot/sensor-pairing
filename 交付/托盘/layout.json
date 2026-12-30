@@ -2,48 +2,42 @@
   "mold_code": "12P_V1",
   "units": "mm",
   "origin": "front, upper left, +x right, +y down",
-  "width_mm": 260,
-  "height_mm": 340,
+  "width_mm": 430,
+  "height_mm": 512,
   "thickness_mm": 18,
   "corner_r": 20,
   "fdm_edge_r": 1.2,
   "fdm_handle_front_r": 1,
   "fdm_handle_back_r": 2,
-  "fdm_lip_r": 0.6,
   "fdm_base_wall": 2,
   "rows": 4,
   "cols": 3,
   "col_x": [
-    44,
-    130,
-    216
+    73,
+    215,
+    357
   ],
   "row_y": [
-    83,
-    148,
-    213,
-    278
+    85,
+    199,
+    313,
+    427
   ],
   "slot_wh": [
-    66,
-    45
+    122,
+    94
   ],
   "slot_r": 5,
   "gap": 20,
-  "pocket_depth_mm": 4,
-  "floor_z_mm": 14,
+  "pocket_depth_mm": 8,
+  "floor_z_mm": 10,
   "lower_skin": 0.8,
   "base": 1,
   "skin": 0.8,
   "rib": 1.2,
-  "gw_wh": [
-    70,
-    23
-  ],
-  "gw_r": 3,
   "handle": [
-    130,
-    320.5,
+    215,
+    493,
     74,
     23,
     11
@@ -58,7 +52,7 @@
     "margin_mm": 3,
     "outer_mm": 26,
     "top_text": "direction",
-    "bottom_text": "cabinet"
+    "bottom_text": "cabinet_type"
   },
   "device_qr": {
     "ink_mm": 10,
@@ -72,92 +66,86 @@
       "payload": "MOLD|12P_V1|TL"
     },
     "TR": {
-      "x": 239,
+      "x": 409,
       "y": 21,
       "payload": "MOLD|12P_V1|TR"
     },
     "BR": {
-      "x": 239,
-      "y": 319,
+      "x": 409,
+      "y": 491,
       "payload": "MOLD|12P_V1|BR"
     },
     "BL": {
       "x": 21,
-      "y": 319,
+      "y": 491,
       "payload": "MOLD|12P_V1|BL"
     }
   },
   "slots": [
     {
-      "code": "0",
-      "name": "GW",
-      "x": 130,
-      "y": 29
-    },
-    {
       "code": "A1",
-      "x": 44,
-      "y": 83
+      "x": 73,
+      "y": 85
     },
     {
       "code": "B1",
-      "x": 130,
-      "y": 83
+      "x": 215,
+      "y": 85
     },
     {
       "code": "C1",
-      "x": 216,
-      "y": 83
+      "x": 357,
+      "y": 85
     },
     {
       "code": "A2",
-      "x": 44,
-      "y": 148
+      "x": 73,
+      "y": 199
     },
     {
       "code": "B2",
-      "x": 130,
-      "y": 148
+      "x": 215,
+      "y": 199
     },
     {
       "code": "C2",
-      "x": 216,
-      "y": 148
+      "x": 357,
+      "y": 199
     },
     {
       "code": "A3",
-      "x": 44,
-      "y": 213
+      "x": 73,
+      "y": 313
     },
     {
       "code": "B3",
-      "x": 130,
-      "y": 213
+      "x": 215,
+      "y": 313
     },
     {
       "code": "C3",
-      "x": 216,
-      "y": 213
+      "x": 357,
+      "y": 313
     },
     {
       "code": "A4",
-      "x": 44,
-      "y": 278
+      "x": 73,
+      "y": 427
     },
     {
       "code": "B4",
-      "x": 130,
-      "y": 278
+      "x": 215,
+      "y": 427
     },
     {
       "code": "C4",
-      "x": 216,
-      "y": 278
+      "x": 357,
+      "y": 427
     }
   ],
   "roi_hint": {
     "centered_size_mm": 44,
     "expand_ratio": 0.15
-  }
+  },
+  "pocket_inset_mm": 2
 }
-

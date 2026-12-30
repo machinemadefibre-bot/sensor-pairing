@@ -23,6 +23,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class Main extends Activity {
     private static final String HOME="https://appassets.androidplatform.net/";
     private static final int CAMERA=10, ALBUM=11, SAVE=12, IMPORT=13;
+    private static final int INSTALL_PERMISSION=14, INSTALL_PHOTO=15;
     private WebView browser;
     private FrameLayout root;
     private final android.graphics.Rect safe=new android.graphics.Rect();
@@ -31,12 +32,16 @@ public final class Main extends Activity {
     private boolean lightStatus,lightNavigation;
     private final Runnable idle=()->WindowUi.motion(browser,false);
     private volatile LiveCamera live;
+    private LiveCamera frozen;
+    private WindowUi.ScanSuccess feedback;
     private DatabaseFile database;
     private boolean single, loaded, resumed, granted;
     private int slots,backMode;
     private Object backCallback;
     private android.graphics.RectF origin=new android.graphics.RectF();
     private String pendingPhoto, photoTag, pendingNotice, cancelled;
+    private String installTag,installFile,returnedPhoto;
+    private boolean installGranted;
     private Intent pending;
     private int pendingRequest;
     private File pendingOutput;
@@ -94,6 +99,10 @@ public final class Main extends Activity {
             pendingPhoto=state.getString("pendingPhoto");
             photoTag=state.getString("photoTag");
             cancelled=state.getString("cancelled");
+            installTag=state.getString("installTag");
+            installFile=state.getString("installFile");
+            installGranted=state.getBoolean("installGranted");
+            returnedPhoto=state.getString("returnedPhoto");
             pending=state.getParcelable("pending");
             pendingRequest=state.getInt("pendingRequest");
         }
@@ -115,13 +124,18 @@ public final class Main extends Activity {
         browser.evaluateJavascript("window.windowInsets?.(..."+next+")",null);
     }
     private void syncBars(){
-        WindowUi.bars(getWindow(),live==null&&lightStatus,live==null&&lightNavigation);
+        boolean page=live==null&&!reviewing();
+        WindowUi.bars(getWindow(),page&&lightStatus,page&&lightNavigation);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("pendingPhoto",pendingPhoto);
         state.putString("photoTag",photoTag);
         state.putString("cancelled",cancelled);
+        state.putString("installTag",installTag);
+        state.putString("installFile",installFile);
+        state.putBoolean("installGranted",installGranted);
+        state.putString("returnedPhoto",returnedPhoto);
         state.putParcelable("pending",pending);
         state.putInt("pendingRequest",pendingRequest);
     }
@@ -146,19 +160,38 @@ public final class Main extends Activity {
     void endLive(LiveCamera session,String file,int id,String error){
         if(session!=live)return;
         live=null;
-        syncBack();
         session.close(!file.isEmpty());
-        Runnable remove=()->{root.removeView(session);syncBars();};
-        if(file.isEmpty() && error==null && resumed)session.collapse(origin,remove);
-        else remove.run();
-        browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(!file.isEmpty() && resumed){
+            frozen=session;
+            frozen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            feedback=new WindowUi.ScanSuccess(this);
+            root.addView(feedback);
+        }else{
+            Runnable remove=()->{root.removeView(session);syncBars();};
+            if(error==null && resumed)session.collapse(origin,remove);
+            else remove.run();
+            browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+        syncBack();
         String tag=JSONObject.quote(session.tag);
         browser.evaluateJavascript("window.liveStop?.("+tag+");received("+JSONObject.quote(file)+
             ","+tag+","+id+")",null);
         if(error!=null)notifyUser(error);
     }
+    boolean reviewing(){return frozen!=null;}
+    private void revealPage(){
+        if(!reviewing())return;
+        root.removeView(feedback);
+        root.removeView(frozen);
+        feedback=null;
+        frozen=null;
+        browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        syncBars();
+        syncBack();
+    }
     private void camera(){
         if(live!=null || isFinishing() || isDestroyed())return;
+        revealPage();
         if(!resumed){deliver("",photoTag);return;}
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
@@ -175,11 +208,47 @@ public final class Main extends Activity {
             syncBack();
         }
     }
+    private void takeInstallPhoto(){
+        installGranted=false;
+        installFile=photoName();
+        if(!launchPicker(InstallPhoto.capture(this,installFile),INSTALL_PHOTO)){
+            notifyUser("无法打开系统相机");
+            finishInstallPhoto(false);
+        }
+    }
+    private void finishInstallPhoto(boolean success){
+        if(installTag==null)return;
+        returnedPhoto="";
+        if(installFile!=null){
+            revokeUriPermission(InstallPhoto.uri(this,installFile),Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            File temp=new File(getCacheDir(),installFile);
+            if(success){
+                BitmapFactory.Options bounds=new BitmapFactory.Options();
+                bounds.inJustDecodeBounds=true;
+                BitmapFactory.decodeFile(temp.getPath(),bounds);
+                if(bounds.outWidth>0 && bounds.outHeight>0 && temp.renameTo(getFileStreamPath(installFile)))
+                    returnedPhoto=installFile;
+                else notifyUser("安装照片保存失败");
+            }
+            if(returnedPhoto.isEmpty())temp.delete();
+            installFile=null;
+        }
+        deliverInstallPhoto();
+    }
+    private void deliverInstallPhoto(){
+        if(!loaded || returnedPhoto==null)return;
+        deliver(returnedPhoto,installTag);
+        returnedPhoto=installTag=null;
+    }
     @Override public void onRequestPermissionsResult(int req,String[] names,int[] grants) {
-        if(req!=CAMERA)return;
+        if(req!=CAMERA && req!=INSTALL_PERMISSION)return;
         boolean allowed=grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED;
         if(!allowed)notifyUser("相机权限未开启");
-        if(!loaded)cancelled=photoTag;
+        if(req==INSTALL_PERMISSION){
+            if(!allowed)finishInstallPhoto(false);
+            else if(resumed)takeInstallPhoto();
+            else installGranted=true;
+        }else if(!loaded)cancelled=photoTag;
         else if(!allowed)deliver("",photoTag);
         else if(resumed)camera();
         else granted=true;
@@ -220,6 +289,7 @@ public final class Main extends Activity {
                 loaded=true;
                 if(pendingNotice!=null){notifyUser(pendingNotice);pendingNotice=null;}
                 if(cancelled!=null){deliver("",cancelled);cancelled=null;}
+                deliverInstallPhoto();
                 if(pending!=null) processResult(pendingRequest,pending);
             });
         }
@@ -239,6 +309,15 @@ public final class Main extends Activity {
             return android.animation.ValueAnimator.areAnimatorsEnabled()?
                 android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1):0;
         }
+        @JavascriptInterface public void photograph(String tag){
+            runOnUiThread(()->{
+                if(!resumed || live!=null || installTag!=null){deliver("",tag);return;}
+                installTag=tag;
+                if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.CAMERA},INSTALL_PERMISSION);
+                else takeInstallPhoto();
+            });
+        }
         @JavascriptInterface public void capture(boolean one,String tag,int enabled,float left,float top,float right,float bottom){
             runOnUiThread(()->{
                 origin=new android.graphics.RectF(left,top,right,bottom);
@@ -251,9 +330,26 @@ public final class Main extends Activity {
                     origin.set(left,top,right,bottom);
             });
         }
+        @JavascriptInterface public void liveDots(String tag,int id,String points){
+            LiveCamera session=live;
+            if(session!=null && session.tag.equals(tag))session.dots(id,points);
+        }
         @JavascriptInterface public void liveResult(String tag,int id,String points,String action,String label,int scanned){
             LiveCamera session=live;
             if(session!=null && session.tag.equals(tag))session.result(id,points,action,label,scanned);
+        }
+        @JavascriptInterface public void liveReviewed(String tag,boolean success){
+            runOnUiThread(()->{
+                LiveCamera session=frozen;
+                if(session==null || !session.tag.equals(tag))return;
+                browser.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+                    @Override public void onComplete(long id){
+                        if(frozen!=session)return;
+                        if(success)feedback.start(session,Main.this::revealPage);
+                        else revealPage();
+                    }
+                });
+            });
         }
         @JavascriptInterface public void choose(boolean text,String tag) {
             runOnUiThread(()->{
@@ -288,7 +384,7 @@ public final class Main extends Activity {
     }
     private void syncBack(){
         if(Build.VERSION.SDK_INT<33)return;
-        boolean intercept=live!=null || backMode!=0;
+        boolean intercept=live!=null || reviewing() || backMode!=0;
         if(intercept==(backCallback!=null))return;
         if(intercept){
             android.window.OnBackInvokedCallback callback=Build.VERSION.SDK_INT>=34?
@@ -320,6 +416,8 @@ public final class Main extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent answer) {
         super.onActivityResult(request,result,answer);
+        // EXTRA_OUTPUT cameras normally return no data Intent.
+        if(request==INSTALL_PHOTO){finishInstallPhoto(result==RESULT_OK);return;}
         if(result!=RESULT_OK || answer==null || answer.getData()==null){
             if(request==ALBUM)cancelAlbum(photoTag);
             return;
@@ -357,12 +455,14 @@ public final class Main extends Activity {
                     }
                     runOnUiThread(()->deliver(file,tag));
                 } else if(request==IMPORT){
-                    ByteArrayOutputStream content=new ByteArrayOutputStream();
+                    ImportFile content;
                     try(InputStream from=getContentResolver().openInputStream(uri)){
                         if(from==null) throw new IOException();
-                        copy(from,content);
+                        content=new ImportFile(from);
                     }
-                    String json=JSONObject.quote(content.toString("UTF-8"));
+                    String json=content.text==null?
+                        "{sheets:"+new JSONArray(content.sheets)+",shared:"+JSONObject.quote(content.shared)+"}":
+                        JSONObject.quote(content.text);
                     runOnUiThread(()->browser.evaluateJavascript("importList("+json+")",null));
                 }
             } catch(IOException | SecurityException e){
@@ -370,17 +470,19 @@ public final class Main extends Activity {
                     deleteFile(file);
                     runOnUiThread(()->cancelAlbum(tag));
                 }
-                notifyUser(request==ALBUM?"相册读取失败":"文件读写失败");
+                notifyUser(request==ALBUM?"相册读取失败":request==IMPORT?"无法读取柜体清单或配置":"文件读写失败");
             }
         }).start();
     }
     @Override public void onBackPressed() {
+        if(reviewing())return;
         if(live!=null)endLive(live,"",0,null);
         else if(loaded)browser.evaluateJavascript("back()",null);
         else finish();
     }
     @Override protected void onPause(){
         resumed=false;
+        revealPage();
         if(live!=null)endLive(live,"",0,null);
         super.onPause();
     }
@@ -389,6 +491,7 @@ public final class Main extends Activity {
         resumed=true;
         if(loaded)browser.evaluateJavascript("window.motionScale?.()",null);
         if(granted){granted=false;camera();}
+        if(installGranted)takeInstallPhoto();
     }
     @Override protected void onDestroy(){
         loaded=false;
