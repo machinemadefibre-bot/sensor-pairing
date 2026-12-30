@@ -48,8 +48,8 @@
           <button v-if="s.form.cabinet" class="plain row customize" :data-go="s.screen=='home'?'config':null" @click="act('settings')"><image :src="icon('settings')" class="icon"/><text>设置</text></button>
         </view>
         <view v-if="tray" class="row faceTitle">
+          <view v-if="canFlip()" class="flipFace" role="button" tabindex="0" data-go="flipFace" :aria-label="tray.face==='back'?'切换到正面':'切换到背面'" @click="act('flipFace')" @keydown.enter.prevent="act('flipFace')" @keydown.space.prevent="act('flipFace')"><text class="flipGlyph">⇌</text></view>
           <text class="label">{{tray.face==='back'?'背面（仅柔性标签）':'正面'}}</text>
-          <button v-if="canFlip()" class="plain flipFace" data-go="flipFace" :aria-label="tray.face==='back'?'切换到正面':'切换到背面'" @click="act('flipFace')">⇄</button>
         </view>
         <view v-if="s.changeover" class="center grow changeover">
           <text class="ok">✓ 本盘已处理</text>

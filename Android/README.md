@@ -2,7 +2,7 @@
 
 Android 2.1.5（74），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
 
-[点表导入](uni-x/src/contracts/cabinets.js)按项目、配电室、收发器编号分组。两面都有测点时默认先扫正面，开始前可点标题旁的「⇄」切换起始面。正面 A/B/C/N 的圆点依次为黄、绿、红、白，N 列共用环境温度测点。背面 3 行 8 列，按柜分组顺排 F01–F24，格子只显示勾号或空白。盘面和角标由 [receiverMold](uni-x/src/domain/pairing.js) 定义，首次定位至少需要当前面的三个不同角标。
+[点表导入](uni-x/src/contracts/cabinets.js)按项目、配电室、收发器编号分组。两面都有测点时默认显示「⇌ 正面」，开始前点标题开头的「⇌」可切至「⇌ 背面（仅柔性标签）」。正面 A/B/C/N 的圆点依次为黄、绿、红、白，N 列共用环境温度测点。背面 3 行 8 列，按柜分组顺排 F01–F24，格子只显示勾号或空白。盘面和角标由 [receiverMold](uni-x/src/domain/pairing.js) 定义，首次定位至少需要当前面的三个不同角标。
 
 ## 代码入口
 
