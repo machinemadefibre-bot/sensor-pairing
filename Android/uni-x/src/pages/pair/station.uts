@@ -20,7 +20,7 @@ function inRoom(a:any,b:any):boolean {return a.project==b.project&&a.room==b.roo
 function matches(a:any,b:any):boolean {return inRoom(a,b)&&a.cabinet==b.cabinet}
 function cabinetKey(r:any):string {return JSON.stringify([r.project,r.room,r.cabinet])}
 function cabinetValues(r:any):any {
-  return {receiver:r.receiver||"",layout:r.layout?copy(r.layout):null,name:r.name||"",cabinet_type:r.cabinet_type||"",comm_addr:r.comm_addr||"",
+  return {backFirst:!!r.backFirst,receiver:r.receiver||"",layout:r.layout?copy(r.layout):null,name:r.name||"",cabinet_type:r.cabinet_type||"",comm_addr:r.comm_addr||"",
     voltage_level:r.voltage_level||"",mode:r.mode??3,operator:r.operator||"",
     base:r.base??40001,config:copy(r.config||{})}
 }
@@ -945,8 +945,20 @@ export function createStation(adapters:any={}):any {
     if(s.modal=="installReview")closeReview(false)
     else hide()
   }
+  function canFlip():boolean{
+    if(s.screen!="home"||!s.trays.length||s.photos.length||s.scanning||s.correcting)return false
+    const first=s.trays[0]
+    const other=s.trays.find((t:any)=>t.face!=first.face)
+    return !!other&&(!s.filter||other.cells.some((c:any)=>c.i&&c.cabinet==s.filter))
+  }
   function act(key:string,i:number=0){
     switch(key){
+      case "flipFace":
+        if(canFlip()&&!choosing&&!s.modal&&!d.stage&&!d.photos.length){
+          d.backFirst=!d.backFirst
+          if(persist())home()
+        }
+        break
       case "stop":bridge.cancel();break
       case "failure":openFailure(i);break
       case "retry":retry();break
@@ -1059,5 +1071,5 @@ export function createStation(adapters:any={}):any {
   function bluetoothAvailable(){return bridge?.ports?.bluetoothAvailable() ?? false}
   function bluetoothCabinets(room:any){return ports().bluetoothCabinets(room)}
   async function sendBluetooth(selection:any){return ports().sendBluetooth(selection)}
-  return {s,start,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth,gatewayAvailable,gatewayReceivers,sendGateway}
+  return {s,start,canFlip,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth,gatewayAvailable,gatewayReceivers,sendGateway}
 }

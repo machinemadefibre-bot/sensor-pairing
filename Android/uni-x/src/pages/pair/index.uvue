@@ -47,27 +47,28 @@
           <text class="section grow">摆放指南</text>
           <button v-if="s.form.cabinet" class="plain row customize" :data-go="s.screen=='home'?'config':null" @click="act('settings')"><image :src="icon('settings')" class="icon"/><text>设置</text></button>
         </view>
-        <view v-if="tray" class="row space compact"><text class="label">{{tray.title}}</text><text class="muted">{{s.pass+1}} / {{s.trays.length}}</text></view>
+        <view v-if="tray" class="row faceTitle">
+          <text class="label">{{tray.face==='back'?'背面（仅柔性标签）':'正面'}}</text>
+          <button v-if="canFlip()" class="plain flipFace" data-go="flipFace" :aria-label="tray.face==='back'?'切换到正面':'切换到背面'" @click="act('flipFace')">⇄</button>
+        </view>
         <view v-if="s.changeover" class="center grow changeover">
           <text class="ok">✓ 本盘已处理</text>
           <text class="heading">{{s.changeover=='翻面'?'请将托盘翻面':'准备下一盘'}}</text>
         </view>
         <view v-else-if="tray" :key="'face-'+tray.pass" class="trayScroll">
           <view class="placement" :class="tray.face">
-            <view v-for="(a,k) in headings" :key="'h'+k" class="phase"><view v-if="k!==3" class="lamp" :class="['yellow','green','red'][k]"></view><text>{{a}}</text></view>
-            <view v-for="c in tray.cells" :key="c.j" class="place" :class="!c.i||s.filter&&c.cabinet!==s.filter?'unused':''">
-              <template v-if="c.i&&(!s.filter||s.filter===c.cabinet)">
-                <text class="placeSlot">{{c.physical}}</text>
-                <text class="piece">{{c.label}}</text>
-                <text>{{c.cabinet}}</text>
-                <text>{{c.position}}</text>
-                <text v-if="c.phase&&c.j%4===0">{{c.phase==='N'?'N相':c.phase}}</text>
-              </template>
-            </view>
+            <view class="phase"></view>
+            <view v-for="(a,k) in headings" :key="'h'+k" class="phase"><view v-if="tray.face==='front'" class="lamp" :class="['yellow','green','red','white'][k]"></view><text>{{a}}</text></view>
+            <template v-for="c in tray.cells" :key="c.j">
+              <view v-if="(c.j-1)%tray.mold.cols===0" class="rowNumber">{{(c.j-1)/tray.mold.cols+1}}</view>
+              <view class="place" :class="!c.i||s.filter&&c.cabinet!==s.filter?'unused':''">
+                <text v-if="c.i&&(!s.filter||s.filter===c.cabinet)" class="piece">{{tray.face==='back'?'✓':c.label}}</text>
+              </view>
+            </template>
           </view>
         </view>
         <view v-else-if="s.form.cabinet" class="placement legacy">
-          <view v-for="c in s.flat" :key="c.i" class="place"><text class="placeSlot">{{c.slot}}</text><text>{{c.type}}</text><text>{{c.label}}</text></view>
+          <view v-for="c in s.flat" :key="c.i" class="place"><text>{{c.type}}</text></view>
         </view>
         <view v-else class="center grow"><image :src="icon('import')" class="icon"/></view>
       </view>
@@ -76,7 +77,7 @@
         <button v-if="s.changeover" class="primary cameraButton grow" data-go="cleared" @click="act('cleared')">{{s.changeover=='翻面'?'已翻面，继续':'开始摆下一盘'}}</button>
         <button v-else-if="s.installing" class="primary cameraButton grow" data-go="continueInstall" @click="act('resume')">继续安装</button>
         <button v-else-if="s.ready" class="primary cameraButton grow" data-go="verify" @click="act('resume')">继续核验</button>
-        <button v-else-if="s.form.cabinet" class="primary cameraButton grow" data-go="photo" @click="shoot('all',false)"><image src="/static/qr-day.svg" class="scanIcon"/><text>{{ tray?'扫描'+tray.title:s.pass==1?'扫描第二盘':'实时扫码' }}</text></button>
+        <button v-else-if="s.form.cabinet" class="primary cameraButton grow" data-go="photo" aria-label="扫描" @click="shoot('all',false)"><image src="/static/qr-day.svg" class="scanIcon" aria-hidden="true"/><text>扫描</text></button>
         <button v-else class="primary cameraButton grow" @click="toggle('cabinet')">选择收发器</button>
         <view v-if="s.form.cabinet&&!s.installing&&!s.changeover&&(!s.ready||s.retakePasses.length)" data-go="album" class="tool album" aria-label="相册选图" @click="shoot('all',true)"><image class="icon" :src="icon('album')"/></view>
       </view>
@@ -457,12 +458,12 @@ import {onMounted,computed,watch} from 'vue'
 import {Motion,fitMenu,fitLockSummary} from '../../platform/web.js'
 import {createStation,types,optionalTypes} from './station.uts'
 import InstallCapture from '../../components/InstallCapture.uvue'
-const {s,start,act,shoot,tune,check,exchange,toggle,choose,gatewayAvailable}=createStation()
+const {s,start,canFlip,act,shoot,tune,check,exchange,toggle,choose,gatewayAvailable}=createStation()
 const locations=[{key:'project',title:'项目'},{key:'room',title:'配电室'},{key:'cabinet',title:'收发器编号'}]
 const tray=computed(()=>s.trays[s.pass])
 const filters=computed(()=>["全部柜号",...s.cabinetFilters])
 const reviewed=computed(()=>s.flat.filter((c:any)=>s.correcting||c.pass===s.pass))
-const headings=computed(()=>tray.value?.face==="front"?["A","B","C","N/环境"]:[])
+const headings=computed(()=>tray.value?.face==="front"?["A","B","C","N"]:["1","2","3","4","5","6","7","8"])
 function filterCabinet(index:number){
   s.filter=index?filters.value[index]:""
 }

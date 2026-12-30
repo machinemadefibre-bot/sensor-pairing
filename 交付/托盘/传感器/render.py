@@ -433,7 +433,7 @@ def channel(slot):
     radial=math.atan2(slot['x']-center.x,slot['y']-center.y)
     return (radial+math.pi/2)%math.pi-math.pi/2
 
-models=dict(zip(('螺母','直垫片','L型垫片','卡扣','套环','柔性标签'),designs))
+models=dict(zip(('螺帽','垫片','L型垫片','卡扣','套环','柔性标签'),designs))
 for i,s in enumerate(layout['slots']):
     kind=panel['parts'][i]
     if not kind:

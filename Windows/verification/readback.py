@@ -66,6 +66,8 @@ for f in (base/'分盘与自定义').glob('*.png'):
 if len(sys.argv)>2:
  for face,prefix in [('front','MF'),('back','MB')]:
   with Image.open(Path(sys.argv[2]).parent/(face+'.png')) as image:
+   if face=='front':
+    for y in (140,254,368,482): assert image.getpixel((3958,y*10))[:3]==(255,255,255)
    if face=='back':
     header=image.crop((0,350,image.width,430)).convert('RGB')
     assert all(lo==hi for lo,hi in header.getextrema()),'unexpected back phase strip'

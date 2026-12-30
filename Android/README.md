@@ -1,10 +1,8 @@
 # Android 配对端
 
-Android 2.1.4（73），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+Android 2.1.5（74），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
 
-正面按相别摆放。背面柔性标签无相别，按柜分组，从左到右、从上到下连续使用 F01 至 F24。剩余槽位不足时整柜另开一盘，单柜超过 24 个标签才独立拆盘。
-
-双面托盘的角标从左上角顺时针排列，正面用 `MFTL MFTR MFBR MFBL`，背面用 `MBTL MBTR MBBR MBBL`。角标采用 QR Version 1、H 级纠错，21 × 21 格，墨区 18 mm，四边各留白 4 mm。初次定位需要当前面至少三个不同角标。切面时清空跟踪，混入另一面的角标会拒绝本帧。
+[点表导入](uni-x/src/contracts/cabinets.js)按项目、配电室、收发器编号分组。两面都有测点时默认先扫正面，开始前可点标题旁的「⇄」切换起始面。正面 A/B/C/N 的圆点依次为黄、绿、红、白，N 列共用环境温度测点。背面 3 行 8 列，按柜分组顺排 F01–F24，格子只显示勾号或空白。盘面和角标由 [receiverMold](uni-x/src/domain/pairing.js) 定义，首次定位至少需要当前面的三个不同角标。
 
 ## 代码入口
 
@@ -31,6 +29,16 @@ node validation/data-check.mjs
 
 [build.ps1](build.ps1) 编译 H5，再由 [build.py](build.py) 编译 WASM 和 Java，打包、签名、验签并检查对齐。默认输出 `../交付/传感器配对.apk`，可用 `PAIR_APK` 改路径。`PAIR_KEYSTORE` 指定签名库，默认 `$HOME/.android/thermopair-v1.p12`，缺失时自动创建。`-AssetsOnly` 复用已编译的 H5 和 WASM。
 
-旧版 AH01 回放使用历史配置，安装 Playwright、Sharp 和 Chrome 后运行 `node validation/smoke.cjs`。`PAIR_SAMPLE` 可指定带同名 TXT 清单的 PNG，`PAIR_WEB` 可指向解压 APK 的 `assets` 目录，`RECOVERY=1` 启用失败照片恢复回放。
+从本目录读取[内置点表](uni-x/src/domain/projects.json)，调用实际分盘函数，核对 1201 的 A1、B1、C1、N1、A2、B2、C2、N2 和 1202 的 F01 至 F07。
 
-CBMC 检查入口包括[槽位映射](validation/proof.c)、[跨帧状态转换](validation/tray/live-proof.c)和[台账提交与差量偏移](validation/data-proof.py)。
+```powershell
+node --input-type=module -e "import plans from './uni-x/src/domain/projects.json' with {type:'json'}; import {placeReceiver} from './uni-x/src/domain/placement.js'; for(const {receiver,layout} of plans) for(const t of placeReceiver(layout)) console.log(receiver,t.face,t.cells.filter(c=>c.i).map(c=>c.physical).join(' '))"
+```
+
+CBMC 入口为[角标定位](validation/tray/prove.py)、[跨帧状态转换](validation/tray/live-proof.c)和[台账提交与差量偏移](validation/data-proof.py)。在已加载 Visual Studio C++ 构建环境的 PowerShell 中执行。
+
+```powershell
+python validation/tray/prove.py
+cbmc validation/tray/live-proof.c --function ext_proofLiveTray_call_validate_transition_x_x_void_x --bounds-check --pointer-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check --unwinding-assertions
+python validation/data-proof.py
+```

@@ -1,8 +1,8 @@
 import {receiverMold} from "./pairing.js"
 
-export function placeReceiver(layout){
+export function placeReceiver(layout,backFirst=false){
   const trays=[]
-  for(const face of ["front","back"]){
+  for(const face of backFirst?["back","front"]:["front","back"]){
     const mold=receiverMold(face),back=face==="back"
     const lanes=back?1:mold.cols,capacity=mold.rows*mold.cols/lanes
     const groups=new Map()

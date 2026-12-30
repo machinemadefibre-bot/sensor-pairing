@@ -13,7 +13,7 @@ c.setAuthor(A)
 c.setCreator(A)
 c.setProducer(A)
 white,dark,ink='#ffffff','#1d2526','#15191a'
-phase=['#f2c13a','#058354','#cd3732','#505960']
+phase=['#f2c13a','#058354','#cd3732',white]
 def box(x,y,w,h,r,fill=dark,stroke=None):
     c.setFillColor(fill)
     c.setStrokeColor(stroke or fill)
@@ -67,8 +67,8 @@ def labels(face,sheet):
     if front:
         for i,cx in enumerate(face['col_x']):
             x,y=pos((33+i*48,87),(cx,21))
-            box(x,y,44,9,1.4,phase[i])
-            label(x,y,['A 相','B 相','C 相','N / 环境'][i],3.8,ink if not i else white)
+            box(x,y,44,9,1.4,phase[i],ink if sheet and phase[i]==white else None)
+            label(x,y,['A 相','B 相','C 相','N / 环境'][i],3.8,ink if i in (0,3) else white)
     for i,slot in enumerate(face['slots']):
         x,y=pos((33+i%4*48,133+i//4*17),(slot['x'],slot['y']+(55 if front else 67)))
         box(x,y,16,5.8,1)

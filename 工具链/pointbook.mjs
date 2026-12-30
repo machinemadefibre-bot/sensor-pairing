@@ -6,7 +6,8 @@ await fs.mkdir(out,{recursive:true})
 const source=await fs.readFile(process.argv[3] || '交付/项目制码数据/双面托盘/槽位核对.csv','utf8')
 const csv=await Workbook.fromCSV(source,{sheetName:'槽位核对'})
 const records=csv.worksheets.getItemAt(0).getUsedRange().values.slice(1)
-const rows=records.map(r=>[r[1],String(r[2]),r[4],r[5],r[3],r[6],r[10]||null])
+const dual=process.argv[4]==='--dual'
+const rows=records.map(r=>[r[1],dual?'1203':String(r[2]),r[4],r[5],r[3],r[6],r[10]||null])
 const header=['配电室','收发器编号','柜号','柜内位置','传感器种类','相别','规格']
 const choices=[
  ['上触头','下触头','上动触头','上静触头','下动触头','下静触头','母排','电缆头','电缆头Ⅱ','电缆头Ⅲ','柜内环境'],
@@ -14,7 +15,7 @@ const choices=[
  ['A','B','C','N','环境温度'],
  ['M8','M10','M12','M14','M16','M18','M20']
 ]
-for(const sample of [false,true]){
+for(const sample of dual?[true]:[false,true]){
  const wb=Workbook.create({defaultFont:'Helvetica Neue'})
  const dict=wb.worksheets.add('基础信息'),main=wb.worksheets.add('测温点表')
  for(const sheet of [dict,main]){
@@ -31,7 +32,7 @@ for(const sample of [false,true]){
    sheet.getRange('A3:G3').format.font.bold=true
  }
  dict.getRange('A1').values=[['项目名称']]
- if(sample)dict.getRange('B1').values=[[records[0][0]]]
+ if(sample)dict.getRange('B1').values=[[dual?'双面配对示例项目':records[0][0]]]
  main.getRange('A1').values=[['项目']]
  main.getRange('B1').formulas=[[`=IF('基础信息'!B1="","",'基础信息'!B1)`]]
  if(sample)main.getRange('A4:G'+(rows.length+3)).values=rows
@@ -44,7 +45,7 @@ for(const sample of [false,true]){
   main.dataValidations.add({range:col+'4:'+col+'1048576',ignoreBlanks:Boolean(condition),rule:{type:'list',formula1}})
  }
  wb.recalculate()
- const file=out+'/'+(sample?'配对点表示例':'通用配对点表')+'.xlsx'
+ const file=out+'/'+(dual?'同收发器双面示例':sample?'配对点表示例':'通用配对点表')+'.xlsx'
  await (await SpreadsheetFile.exportXlsx(wb)).save(file)
  const check=await SpreadsheetFile.importXlsx(await FileBlob.load(file))
  console.log((await check.inspect({kind:'table',range:'测温点表!A1:G5',include:'values',maxChars:480})).ndjson)

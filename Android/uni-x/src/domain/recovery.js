@@ -17,7 +17,7 @@ export function scanFailure(result) {
 // Only the destination(s) that a retry could overwrite matter. Edits in
 // other slots do not invalidate a pending close-up.
 function targetState(d,key,revision) {
-  if(d.layout)return JSON.stringify([revision,d.base,d.receiver,d.layout,d.points])
+  if(d.layout)return JSON.stringify([revision,d.base,d.receiver,!!d.backFirst,d.layout,d.points])
   const ids=key==="all"?traySlots(d.pass):
     typeof key==="number"?[key]:[]
   return JSON.stringify([revision,d.base,key==="all"?d.cabinet_type:"",...ids.map(i=>[d.config[i],d.points[i]])])

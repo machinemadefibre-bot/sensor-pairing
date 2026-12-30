@@ -10,6 +10,14 @@ root=here.parent
 out=Path(os.environ["TRAY_CACHE"])
 out.mkdir(exist_ok=True,parents=True)
 layout=json.loads((root/"layout.json").read_text(encoding="utf-8"))
+shape_names={"螺母":"螺帽","直垫片":"垫片"}
+def manifest_row(line):
+    if line=="-":
+        return "","",""
+    payload,description=line.split("\t",1)
+    shape,_,spec=description.partition("\t")
+    return payload,shape_names.get(shape,shape),spec
+
 def encoded(text):
     code=zxingcpp.create_barcode(text,zxingcpp.BarcodeFormat.QRCode,ec_level="M")
     pixels=np.asarray(zxingcpp.write_barcode_to_image(code,add_quiet_zones=False))
@@ -34,8 +42,8 @@ for i,name in enumerate(("front","back")):
     mold=side["mold_code"]
     manifest=Path(os.environ.get(mold+"_CODES",here/(mold+".tsv")))
     entries=manifest.read_text(encoding="utf-8-sig").splitlines()
-    records=[line.split("\t") if line!="-" else ("","") for line in entries]
-    symbols=[(s,encoded(s) if s else []) for s,shape in records]
+    records=[manifest_row(line) for line in entries]
+    symbols=[(code,encoded(code) if code else []) for code,_,_ in records]
     page=doc[i+2]
     raster=page.get_pixmap(dpi=190)
     # Keep only the phase and slot UV islands. Corners use vector meshes.
@@ -54,6 +62,7 @@ for i,name in enumerate(("front","back")):
         stamp(slot['x'],slot['y']+(55 if name=="front" else 67),16,5.8)
     texture.save(out/(mold+".png"))
     symbols.extend(printed_anchor(raster,page,m) for m in side["corner_tags"].values())
-    data={"symbols":symbols,"parts":[shape for code,shape in records],
+    data={"symbols":symbols,"parts":[shape for _,shape,_ in records],
+          "specs":[spec for _,_,spec in records],
           "page_mm":[round(x*25.4/72) for x in (page.rect.width,page.rect.height)]}
     (out/(mold+".json")).write_text(json.dumps(data),encoding="utf-8")

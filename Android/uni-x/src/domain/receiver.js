@@ -16,7 +16,7 @@ export function sensorReading(bridge,catalog,raw,manual,many){
 }
 
 export function receiverReview(d,records,bridge,catalog,correcting){
-  const trays=placeReceiver(d.layout)
+  const trays=placeReceiver(d.layout,d.backFirst)
   const flat=[],seen=new Map()
   const incoming=new Set(d.points.filter(p=>p?.id).map(p=>p.id))
   if(incoming.size)for(const record of records)if(record!==correcting){
