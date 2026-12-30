@@ -6,7 +6,7 @@ await fs.mkdir(out,{recursive:true})
 const source=await fs.readFile(process.argv[3] || '交付/项目制码数据/双面托盘/槽位核对.csv','utf8')
 const csv=await Workbook.fromCSV(source,{sheetName:'槽位核对'})
 const records=csv.worksheets.getItemAt(0).getUsedRange().values.slice(1)
-const rows=records.map(r=>[r[1],r[2],r[4],r[5],r[3],r[6],r[10]||null])
+const rows=records.map(r=>[r[1],String(r[2]),r[4],r[5],r[3],r[6],r[10]||null])
 const header=['配电室','收发器编号','柜号','柜内位置','传感器种类','相别','规格']
 const choices=[
  ['上触头','下触头','上动触头','上静触头','下动触头','下静触头','母排','电缆头','电缆头Ⅱ','电缆头Ⅲ','柜内环境'],

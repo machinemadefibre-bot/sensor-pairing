@@ -208,8 +208,7 @@ export async function connect(received,importList,back,adapters={}){
     compileCatalog(data){return compileCatalog(data,defaults.t_mold_spec[0])},
     watchNotice(onNotice){window.notifyUser=onNotice},
     async openDatabase(initial){
-      const {project,room,voltage_level}=projects[0]
-      Object.assign(initial.draft,{project,room,voltage_level})
+      Object.assign(initial.draft,projects[0])
       const store=await openStore(host,initial,defaults)
       this.ports=createPorts(store,adapters)
       return store

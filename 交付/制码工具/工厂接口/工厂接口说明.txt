@@ -8,8 +8,8 @@
 
     & '.\制码工具.exe' marks FRONT16 '.\正面角标.pdf' | Out-Null
     & '.\制码工具.exe' marks BACK24 '.\背面角标.pdf' | Out-Null
-    & '.\制码工具.exe' plate FRONT16 '..\项目制码数据\双面托盘\001-FRONT16.tsv' '.\001.pdf' | Out-Null
-    & '.\制码工具.exe' plate BACK24 '..\项目制码数据\双面托盘\002-BACK24.tsv' '.\002.pdf' | Out-Null
+    & '.\制码工具.exe' plate FRONT16 '..\项目制码数据\双面托盘\1201-FRONT16.tsv' '.\1201-FRONT16.pdf' | Out-Null
+    & '.\制码工具.exe' plate BACK24 '..\项目制码数据\双面托盘\1202-BACK24.tsv' '.\1202-BACK24.pdf' | Out-Null
 
 直打时在打印机、出货单号和独立回执路径后使用相同模式和输入，省略输出文件名。以上两份设备清单各为 8 张和 7 张。回执和补印规则见下文。
 

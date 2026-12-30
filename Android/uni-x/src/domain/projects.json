@@ -1,74 +1,131 @@
 [
   {
-    "project": "东厂区",
-    "room": "1号配电室",
-    "cabinet": "AH01",
-    "name": "进线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "001",
-    "voltage_level": "10kV"
+    "project": "示例项目",
+    "room": "一号配电室",
+    "cabinet": "1201",
+    "receiver": "1201",
+    "name": "",
+    "comm_addr": "1201",
+    "voltage_level": "",
+    "cabinet_type": "",
+    "layout": [
+      {
+        "part": "螺帽",
+        "spec": "M8",
+        "cabinet": "01",
+        "position": "上触头",
+        "phase": "A"
+      },
+      {
+        "part": "螺帽",
+        "spec": "M8",
+        "cabinet": "01",
+        "position": "上触头",
+        "phase": "B"
+      },
+      {
+        "part": "螺帽",
+        "spec": "M8",
+        "cabinet": "01",
+        "position": "上触头",
+        "phase": "C"
+      },
+      {
+        "part": "垫片",
+        "spec": "M10",
+        "cabinet": "02",
+        "position": "母排",
+        "phase": "A"
+      },
+      {
+        "part": "垫片",
+        "spec": "M10",
+        "cabinet": "02",
+        "position": "母排",
+        "phase": "B"
+      },
+      {
+        "part": "垫片",
+        "spec": "M10",
+        "cabinet": "02",
+        "position": "母排",
+        "phase": "C"
+      },
+      {
+        "part": "垫片",
+        "spec": "M10",
+        "cabinet": "02",
+        "position": "母排",
+        "phase": "N"
+      },
+      {
+        "part": "卡扣",
+        "spec": "",
+        "cabinet": "02",
+        "position": "柜内环境",
+        "phase": "环境温度"
+      }
+    ]
   },
   {
-    "project": "东厂区",
-    "room": "1号配电室",
-    "cabinet": "AH02",
-    "name": "馈线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "002",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "东厂区",
-    "room": "2号配电室",
-    "cabinet": "AH03",
-    "name": "进线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "003",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "东厂区",
-    "room": "2号配电室",
-    "cabinet": "AH04",
-    "name": "馈线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "004",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "西厂区",
-    "room": "1号配电室",
-    "cabinet": "AH05",
-    "name": "进线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "005",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "西厂区",
-    "room": "1号配电室",
-    "cabinet": "AH06",
-    "name": "馈线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "006",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "西厂区",
-    "room": "2号配电室",
-    "cabinet": "AH07",
-    "name": "进线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "007",
-    "voltage_level": "10kV"
-  },
-  {
-    "project": "西厂区",
-    "room": "2号配电室",
-    "cabinet": "AH08",
-    "name": "馈线柜",
-    "cabinet_type": "KYN28",
-    "comm_addr": "008",
-    "voltage_level": "10kV"
+    "project": "示例项目",
+    "room": "一号配电室",
+    "cabinet": "1202",
+    "receiver": "1202",
+    "name": "",
+    "comm_addr": "1202",
+    "voltage_level": "",
+    "cabinet_type": "",
+    "layout": [
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "03",
+        "position": "电缆头",
+        "phase": "A"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "03",
+        "position": "电缆头",
+        "phase": "B"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "03",
+        "position": "电缆头",
+        "phase": "C"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "04",
+        "position": "母排",
+        "phase": "A"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "04",
+        "position": "母排",
+        "phase": "B"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "04",
+        "position": "母排",
+        "phase": "C"
+      },
+      {
+        "part": "柔性标签",
+        "spec": "",
+        "cabinet": "04",
+        "position": "母排",
+        "phase": "N"
+      }
+    ]
   }
 ]
