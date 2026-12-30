@@ -40,7 +40,34 @@ $list='../交付/制码工具/样张/12B-贴纸.tsv'
 'AA00BC01' | Set-Content -Encoding utf8 "$dir/one.txt"
 "12345678`n`n-\n".Replace('\n',"`n") | Set-Content -Encoding utf8 "$dir/holes.txt"
 1..36 | Set-Content -Encoding utf8 "$dir/many.txt"
+$custom=Get-Content -LiteralPath "$Samples/分盘与自定义/CUSTOM.tsv"
+$custom[1]="GW`tYT|GW|20260088`t"
+$custom[2]="A1`t`t%25%09安装位置"
+$custom[-1]="C4`t`t"
+$custom | Set-Content -Encoding utf8BOM "$dir/extended.tsv"
+$custom[1]="GW`tYT|GW|20260088`t错列"
+$custom | Set-Content "$dir/invalid-slot.tsv"
+$custom[1]="GW"
+$custom | Set-Content "$dir/short-row.tsv"
 $cases=@(
+    @(0,'plate','CUSTOM+GW',"$dir/extended.tsv","$dir/extended.png"),
+    @(4,'plate','CUSTOM',"$dir/extended.tsv","$dir/error.pdf"),
+    @(4,'plate','CUSTOM+GW',"$dir/invalid-slot.tsv","$dir/error.pdf"),
+    @(4,'plate','CUSTOM+GW',"$dir/short-row.tsv","$dir/error.pdf"),
+    @(0,'marks','--model','柜型&<标记>2026长文字示例','BR',"$dir/markup.svg"),
+    @(0,'marks','--model','短','TL',"$dir/short.svg"),
+    @(4,'marks','--model','K','--payload',('Z'*4000),"$dir/toolong.pdf"),
+    @(4,'marks','--model','K','--payload',('Z'*3910),"$dir/overflow.pdf"),
+    @(0,'device','RAW',"$Samples/分盘与自定义/CUSTOM.txt","$dir/raw.pdf"),
+    @(0,'plate','CUSTOM',"$Samples/分盘与自定义/CUSTOM.tsv","$dir/custom-positions.png"),
+    @(0,'marks','--model','长柜型名称演示中文柜型123456789',"$dir/long-model.pdf"),
+    @(0,'plate','FRONT16',"$Samples/FRONT16.tsv","$dir/front.png"),
+    @(0,'plate','BACK24',"$Samples/BACK24.tsv","$dir/back.png"),
+    @(0,'plate','BACK24',"$Samples/BACK24.tsv","$dir/back.pdf"),
+    @(0,'marks','FRONT16',"$dir/front.pdf"),
+    @(0,'marks','BACK24','TR',"$dir/back.svg"),
+    @(4,'plate','BACK24',"$Samples/FRONT16.tsv","$dir/wrong.png"),
+    @(4,'plate','FRONT16',"$Samples/采集器.txt","$dir/wrong.png"),
     @(0,'marks',"$dir/stickers.pdf"),
     @(0,'marks','--model','KYN28','BL',"$dir/BL.svg"),
     @(0,'marks','--model','A&B','--payload','x:1','TR',"$dir/TR.svg"),
@@ -107,7 +134,10 @@ if($LASTEXITCODE){throw "bridge"}
 if($LASTEXITCODE){throw 'bridge'}
 & $Python verification/coverage.py $dir
 if($LASTEXITCODE){throw 'coverage'}
-$envline='call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && cbmc verification/prove.c -I src -I vendor --function ext_proof_call_validate_layout_x_x_void_x --unwind 2 --arrays-uf-always --slice-formula'
+$envline='call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && cbmc verification/prove.c -I src -I vendor --unwind 2 --slice-formula'
+cmd.exe /d /c "$envline --function ext_proof_call_validate_module_x_x_void_x --arrays-uf-always --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/modules.log
+if($LASTEXITCODE){throw 'module proof'}
+$envline+=' --function ext_proof_call_validate_layout_x_x_void_x'
 cmd.exe /d /c "$envline --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/model.log
 if($LASTEXITCODE){throw 'model'}
 cmd.exe /d /c "$envline --cover location" | Tee-Object -FilePath build/locations.log

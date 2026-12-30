@@ -8,7 +8,7 @@
 const char *const ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[] = {
     "MOLD|12P_V1|TL", "MOLD|12P_V1|TR", "MOLD|12P_V1|BR", "MOLD|12P_V1|BL"};
 const char *const ext_job_any_bor_char_arr6CPtrC_cnst_deviceType_elem[]={"S1","S2","S3","S4","GW",NULL};
-const int ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[file_job_call_x_int_val_cnst_layoutCount_elem]={3,3,6,9,12,12,3,6,12};
+const int ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[file_job_call_x_int_val_cnst_layoutCount_elem]={3,3,6,9,12,12,3,6,12,16,24};
 
 void ext_job_call_release_job_x_x_void_x(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_io_job_x){
     for(size_t loc_job_call_x_size_val_idx_codeIndex_elem = 0;
@@ -66,6 +66,7 @@ static const wchar_t *int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
 static const wchar_t *int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
     file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_io_job_x,
     file_job_call_x_recConfiguration_val_als_configuration_x prm_job_call_x_configuration_val_cfg_configuration_x) {
+    const int loc_job_call_x_int_val_idx_layoutIndex_elem = prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem;
     const char *loc_job_call_bor_char_ptrC_res_cabinetModel_byte =
         prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_bor_char_ptrC_setting_cabinetModel_byte;
     const char *loc_job_call_bor_char_ptrC_res_additionalPayload_byte =
@@ -83,7 +84,12 @@ static const wchar_t *int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
         char loc_job_call_own_char_arr3919_buffer_cornerPayload_byte[file_job_call_x_int_val_cnst_maximumCodeLength_byte+1];
         const char *loc_job_call_bor_char_ptrC_res_markerText_byte =
             ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[loc_job_call_x_int_val_idx_cornerIndex_elem];
-        if(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte){
+        if(int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem)){
+            snprintf(loc_job_call_own_char_arr3919_buffer_cornerPayload_byte, sizeof loc_job_call_own_char_arr3919_buffer_cornerPayload_byte,
+                "MOLD|%s|%s", loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_frontLayout_x ? "FRONT16" : "BACK24",
+                loc_job_call_bor_char_ptrC_res_markerText_byte + sizeof("MOLD|12P_V1|")-1);
+            loc_job_call_bor_char_ptrC_res_markerText_byte = loc_job_call_own_char_arr3919_buffer_cornerPayload_byte;
+        }else if(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte){
             loc_job_call_bor_char_ptrC_res_markerText_byte+=sizeof("MOLD|12P_V1|")-1;
             int loc_job_call_x_int_val_len_payloadLength_byte =
                 snprintf(loc_job_call_own_char_arr3919_buffer_cornerPayload_byte,
@@ -174,6 +180,13 @@ static const wchar_t *int_job_call_parse_manifestRow_x_bor_wChrPtrC_elem(char **
 const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_out_job_x,
     file_job_call_x_recConfiguration_val_als_configuration_x prm_job_call_x_configuration_val_cfg_configuration_x,
     char *prm_job_call_bor_char_ptr_io_manifestText_byte) {
+    if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_deviceMode_x) prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem = 0;
+    const int loc_job_call_x_int_val_idx_layoutIndex_elem = prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem;
+    if (int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) && prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x != file_job_call_x_int_val_cnst_deviceMode_x) {
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x = false;
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = NULL;
+        prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_bor_char_ptrC_setting_extraPayload_byte = NULL;
+    }
     *prm_job_call_bor_job_ptr_out_job_x = (file_job_call_x_recJob_val_als_job_x){
         .fld_job_call_x_configuration_val_cfg_configuration_x = prm_job_call_x_configuration_val_cfg_configuration_x};
     prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_configuration_val_cfg_configuration_x
@@ -229,7 +242,7 @@ const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJo
     size_t loc_job_call_x_size_val_cap_codeCapacity_elem =
         prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
                 file_job_call_x_int_val_cnst_plateMode_x
-            ? file_job_call_x_int_val_cnst_trayCodeCount_elem
+            ? (size_t)(int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) ? file_job_call_x_int_val_cnst_firstSensorIndex_elem + ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[loc_job_call_x_int_val_idx_layoutIndex_elem] : file_job_call_x_int_val_cnst_trayCodeCount_elem)
             : loc_job_call_x_size_val_cnt_lineCount_row;
     prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem =
         calloc(loc_job_call_x_size_val_cap_codeCapacity_elem, sizeof(file_job_call_x_recMatrixCode_val_als_matrixCode_x));
@@ -243,7 +256,7 @@ const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJo
         if(prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
             file_job_call_x_int_val_cnst_markerMode_x)
             return NULL;
-        prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_cnt_codeCount_elem=file_job_call_x_int_val_cnst_trayCodeCount_elem;
+        prm_job_call_bor_job_ptr_out_job_x->fld_job_call_x_size_val_cnt_codeCount_elem=loc_job_call_x_size_val_cap_codeCapacity_elem;
     }
     for(size_t loc_job_call_x_size_val_idx_lineIndex_row = 0;
         loc_job_call_x_size_val_idx_lineIndex_row < loc_job_call_x_size_val_cnt_lineCount_row;
@@ -294,11 +307,15 @@ const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJo
                 ext_job_any_bor_char_arr6CPtrC_cnst_deviceType_elem[prm_job_call_x_configuration_val_cfg_configuration_x
                         .fld_job_call_x_int_val_idx_deviceTypeIndex_elem];
         }
+        if (prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x && int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) &&
+            !strncmp(loc_job_call_bor_char_ptr_res_manifestRow_byte,"YT|GW|",6)) return L"请单独制作采集器贴纸";
         /* Shape is a print attribute, independent of the business code. */
         char *shape = strrchr(loc_job_call_bor_char_ptr_res_manifestRow_byte, '\t');
         if(shape && (!strcmp(shape+1,"卡扣") || !strcmp(shape+1,"螺母") || !strcmp(shape+1,"垫片") ||
                      !strcmp(shape+1,"直垫片") || !strcmp(shape+1,"L型垫片") || !strcmp(shape+1,"套环") ||
                      !strcmp(shape+1,"柔性标签"))) {
+            if (prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x && int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) &&
+                (loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_backLayout_x) != (!strcmp(shape+1,"柔性标签"))) return L"请核对托盘面和传感器外形";
             *shape++ = 0;
             prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[
                 loc_job_call_x_size_val_idx_codeIndex_elem].clip = !strcmp(shape,"卡扣");

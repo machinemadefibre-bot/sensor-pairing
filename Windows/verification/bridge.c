@@ -71,6 +71,12 @@ int main(void){
     int loc_testBridge_call_x_int_val_size_width_px, loc_testBridge_call_x_int_val_size_height_px;
     char loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte[] = "",
          loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte[] = "A";
+    extern int label_device_sizes(void);
+    char loc_testBridge_call_own_char_arr_buffer_dualManifest_byte[] = "YT|S1|123\t卡扣\n-\nYT|S2|234";
+    assert(!label_build(file_job_call_x_int_val_cnst_plateMode_x, file_job_call_x_int_val_cnst_frontLayout_x, 0, 0, 0, loc_testBridge_call_own_char_arr_buffer_dualManifest_byte));
+    assert(label_device_sizes()==3 && label_sticker_count()==2 && !strcmp(label_text(0),"MOLD|FRONT16|TL"));
+    assert(label_preview(0,&loc_testBridge_call_x_int_val_size_width_px,&loc_testBridge_call_x_int_val_size_height_px));
+    assert(loc_testBridge_call_x_int_val_size_width_px==1380 && loc_testBridge_call_x_int_val_size_height_px==1536);
     assert(label_dimensions(2, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) == 20 &&
            loc_testBridge_call_x_int_val_size_width_px == 3 && loc_testBridge_call_x_int_val_size_height_px == 26);
     assert(!label_build_cabinet(

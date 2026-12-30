@@ -17,6 +17,7 @@ export function scanFailure(result) {
 // Only the destination(s) that a retry could overwrite matter. Edits in
 // other slots do not invalidate a pending close-up.
 function targetState(d,key,revision) {
+  if(d.layout)return JSON.stringify([revision,d.base,d.receiver,d.layout,d.points])
   const ids=key==="all"?traySlots(d.pass):
     typeof key==="number"?[key]:[]
   return JSON.stringify([revision,d.base,key==="all"?d.cabinet_type:"",...ids.map(i=>[d.config[i],d.points[i]])])
@@ -39,10 +40,10 @@ export function installationContext(r,index,screen){
 }
 export function installationTarget(records,a){
   if(a?.key!=="installation")return null
-  const record=records.find(r=>r.cabinet_id===a.cabinet_id&&r.revision===a.revision&&
+  const record=records.find(r=>r.cabinet_id===a.cabinet_id&&(r.revision??0)===(a.revision??0)&&
     r.project===a.project&&r.room===a.room&&r.cabinet===a.cabinet)
   if(!record)return null
-  const index=record.points.findIndex((p,i)=>i>0&&p.slot===a.slot&&p.id===a.device)
+  const index=record.points.findIndex((p,i)=>i>0&&p?.slot===a.slot&&p.id===a.device)
   return index>0?{record,index}:null
 }
 // Physical layout normalization preserves the logical destination and edits.

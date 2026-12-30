@@ -1,3 +1,5 @@
+export const volumeLength=3+4*25
+
 // A fresh reactor owns its imports. Set memory before _initialize calls
 // WASI random_get. randomFill synchronously fills the borrowed byte view.
 export function createReaderRuntime(randomFill=bytes=>crypto.getRandomValues(bytes)){
@@ -65,7 +67,7 @@ export function bindReader(instance,codecs,module,forkSlots){
 
   function setMotion(rotation,matrix,anchors=[]){
     const address=C.external_motion_workerThread_borrowed_double_functionPtr_result_acquireProjection_x()
-    const view=new Float64Array(C.memory.buffer,address,57)
+    const view=new Float64Array(C.memory.buffer,address,90)
     view.set(rotation)
     if(matrix)view.set(matrix,9)
     for(const [a,index] of anchors)view.set(a.world,18+3*index)
@@ -80,7 +82,7 @@ export function bindReader(instance,codecs,module,forkSlots){
   }
 
   function setVolume(mold,width,height,focal=0){
-    const geometry=new Float64Array(C.memory.buffer,C.slot_volume(),55)
+    const geometry=new Float64Array(C.memory.buffer,C.slot_volume(),volumeLength)
     geometry.fill(0)
     geometry.set([width,height,focal])
     mold.roi.forEach((r,i)=>{if(r)geometry.set([r.x,r.y,r.width,r.height],3+4*i)})
@@ -123,6 +125,7 @@ export function bindReader(instance,codecs,module,forkSlots){
       }
     }
     try{
+      if(lock?.face!==mold.face&&targets){lock=null;rotation=null}
       try{
         setMarkers(mold)
         await load(source,pause)
@@ -137,11 +140,13 @@ export function bindReader(instance,codecs,module,forkSlots){
       }
       setVolume(mold,width,height,source.focal)
       const anchors=lock?.anchors??[]
+      const identities=new Map()
+      for(const a of anchors)identities.set(a.raw,!identities.has(a.raw))
       const hints=new Map()
       for(const a of anchors){
         // Repeated IDs are legal. Only a physical camera track may
         // distinguish them, never the payload alone.
-        if(anchors.some(b=>a!==b&&a.raw===b.raw))continue
+        if(!identities.get(a.raw))continue
         if(put(a.raw)&&C.slot_hint(hints.size))hints.set(a,hints.size)
       }
       if(rotation)setMotion(rotation,lock.matrix,hints)
@@ -230,7 +235,7 @@ export function bindReader(instance,codecs,module,forkSlots){
         const pairs=[]
         mold.corners.forEach(({x,y},i)=>{
           const hit=observations[i]??tracks.get(-1-i)
-          if(hit)pairs.push({world:[x,y,Math.SQRT1_2*10],point:hit,corner:true})
+          if(hit)pairs.push({world:[x,y,C.ext_tray_wrk_get_markerWidth_x_x_dbl_mm()/Math.sqrt(8)],point:hit,corner:true})
         })
         for(const a of anchors){
           const p=hints.has(a)&&C.slot_match(hints.get(a))
@@ -263,7 +268,7 @@ export function bindReader(instance,codecs,module,forkSlots){
         }
       }
       if(pause)await pause()
-      return {sharp,rc,batch,corners,size,matrix,tracked,matched:tracked?matched:0,mask,issue,cabinetId,cabinetVersion}
+      return {sharp,rc,batch,corners,size,matrix,face:mold.face,tracked,matched:tracked?matched:0,mask,issue,cabinetId,cabinetVersion}
     }finally{C.release_photo()}
   }
 
@@ -292,7 +297,7 @@ function relativeRotation(C,motion,width,height,focal){
 
 function continueTray(C,matrix,pairs){
   const address=C.external_registration_workerThread_borrowed_double_functionPtr_result_acquireObservation_x()
-  const data=new Float64Array(C.memory.buffer,address,94)
+  const data=new Float64Array(C.memory.buffer,address,149)
   data.set(matrix)
   let markers=0,offset=9
   for(const {world:[x,y,r],point:[u,v],corner} of pairs){

@@ -1,3 +1,4 @@
+import {volumeLength} from "../domain/scan.js"
 import SlotsWorker from './slots.worker.js?worker&inline'
 
 // One outstanding request per Worker. A failed lane retires independently.
@@ -52,7 +53,7 @@ export function createSlotPool(module,targets){
   async function forkSlots(module,C,mold,targets,readSlots,verify,report){
     const available=(await Promise.all(lanes)).filter(Boolean)
     if(!available.length)return null
-    const volume=new Float64Array(C.memory.buffer,C.slot_volume(),55).slice()
+    const volume=new Float64Array(C.memory.buffer,C.slot_volume(),volumeLength).slice()
     const matrix=new Float64Array(C.memory.buffer,C.slot_matrix(),9).slice()
     const batch=new Array(targets.length),pending=[],local=[]
     targets.forEach((target,index)=>{

@@ -94,8 +94,8 @@ static file_vision_any_x_recPoint_val_als_point_x int_tray_wrk_get_reference_x_x
         loc_tray_wrk_own_int_arr7C_geometry_octant_x[prm_tray_wrk_x_int_val_idx_referenceIndex_elem];
     double loc_tray_wrk_x_dbl_val_position_half_mm =
         prm_tray_wrk_x_int_val_idx_referenceIndex_elem < 4
-            ? 10.0
-            : 10.0 * (int_tray_wrk_own_int_arr4_size_moduleCount_module[prm_tray_wrk_x_int_val_idx_referenceMarker_elem] - 7) /
+            ? .5 * ext_tray_wrk_get_markerWidth_x_x_dbl_mm()
+            : .5 * ext_tray_wrk_get_markerWidth_x_x_dbl_mm() * (int_tray_wrk_own_int_arr4_size_moduleCount_module[prm_tray_wrk_x_int_val_idx_referenceMarker_elem] - 7) /
                   int_tray_wrk_own_int_arr4_size_moduleCount_module[prm_tray_wrk_x_int_val_idx_referenceMarker_elem];
     file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_vector_axis_x =
         int_tray_wrk_own_point_arr4_rotation_turnList_x[prm_tray_wrk_x_int_val_idx_referenceMarker_elem];
@@ -345,7 +345,7 @@ static void int_tray_wrk_search_neighbor_x_x_void_x(void) {
         file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_vector_physical_mm =
             int_vision_wrk_subtract_point_x_x_point_x(int_vision_wrk_own_point_arr4_stat_metricCorner_mm[loc_tray_wrk_x_int_val_idx_missing_elem], int_vision_wrk_own_point_arr4_stat_metricCorner_mm[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem]);
         double loc_tray_wrk_x_dbl_val_distance_span_mm =
-            20. * (int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem] - 7) /
+            ext_tray_wrk_get_markerWidth_x_x_dbl_mm() * (int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem] - 7) /
             int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem];
         file_vision_any_x_recPoint_val_als_point_x loc_tray_wrk_x_point_val_vector_estimated_px =
             int_recovery_wrk_move_gridPoint_x_x_point_px(int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem], loc_tray_wrk_x_point_val_vector_horizontal_px,
@@ -356,8 +356,8 @@ static void int_tray_wrk_search_neighbor_x_x_void_x(void) {
             sqrt(8.) * int_vision_wrk_own_detection_arr4_stat_observedMarkerList_x[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem].fld_vision_wrk_x_dbl_val_dim_radius_x /
             int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem];
         double loc_tray_wrk_x_dbl_val_distance_reach_px =
-            (loc_tray_wrk_x_dbl_val_distance_best_mm * .2 + 20.) * loc_tray_wrk_x_dbl_val_distance_pitch_px *
-            int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem] / 20.;
+            (loc_tray_wrk_x_dbl_val_distance_best_mm * .2 + ext_tray_wrk_get_markerWidth_x_x_dbl_mm()) * loc_tray_wrk_x_dbl_val_distance_pitch_px *
+            int_tray_wrk_own_int_arr4_size_moduleCount_module[loc_tray_wrk_x_int_val_idx_nearestIdentifier_elem] / ext_tray_wrk_get_markerWidth_x_x_dbl_mm();
         int_tray_wrk_get_region_x_x_void_x(loc_tray_wrk_x_point_val_vector_estimated_px,
                                                    loc_tray_wrk_x_dbl_val_distance_reach_px,
                                                    fmax(.5, loc_tray_wrk_x_dbl_val_distance_pitch_px / 5.));
@@ -389,7 +389,8 @@ static void int_tray_wrk_revisit_landmark_x_x_void_x(int prm_tray_wrk_x_int_val_
 
 static int int_tray_wrk_calibrate_tray_x_x_int_x(void) {
     if (!*int_tray_wrk_own_char_arr8897_identity_door_byte &&
-        (int_vision_wrk_x_uint_val_mask_cornerPresence_bit == 15 || strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[0],"MOLD|12P_V1|",12)))
+        (int_vision_wrk_x_uint_val_mask_cornerPresence_bit == 15 ||
+         (!int_tray_wrk_x_int_val_cnt_faceSlot_elem && strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[0],"MOLD|12P_V1|",12))))
         return int_vision_wrk_x_uint_val_mask_cornerPresence_bit == 15 ? int_vision_wrk_calibrate_projection_x_x_int_x() : -1;
     if (__builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit) < 3)
         return -1;

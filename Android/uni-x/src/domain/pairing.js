@@ -94,3 +94,17 @@ let first,second
 function slots(pass){
   return Array.from({length:13},(_,j)=>core.logical_slot(pass,j)).filter(i=>i>=0)
 }
+
+export function receiverMold(face){
+  const back=face==="back",cols=back?8:4,rows=back?3:4
+  const key=back?"BACK24":"FRONT16"
+  const corners=["TL","TR","BR","BL"].map((name,k)=>({
+    x:k===1||k===2?439:21,y:k>1?491:21,tag:"MOLD|"+key+"|"+name
+  }))
+  const roi=[null]
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    roi.push(back?{x:30.5+57*c,y:106+150*r,width:32,height:124}:
+      {x:59+114*c,y:85+114*r,width:94,height:94})
+  }
+  return {key,face,cols,rows,roi,corners}
+}

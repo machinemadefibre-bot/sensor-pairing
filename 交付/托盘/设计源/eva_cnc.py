@@ -1,222 +1,109 @@
-"""Rebuild the one-piece EVA STEP, machining DXF and drawing from layout.json."""
-
-import re
-import ezdxf
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopAbs import TopAbs_SOLID
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+"""Dual-face machining drawings, viewing each face with the handle downward."""
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A3, landscape
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from build import ROOT, src, W, H, T, round_face, EDGE, GRIP, UP, pocket, INSET, DEPTH, outline, wire, offset, slab, write_step, write_stl, A
+from build import ROOT,CAD,NAME,F,B,EDGE,GRIP,UP,DOWN,W,H,T,BD,BI,DEPTH,INSET,A,offset,dxf_layers,slots,write_step,write_stl,blank
 
-OUT = ROOT / '05 EVA整块加工'
-NAME = '12P_V1_EVA_CNC'
-RADIUS = 2
-MID = T - DEPTH
-POCKET = f'POCKET_{DEPTH:g}MM'
-HANDLE = 'HANDLE_THRU'
-PROFILE = 'PROFILE_THRU'
+OUT=ROOT/'05 EVA整块加工'
+pdfmetrics.registerFont(TTFont('CN','msyh.ttc'))
+INK='#16312C'
+GREEN='#006C55'
+ORANGE='#99510F'
 
+def sheet(c,face,front):
+    def txt(x,y,s,size=12,col=INK,center=False):
+        c.setFillColor(col)
+        c.setFont('CN',size)
+        (c.drawCentredString if center else c.drawString)(x,y,str(s))
+    def line(x,y,u,v,col=INK):
+        c.setStrokeColor(col)
+        c.setLineWidth(.85)
+        c.line(x,y,u,v)
+    def dim(x,y,u,v,val):
+        line(x,y,u,v)
+        for a,b in [(x,y),(u,v)]:line(a-3,b-3,a+3,b+3)
+        if y==v:txt((x+u)/2,y+6,val,12,INK,True)
+        else:txt(x-19,(y+v)/2-4,val,12,INK,True)
+    h=face['pocket_depth_mm']
+    d=face['pocket_inset_mm']
+    w,l=face['slot_wh']
+    r=face['slot_r']
+    name='正面  ·  通用传感器' if front else '背面  ·  柔性标签'
+    txt(48,773,name+'    '+face['mold_code'],24)
+    txt(838,775,f'双面整块 EVA     {W} × {H} × {T} mm      {1 if front else 2} / 2',15)
+    line(48,751,1144,751)
+    x0=97
+    y0=82
+    k=605/H
+    top=y0+H*k
+    xr=x0+W*k
+    def rect(p,fill,edge):
+        x,y,a,b,rad=p
+        c.setStrokeColor(edge)
+        c.setFillColor(fill)
+        c.setLineWidth(.8)
+        c.roundRect(x0+(x-a/2)*k,top-(y+b/2)*k,a*k,b*k,rad*k,stroke=1,fill=1)
+    rect(EDGE,'#EFEFEA',INK)
+    rect(GRIP,'#FFFFFF',ORANGE)
+    for p,slot in zip(slots(face),face['slots']):
+        rect(p,'#D7E7DC',GREEN)
+        rect(offset(p,-d),'#FCFDFA',GREEN)
+        txt(x0+p[0]*k,top-p[1]*k-3,slot['code'],11 if front else 9,GREEN,True)
+    dim(x0,top+15,xr,top+15,W)
+    dim(x0-15,y0,x0-15,top,H)
+    for x in (x0,xr):line(x,top-4,x,top+21)
+    for y in (y0,top):line(x0-21,y,x0+4,y)
+    txt((xr+x0)/2,46,'面向加工面，提手朝下。外轮廓 R20，孔口与平底同心。',12,INK,True)
+    xx=688
+    txt(xx,699,'加工基准与位置',18,GREEN)
+    txt(xx,667,'本面左上角为原点，向右 X、向下 Y，单位 mm。')
+    txt(xx,639,'列 X     '+'    '.join(map(str,face['col_x'])))
+    txt(xx,613,'行 Y     '+'    '.join(map(str,face['row_y'])))
+    txt(xx,587,'提手中心 (230,493)，净孔 74 × 23，R11，双面孔沿 R2。')
+    txt(xx,561,'两面共用外框及提手，沿竖向中轴左右翻面后重新找正。')
+    line(xx,540,1144,540)
+    txt(xx,505,f'盲槽  × {len(face["slots"])}    /    深 {h}',18,GREEN)
+    txt(xx,475,f'槽口    {w} × {l}     R{r:g}         平底    {w-2*d} × {l-2*d}     R{r-d:g}')
+    txt(xx,447,'内壁整圈四分之一椭圆，与平底相切。' if front else '整周直线坡，四个圆角同心渐变。坡角约 7.595°（相对平面）。')
+    txt(xx,418,'正面槽底 Z = 10，背面槽底 Z = 1，重叠区域净厚 9。')
+    line(xx,395,1144,395)
+    txt(xx,359,'槽边局部放大',18,GREEN)
+    a,b,y,z=815,905,271,161 if front else 233
+    if not front:b=1090
+    line(xx,y,a,y)
+    if front:
+        c.setStrokeColor(ORANGE)
+        c.setLineWidth(1.6)
+        c.arc(a,z,2*b-a,2*y-z,180,90)
+    else:line(a,y,b,z,ORANGE)
+    line(b,z,1140,z)
+    dim(a,311,b,311,d)
+    for x,v in ((a,y),(b,z)):line(x,v-5,x,315)
+    line(a,y,1143,y)
+    dim(1137,y,1137,z,h)
+    txt(xx,109,'DXF 中的内外两圈用于描述坡面边界。加工曲面按 STEP 成形。',12,GREEN)
+    txt(xx,79,'仅外轮廓与提手切穿。正背槽均从各自的表面进刀。')
+    txt(xx,48,'示意比例，按标注尺寸加工。',11)
+    c.showPage()
 
-def block_shape():
-    block = slab(EDGE,0,T,[GRIP])
-    for rect in UP:
-        block = BRepAlgoAPI_Cut(block,pocket(rect)).Shape()
-    for z in (0, T):
-        block = round_face(block, z, [(GRIP, RADIUS)])
-    return TopExp_Explorer(block, TopAbs_SOLID).Current()
-
-
-def model():
-    block = block_shape()
-    path = OUT / '标准12槽定位装配托盘.step'
-    write_stl(OUT/(NAME+'.stl'),block)
-    write_step(path, block)
-    data = path.read_text('ascii').replace("'12P_V1'", repr(NAME))
-    data = re.sub(r"'Open CASCADE STEP translator [^']+'", repr(NAME), data)
-    path.write_text(data, encoding='ascii', newline='\n')
-
-
-def machining():
-    doc = ezdxf.new('R2010', units=4)
-    doc.header['$MEASUREMENT'] = 1
-    doc.header['$LASTSAVEDBY'] = A
-    for layer, color, contours in [(POCKET, 3, UP), (HANDLE, 30, [GRIP]), (PROFILE, 7, [EDGE])]:
-        doc.layers.add(layer, color=color)
-        for rect in contours:
-            doc.modelspace().add_lwpolyline(outline(rect), format='xyb', close=True,
-                                           dxfattribs={'layer': layer})
-    doc.saveas(OUT / (NAME + '.dxf'))
-
-
-def drawing():
-    pdfmetrics.registerFont(TTFont('CN', 'msyh.ttc'))
-    c = Canvas(str(OUT / '整块EVA加工图.pdf'), pagesize=landscape(A4))
-    c.setTitle('12P_V1  整块 EVA 加工图')
+def create():
+    OUT.mkdir(parents=True,exist_ok=True)
+    part=blank()
+    write_step(OUT/(NAME+'.step'),part)
+    write_stl(OUT/(NAME+'.stl'),part)
+    dxf_layers(OUT/(NAME+'.dxf'),[
+        ('OUTLINE',7,[EDGE]),('HANDLE',2,[GRIP]),
+        ('FRONT_OPEN',3,UP),('FRONT_FLOOR_8',5,[offset(p,-INSET) for p in UP]),
+        ('BACK_OPEN',1,DOWN),('BACK_FLOOR_1',4,[offset(p,-BI) for p in DOWN])])
+    c=Canvas(str(OUT/'整块EVA加工图.pdf'),pagesize=landscape(A3))
     c.setAuthor(A)
     c.setCreator(A)
     c.setProducer(A)
-    ink, green, amber, gray = '#182C2A', '#006B53', '#A74A13', '#536762'
-
-    def text(x, y, msg, size=10, color=ink, center=False):
-        c.setFillColor(color)
-        c.setFont('CN', size)
-        (c.drawCentredString if center else c.drawString)(x, y, str(msg))
-
-    def line(x, y, u, v, color=gray, width=.6):
-        c.setStrokeColor(color)
-        c.setLineWidth(width)
-        c.line(x, y, u, v)
-
-    def dim(x, y, u, v, value):
-        line(x, y, u, v)
-        for a, b in [(x,y),(u,v)]:
-            line(a-3, b-3, a+3, b+3)
-        if y == v:
-            text((x+u)/2, y+4, value, center=True)
-        else:
-            text(x-14, (y+v)/2-3, value, center=True)
-
-    text(35, 548, '整块 EVA 托盘加工图', 21)
-    text(568, 549, f'12P_V1   /   {W} × {H} × {T} mm   /   单件', 12)
-    line(35, 531, 805, 531, ink, 1.2)
-    x0, y0, k = 72, 54, 422/H
-    yt, xr = y0+H*k, x0+W*k
-    for rect, label, color, fill in [(EDGE,'',ink,'#F2F4F2'), (GRIP,'提手',amber,'#FFF5E9')] + [
-            (r,s['code'],green,'#D8F2EA') for r,s in zip(UP,src['slots'])]:
-        x,y,w,h,r = rect
-        cx,cy = x0+k*x, yt-k*y
-        c.setStrokeColor(color)
-        c.setFillColor(fill)
-        c.setLineWidth(1.1)
-        c.roundRect(cx-k*w/2,cy-k*h/2,k*w,k*h,k*r,stroke=1,fill=1)
-        text(cx,cy+7 if y == src['row_y'][0] else cy-3,label,10,color,True)
-    dim(x0,yt+12,xr,yt+12,W)
-    dim(x0-17,y0,x0-17,yt,H)
-    for x in (x0,xr):
-        line(x,yt-8,x,yt+17)
-    for y in (y0,yt):
-        line(x0-22,y,x0+8,y)
-    sy = yt-k*src['row_y'][0]
-    c.setDash(6,3)
-    line(x0-25,sy,xr+10,sy,amber)
-    c.setDash()
-    for xx in (x0-32,xr+16):
-        text(xx,sy-3,'A',11,amber,True)
-    text((x0+xr)/2,28,'正面俯视   /   提手朝下',10,gray,True)
-    x = 462
-    text(x,496,'加工轮廓与切深',15)
-    text(x,469,f'{POCKET}    正面平底盲槽，深 {DEPTH}，保留 {MID}',12,green)
-    text(x,439,f'传感器   {len(UP)} 处    {UP[0][2]} × {UP[0][3]}    R{UP[0][4]}')
-    text(x,397,f'{HANDLE}    提手贯穿     {GRIP[2]} × {GRIP[3]}    R{GRIP[4]}',11,amber)
-    text(x,373,f'{PROFILE}    外轮廓切通     四角 R{EDGE[4]}',11)
-    line(x,354,805,354)
-    text(x,326,'中心坐标   /   正面左上角起算，向右 X，向下 Y',12)
-    text(x,301,f"列 X    {'   /   '.join(map(str,src['col_x']))}")
-    text(x,280,f"排 Y    {'   /   '.join(map(str,src['row_y']))}")
-    text(x,259,f'提手 ({GRIP[0]}, {GRIP[1]})')
-    line(x,240,805,240)
-    text(x,210,'A—A   横剖面',14)
-    text(625,210,'整块材料，厚度方向放大',10,gray)
-    left, bottom, scale, kz = 480, 99, 292/W, 4
-    right, top, floor = left+W*scale, bottom+T*kz, bottom+MID*kz
-    p = c.beginPath()
-    p.moveTo(left,bottom)
-    p.lineTo(left,top)
-    for cx,cy,w,h,r in sorted(UP):
-        if cy == src['row_y'][0]:
-            a,b = left+(cx-w/2)*scale,left+(cx+w/2)*scale
-            w0 = INSET*scale
-            p.lineTo(a,top)
-            p.arcTo(a, floor, a+2*w0, 2*top-floor, 180, 90)
-            p.lineTo(b-w0,floor)
-            p.arcTo(b-2*w0, floor, b, 2*top-floor, 270, 90)
-    p.lineTo(right,top)
-    p.lineTo(right,bottom)
-    p.close()
-    c.setFillColor('#D8F2EA')
-    c.setStrokeColor(ink)
-    c.setLineWidth(1)
-    c.drawPath(p,stroke=1,fill=1)
-    dim(left-10,bottom,left-10,top,T)
-    line(b,floor,right+33,floor)
-    line(right,top,right+33,top)
-    line(right,bottom,right+33,bottom)
-    dim(right+29,floor,right+29,top,DEPTH)
-    dim(right+29,bottom,right+29,floor,MID)
-    text(x,66,f'内壁椭圆过渡，高 {DEPTH}，每侧内收 {INSET}。提手双面 R{RADIUS}。详见第 2 页。',11,green)
-    text(x,30,'单位 mm   /   示意比例   /   按标注尺寸及 STEP 加工',10,gray)
-    c.showPage()
-    text(35,548,'槽底与提手局部剖面',21)
-    text(585,549,'12P_V1   /   整块 EVA   /   单位 mm',12)
-    line(35,531,805,531,ink,1.2)
-    text(40,491,'整周椭圆圆角',16,green)
-    text(40,460,'槽口保持原尺寸，曲面从槽口起。',12)
-    text(40,436,'高 8 mm，每侧向内收 2 mm，与平底相切。',12)
-    text(40,390,'传感器槽   × 12',13)
-    text(40,365,f'槽口 {UP[0][2]} × {UP[0][3]}   R{UP[0][4]}     平底 {UP[0][2]-2*INSET} × {UP[0][3]-2*INSET}   R{UP[0][4]-INSET}',11)
-    text(40,258,'提手孔双面圆角',16,green)
-    text(40,230,'贯穿净孔 74 × 23，平面转角 R11。',11)
-    text(40,207,'正反面孔沿均为 R2，直壁高 14。',11)
-    text(40,152,'加工基准',13)
-    text(40,127,'DXF 给出槽口和提手净孔。内壁曲面及提手',11)
-    text(40,105,'圆角按 STEP 成形，仅提手和外形切通。',11)
-    text(40,52,'绿色为整块 EVA，橙线为椭圆轮廓。',11,green)
-    def fill_path(path):
-        c.setFillColor('#D8F2EA')
-        c.setStrokeColor(ink)
-        c.setLineWidth(1.25)
-        c.drawPath(path,stroke=1,fill=1)
-    p=c.beginPath()
-    p.moveTo(391,496)
-    p.lineTo(515,496)
-    p.arcTo(515,304,611,688,180,90)
-    p.lineTo(716,304)
-    p.lineTo(716,266)
-    p.lineTo(391,266)
-    p.close()
-    fill_path(p)
-    c.setStrokeColor(amber)
-    c.setLineWidth(2)
-    c.arc(515,304,611,688,180,90)
-    text(425,393,'EVA',16,green)
-    text(593,449,'槽内',14)
-    line(515,496,801,496)
-    line(716,304,801,304)
-    dim(796,304,796,496,DEPTH)
-    line(515,496,515,276)
-    line(563,304,563,276)
-    dim(515,278,563,278,INSET)
-    line(532,350,602,388,amber,1)
-    text(604,388,'四分之一椭圆',12,amber)
-    text(594,281,'平底   Z = 10',11,green)
-    line(389,243,805,243)
-    p=c.beginPath()
-    p.moveTo(391,213)
-    p.lineTo(497,213)
-    p.curveTo(506.94,213,515,204.94,515,195)
-    p.lineTo(515,69)
-    p.curveTo(515,59.06,506.94,51,497,51)
-    p.lineTo(391,51)
-    p.close()
-    fill_path(p)
-    text(425,128,'EVA',16,green)
-    text(562,128,'提手孔',14)
-    for y,v in [(208,189),(56,75)]:
-        line(510,y,570,v,amber,1)
-        text(577,v-4,'R2',12,amber)
-    line(497,213,801,213)
-    line(497,51,801,51)
-    dim(796,51,796,213,T)
+    c.setTitle('双面 EVA 加工图')
+    sheet(c,F,True)
+    sheet(c,B,False)
     c.save()
 
-
-if __name__ == '__main__':
-    OUT.mkdir(parents=True, exist_ok=True)
-    model()
-    machining()
-    drawing()
-
-
+if __name__=='__main__':
+    create()

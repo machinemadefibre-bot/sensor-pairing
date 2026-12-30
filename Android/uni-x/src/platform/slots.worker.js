@@ -1,4 +1,4 @@
-import {createReader} from '../domain/scan.js'
+import {createReader,volumeLength} from '../domain/scan.js'
 
 self.addEventListener("messageerror",()=>self.postMessage(null))
 self.onmessage=({data:{module}})=>{
@@ -19,7 +19,7 @@ function scan({C,setMarkers,readSlots,put},{mold,targets,width,left,first,rows,m
       return
     }
     new Float64Array(C.memory.buffer,C.slot_matrix(),9).set(matrix)
-    new Float64Array(C.memory.buffer,C.slot_volume(),55).set(volume)
+    new Float64Array(C.memory.buffer,C.slot_volume(),volumeLength).set(volume)
     self.postMessage(readSlots(mold,targets))
   }finally{C.release_photo()}
 }

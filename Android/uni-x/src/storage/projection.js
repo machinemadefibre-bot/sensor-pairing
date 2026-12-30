@@ -112,7 +112,7 @@ function workValues(item) {
 
 function template(run, entry, version, catalog) {
   const r = entry.row
-  if (r.mode == null) return null
+  if (r.layout || r.mode == null) return null
   const base = catalog(version).t_point_template[r.mode]
   if (!entry.locked || !r.config || !Object.keys(r.config).length) return base.template_id
   const map = {...base.slot_mapping_json}

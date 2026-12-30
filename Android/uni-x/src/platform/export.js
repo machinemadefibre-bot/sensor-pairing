@@ -62,7 +62,8 @@ function render(C, data, format) {
   const values = []
   for (const p of points) {
     const c = byId.get(p.cabinet_id)
-    values.push(c.cabinet_no,c.cabinet_name,p.slot_code,p.point_name,p.phase,p.device_id,
+    const position=p.face?[p.position,p.part].join(" · "):p.point_name
+    values.push(p.cabinet_no??c.cabinet_no,c.cabinet_name,p.slot_code,position,p.phase,p.device_id,
       labels.get(p.device_type) ?? p.device_type,c.collector_id,p.reg_addr,p.warn_temp,p.alarm_temp)
   }
   const first = sheet(0,values)
@@ -73,20 +74,31 @@ function render(C, data, format) {
   const room = new Map(rooms.map(r => [r.room_id,r]))
   const templates = new Map(data.t_point_template.map(t => [templateKey(t),t.template_name]))
   const location = new Map()
+  const byReceiver = new Map()
+  for(const point of points)if(point.cabinet_no){
+    if(!byReceiver.has(point.cabinet_id))byReceiver.set(point.cabinet_id,new Map())
+    const cabinets=byReceiver.get(point.cabinet_id)
+    cabinets.set(point.cabinet_no,(cabinets.get(point.cabinet_no)??0)+Number(point.installed??(!point.skipped&&point.slot_order<=byId.get(point.cabinet_id).installed)))
+  }
   values.length = 0
   for (const c of cabinets) {
     const r = room.get(c.room_id)
-    location.set(c.cabinet_id,[r.project_name,r.room_name,c.cabinet_no])
-    values.push(r.project_name,r.room_name,r.voltage_level,c.cabinet_no,c.cabinet_name,
-      c.cabinet_type,c.collector_id,c.comm_addr,c.base_addr,templates.get(templateKey(c)),c.installed)
+    const group=byReceiver.get(c.cabinet_id)
+    location.set(c.cabinet_id,[r.project_name,r.room_name,group?[...group.keys()].join("、"):c.cabinet_no])
+    for(const [number,installed] of group??[[c.cabinet_no,c.installed]]){
+      values.push(r.project_name,r.room_name,r.voltage_level,number,c.cabinet_name,
+        c.cabinet_type,c.collector_id,c.comm_addr,c.base_addr,templates.get(templateKey(c)),installed)
+    }
   }
   files[sheets[1]] = sheet(1,values)
   values.length = 0
   for (const e of data.t_operation_log)
     values.push(e.operator,e.operated_at,...location.get(e.cabinet_id),e.action,"","","","")
   for (const p of points) {
-    if (C.external_serialization_callerThread_x_int_function_result_includePoint_x(!!p.note,p.verify_mode === "整盘"))
-      values.push(p.operator,p.paired_at,...location.get(p.cabinet_id),plan.lock,p.slot_code,p.verify_mode,p.note,p.raw_code)
+    if (C.external_serialization_callerThread_x_int_function_result_includePoint_x(!!p.note,p.verify_mode === "整盘")){
+      const [project,room,cabinet]=location.get(p.cabinet_id)
+      values.push(p.operator,p.paired_at,project,room,p.cabinet_no??cabinet,plan.lock,p.slot_code,p.verify_mode,p.note,p.raw_code)
+    }
   }
   files[sheets[2]] = sheet(2,values)
   return [name,plan.mime,JSON.stringify(files)]

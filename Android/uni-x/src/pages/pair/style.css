@@ -334,3 +334,21 @@
 @media (prefers-reduced-motion:reduce){
   .workspace button::after,.workspace .tool::after,.workspace .line::after,.workspace .cell::after{transition:none}
 }
+
+.templates{min-width:0}
+.changeover{gap:16px;min-height:180px}
+@media(prefers-reduced-motion:no-preference){
+  .changeover,.trayScroll{animation:trayIn .18s ease-out}
+}
+@keyframes trayIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.trayScroll{overflow-x:auto;max-width:100%;flex:1 0 auto}
+.placement{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.placement.back{grid-template-columns:repeat(8,minmax(0,1fr));min-width:544px}
+.placement.legacy{grid-template-columns:repeat(3,minmax(0,1fr))}
+.placement .phase,.place{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.placement .phase{font-size:14px;height:28px}
+.place{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:76px;padding:4px 2px;line-height:1.25;font-size:13px;text-align:center}
+.place .placeSlot{font-weight:600;color:var(--main);font-size:14px}
+.place.unused .placeSlot{color:var(--muted);opacity:.55;font-weight:400}
+.place .piece{font-size:15px;font-weight:600}
+.home .cameraButton[disabled]{opacity:.55}

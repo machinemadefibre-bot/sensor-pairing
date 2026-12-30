@@ -1,6 +1,6 @@
 # Android 配对端
 
-Android 2.0.20（65），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，点「确认配对」后按柜和逻辑点位保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+Android 2.1.1（70），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
 
 ## 代码入口
 
@@ -9,7 +9,7 @@ Android 2.0.20（65），包名 `net.chint.testsensorpairing`，最低 API 26，
 | 宿主 | [Main.java](app/Main.java) 加载 WebView 并提供文件接口。`LiveCamera.java` 采集画面，`CodeTrack.java` 逐帧匹配已读码的位置，`DatabaseFile.java` 写台账。 |
 | 页面 | [station.uts](uni-x/src/pages/pair/station.uts) 调度配对流程。[defaults.json](uni-x/src/domain/defaults.json) 定义模具、槽位、模板和码制。 |
 | 扫码 | [scan.worker.js](uni-x/src/platform/scan.worker.js) 接收灰度帧或照片，[scan.js](uni-x/src/domain/scan.js) 调用 `engine/vision.c`。[slots.js](uni-x/src/platform/slots.js) 在定位复核期间并行读取槽位，复核通过后才采用结果。`registration.c` 拟合轨迹，`live.c` 判断跟踪和跨帧冲突。 |
-| 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。第二盘物理 A1 对应逻辑 A5。 |
+| 配对 | [pairing.js](uni-x/src/domain/pairing.js) 绑定内核，`engine/pairing.c` 校验柜号、跨盘、重试、点位和地址。[placement.js](uni-x/src/domain/placement.js) 按柜和相别分盘，[receiver.js](uni-x/src/domain/receiver.js) 汇总逐点读数与冲突。 |
 | 台账 | [storage/index.js](uni-x/src/storage/index.js) 管理 SQL 事务与恢复。`engine/storage.c` 判断提交和回执，编码差量页与 CRC。详见[存储格式](数据存储.md)。 |
 | 导出 | [export.js](uni-x/src/platform/export.js) 整理字段并序列化 JSON。`engine/workbook.c` 输出文件名、CSV 和 OOXML 工作表。 |
 
@@ -27,6 +27,6 @@ node validation/data-check.mjs
 
 [build.ps1](build.ps1) 编译 H5，再由 [build.py](build.py) 编译 WASM 和 Java，打包、签名、验签并检查对齐。默认输出 `../交付/传感器配对.apk`，可用 `PAIR_APK` 改路径。`PAIR_KEYSTORE` 指定签名库，默认 `$HOME/.android/thermopair-v1.p12`，缺失时自动创建。`-AssetsOnly` 复用已编译的 H5 和 WASM。
 
-按[根目录说明](../README.md#从源码构建)生成 AH01 样图，安装 Playwright、Sharp 和 Chrome 后运行 `node validation/smoke.cjs`。`PAIR_SAMPLE` 可指定带同名 TXT 清单的 PNG，`PAIR_WEB` 可指向解压 APK 的 `assets` 目录，`RECOVERY=1` 启用失败照片恢复回放。
+旧版 AH01 回放使用历史配置，安装 Playwright、Sharp 和 Chrome 后运行 `node validation/smoke.cjs`。`PAIR_SAMPLE` 可指定带同名 TXT 清单的 PNG，`PAIR_WEB` 可指向解压 APK 的 `assets` 目录，`RECOVERY=1` 启用失败照片恢复回放。
 
 CBMC 检查入口包括[槽位映射](validation/proof.c)、[跨帧状态转换](validation/tray/live-proof.c)和[台账提交与差量偏移](validation/data-proof.py)。

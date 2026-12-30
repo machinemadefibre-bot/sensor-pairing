@@ -8,7 +8,7 @@ dist=home/"uni-x/dist/build/h5"
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 def inventory(files):
-    return {p.relative_to(home).as_posix():sha(p.read_bytes()) for p in sorted(files) if p.is_file()}
+    return {p.relative_to(home).as_posix():sha(p.read_bytes()) for p in sorted(files) if p.is_file() and "__pycache__" not in p.parts}
 
 with zipfile.ZipFile(archive) as apk:
     payload={p.relative_to(dist).as_posix():p.read_bytes() for p in dist.rglob("*") if p.is_file()}

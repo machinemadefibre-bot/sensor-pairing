@@ -36,29 +36,49 @@
         </view>
       </view>
       <view class="row cabinetActions">
-        <button class="row inlineAction grow" data-go="manual" aria-label="手动录入" @click="act('manual')">
-          <image :src="icon('edit')" class="icon"/><text class="cabinetName">{{s.form.name||'手动录入'}}</text>
-        </button>
-        <button class="row inlineAction" data-go="asset" @click="shoot('asset',false)"><image :src="icon('qr')" class="icon"/><text>扫描柜门码</text></button>
+        <button class="row inlineAction grow" data-go="homeImport" @click="act('import')"><image :src="icon('import')" class="icon"/><text>导入点表</text></button>
+        <picker v-if="tray&&!s.changeover" :range="filters" :value="filters.indexOf(s.filter||'全部柜号')" @change="filterCabinet(Number($event.detail.value))">
+          <view class="row inlineAction"><text>{{s.filter||'全部柜号'}}</text><view class="chevron"></view></view>
+        </picker>
+        <button v-else-if="!tray" class="row inlineAction" data-go="manual" @click="act('manual')"><image :src="icon('edit')" class="icon"/><text>手动录入</text></button>
       </view>
       <view class="column templates">
         <view class="row rowTitle">
-          <text class="section grow">点数模板</text>
-          <button class="plain row customize" :data-go="s.screen=='home'?'config':null" @click="act('settings')"><image :src="icon('settings')" class="icon"/><text>自定义</text></button>
+          <text class="section grow">摆放指南</text>
+          <button v-if="s.form.cabinet" class="plain row customize" :data-go="s.screen=='home'?'config':null" @click="act('settings')"><image :src="icon('settings')" class="icon"/><text>设置</text></button>
         </view>
-        <view class="plans" role="radiogroup" aria-label="点数模板">
-          <button v-for="group in s.plans" :key="group.count" class="plan row" :class="s.pointCount==group.count?'chosen':''" role="radio"
-            :aria-checked="s.pointCount==group.count" :data-go="'count:'+group.count" @click="selectCount(group)">
-            <view class="row planCount"><text class="planLabel">{{group.count}}<text class="planUnit">点</text></text><view v-if="group.variants.length>1" class="chevron"></view></view>
-            <view class="radio"><view v-if="s.pointCount==group.count" class="tick"></view></view>
-          </button>
+        <view v-if="tray" class="row space compact"><text class="label">{{tray.title}}</text><text class="muted">{{s.pass+1}} / {{s.trays.length}}</text></view>
+        <view v-if="s.changeover" class="center grow changeover">
+          <text class="ok">✓ 本盘已处理</text>
+          <text class="heading">{{s.changeover=='翻面'?'请将托盘翻面':'准备下一盘'}}</text>
         </view>
+        <view v-else-if="tray" :key="'face-'+tray.pass" class="trayScroll">
+          <view class="placement" :class="tray.face">
+            <view v-for="(a,k) in headings" :key="'h'+k" class="phase"><view v-if="k%4!==3" class="lamp" :class="['yellow','green','red'][k%4]"></view><text>{{a}}</text></view>
+            <view v-for="c in tray.cells" :key="c.j" class="place" :class="!c.i||s.filter&&c.cabinet!==s.filter?'unused':''">
+              <text class="placeSlot">{{c.physical}}</text>
+              <template v-if="c.i&&(!s.filter||s.filter===c.cabinet)">
+                <text class="piece">{{c.part}}</text>
+                <text>{{c.cabinet}}</text>
+                <text>{{c.position}}</text>
+                <text v-if="c.j%4===0">{{c.phase==='N'?'N相':c.phase}}</text>
+              </template>
+            </view>
+          </view>
+        </view>
+        <view v-else-if="s.form.cabinet" class="placement legacy">
+          <view v-for="c in s.flat" :key="c.i" class="place"><text class="placeSlot">{{c.slot}}</text><text>{{c.type}}</text><text>{{c.label}}</text></view>
+        </view>
+        <view v-else class="center grow"><image :src="icon('import')" class="icon"/></view>
       </view>
       <button v-if="s.failedCount" class="plain failures" data-go="failures" @click="act('failure')">未识别照片　{{s.failedCount}}</button>
       <view class="row foot">
-        <button v-if="s.ready" class="primary cameraButton grow" data-go="verify" @click="act('resume')">继续核验</button>
-        <button v-else class="primary cameraButton grow" data-go="photo" @click="shoot('all',false)"><image src="/static/qr-day.svg" class="scanIcon"/><text>{{ s.pass==1?'扫描第二盘':'实时扫码' }}</text></button>
-        <view v-if="!s.ready||s.retakePasses.length" data-go="album" class="tool album" aria-label="相册选图" @click="shoot('all',true)"><image class="icon" :src="icon('album')"/></view>
+        <button v-if="s.changeover" class="primary cameraButton grow" data-go="cleared" @click="act('cleared')">{{s.changeover=='翻面'?'已翻面，继续':'开始摆下一盘'}}</button>
+        <button v-else-if="s.installing" class="primary cameraButton grow" data-go="continueInstall" @click="act('resume')">继续安装</button>
+        <button v-else-if="s.ready" class="primary cameraButton grow" data-go="verify" @click="act('resume')">继续核验</button>
+        <button v-else-if="s.form.cabinet" class="primary cameraButton grow" data-go="photo" @click="shoot('all',false)"><image src="/static/qr-day.svg" class="scanIcon"/><text>{{ tray?'扫描'+tray.title:s.pass==1?'扫描第二盘':'实时扫码' }}</text></button>
+        <button v-else class="primary cameraButton grow" @click="toggle('cabinet')">选择收发器</button>
+        <view v-if="s.form.cabinet&&!s.installing&&!s.changeover&&(!s.ready||s.retakePasses.length)" data-go="album" class="tool album" aria-label="相册选图" @click="shoot('all',true)"><image class="icon" :src="icon('album')"/></view>
       </view>
     </view>
     <template v-for="page in destinations" :key="page">
@@ -72,7 +92,7 @@
         <view v-if="page=='verify'&&s.complete&&!s.correcting" class="tool" :data-go="page==s.screen?'config':null" aria-label="自定义点位" @click="act('settings')"><image class="icon" src="/static/settings-day.svg"/></view>
         <view v-if="page=='verify'&&s.retakePasses.length" class="row retakes">
           <button v-for="pass in s.retakePasses" :key="pass" class="plain topAction" :class="s.multiPass?'passRetake':''"
-            :data-go="s.multiPass?'retake:'+pass:'retake'" @click="act('retake',pass)">{{s.multiPass?(pass?'重扫第2盘':'重扫第1盘'):'重扫'}}</button>
+            :data-go="s.multiPass?'retake:'+pass:'retake'" @click="act('retake',pass)">{{tray?'重扫'+s.trays[pass].title:s.multiPass?(pass?'重扫第2盘':'重扫第1盘'):'重扫'}}</button>
         </view>
         <view v-if="page=='ledger'" class="tool" data-go="import" aria-label="导入柜体或配置" @click="act('import')"><image class="icon" src="/static/import.svg"/></view>
         <view v-if="page=='details'" class="tool" data-go="correct" aria-label="更正配对" @click="act('correct')"><image class="icon" src="/static/edit-day.svg"/></view>
@@ -87,14 +107,20 @@
             <image v-for="(f,i) in s.photos" :key="f" class="photo" :src="'/'+f" mode="aspectFill" @click="act('preview',i)"/>
           </view>
         </view>
-        <view class="row space line" data-go="check:0" @click="check(s.gw)">
+        <view v-if="tray" class="entries">
+          <view class="row space line" v-for="c in reviewed" :key="c.i" :data-go="'check:'+c.i" @click="check(c)">
+            <view class="grow"><text class="label">{{s.trays[c.pass].title}} · {{c.physical}}</text><text class="muted">{{c.name}}</text></view>
+            <text :class="c.style">{{c.result}}</text>
+          </view>
+        </view>
+        <view v-else class="row space line" data-go="check:0" @click="check(s.gw)">
           <text class="label">采集器</text>
           <view class="column">
             <text class="large" :class="s.gw.style">{{s.gw.status==0?s.gw.id:s.gw.result}}</text>
             <text v-if="s.gw.mismatch" class="bad">{{s.gw.mismatch}}</text>
           </view>
         </view>
-        <view class="measurements">
+        <view v-if="!tray" class="measurements">
           <view class="row phases">
             <view class="axis"></view>
             <view class="phase" v-for="(axis,k) in s.axes" :key="k"><view v-if="axis.color" class="lamp" :class="axis.color"></view><text>{{axis.name?axis.name+' 相':''}}</text></view>
@@ -118,7 +144,8 @@
         </view>
         <view class="grow"></view>
         <view class="row foot"><button class="plain" data-go="swap" @click="act('swap')">互换</button>
-          <button v-if="s.nextPass" class="primary grow" data-go="second" @click="act('second')">扫描第二盘</button>
+          <button v-if="tray&&s.nextPass" class="primary grow" data-go="confirm" @click="act('confirm')">确认配对</button>
+          <button v-else-if="s.nextPass" class="primary grow" data-go="second" @click="act('second')">{{tray?'下一盘':'扫描第二盘'}}</button>
           <button v-else-if="!s.complete" class="primary grow" data-go="resolve" @click="act('resolve')">核验异常</button>
           <button v-else-if="s.correcting" class="primary grow" data-go="cancelEdit" @click="act('back')">返回点表</button>
           <button v-else class="primary grow" data-go="confirm" @click="act('confirm')">确认配对</button></view>
@@ -153,22 +180,22 @@
           <text class="huge">{{s.record.points.length-1}}</text>
           <text class="heading">{{s.record.installed==s.record.points.length-1?'安装完成':'配对完成'}}</text>
           <text class="label">{{s.record.points[0].id}}</text>
-          <button v-if="s.record.installed<s.record.points.length-1" class="plain" :data-go="page==s.screen?'guide':null" @click="act('guide')">{{s.record.installed?'继续安装':'安装引导'}}　{{s.record.installed}} / {{s.record.points.length-1}}</button>
+          <button v-if="!s.record.receiver&&s.record.installed<s.record.points.length-1" class="plain" :data-go="page==s.screen?'guide':null" @click="act('guide')">{{s.record.installed?'继续安装':'安装引导'}}　{{s.record.installed}} / {{s.record.points.length-1}}</button>
         </view>
         <view class="row space line" data-go="details" @click="act('details')">
           <text class="label">查看点表</text><image class="icon" :src="icon('next')"/>
         </view>
         <view class="row foot">
           <button :data-go="page==s.screen?'export':null" class="secondary grow" @click="act('export')">导出</button>
-          <button class="primary grow" data-go="next" @click="act('next')">下一柜</button>
+          <button class="primary grow" data-go="next" @click="act('next')">{{s.record.receiver?'下一收发器':'下一柜'}}</button>
         </view>
       </view>
       <view v-else-if="page=='guide'" class="grow column guide">
         <view class="progress"><view class="meter" :style="{width:(s.record.installed*100/(s.record.points.length-1))+'%'}"></view></view>
         <view class="grow center">
-          <text class="label">{{s.record.cabinet}}{{s.record.photos.length>1?(s.take.pass?' · 第二盘':' · 第一盘'):''}}</text>
+          <text class="label">{{s.take.cabinet||s.record.cabinet}}{{s.take.face?(s.take.face=='back'?' · 背面':' · 正面'):''}}{{s.record.photos.length>1?' · 第'+(s.take.pass+1)+'盘':''}}</text>
           <text class="huge">{{s.take.physical}}</text>
-          <text class="heading">{{s.take.name}}</text>
+          <text class="heading">{{s.take.position?s.take.position+" · "+(s.take.phase=="环境温度"?s.take.phase:s.take.phase+"相")+" · "+s.take.part:s.take.name}}</text>
           <text class="large">{{s.take.id}}</text>
         </view>
         <view class="column actions">
@@ -200,34 +227,12 @@
     <view v-if="s.modal!=''&&s.modal!='select'" class="scrim" @click="act('hide')">
       <view class="sheet" :data-modal="s.modal" role="dialog" aria-modal="true" @click.stop>
         <view class="grip"></view>
-        <view v-if="s.modal=='variants'" class="column">
-          <view class="row space">
-            <text class="heading">{{s.variantGroup.count}} 点模板</text>
-            <button class="plain" data-go="variantCancel" @click="act('hide')">取消</button>
-          </view>
-          <view class="variants" role="radiogroup" :aria-label="s.variantGroup.count+' 点模板'">
-            <button v-for="p in s.variantGroup.variants" :key="p.index" class="variant" :class="s.plan==p.index?'chosen':''"
-              role="radio" :aria-checked="s.plan==p.index" :data-go="'plan:'+p.index" @click="changePlan(p.index)">
-              <view class="row space">
-                <text v-if="p.parts.length==1" class="optionValue grow">{{p.parts[0].label}} {{p.parts[0].count}} 点</text>
-                <text v-else class="variantName grow">{{p.name}}</text>
-                <view class="radio"><view v-if="s.plan==p.index" class="tick"></view></view>
-              </view>
-              <view v-if="p.parts.length>1" class="variantParts">
-                <view v-for="part in p.parts" :key="part.label" class="row part">
-                  <text class="partLabel">{{part.label}}</text>
-                  <text class="partCount">{{part.count}} 点</text>
-                </view>
-              </view>
-            </button>
-          </view>
-        </view>
-        <view v-else-if="s.modal=='manual'" class="column">
+        <view v-if="s.modal=='manual'" class="column">
           <text class="heading">手动录入</text>
           <view class="formline"><text class="muted">项目</text><input id="project" class="input" v-model="s.edit.project" :maxlength="-1" @input="clearBelow('project')"/></view>
           <view class="formline"><text class="muted">配电室</text><input id="room" class="input" v-model="s.edit.room" :maxlength="-1" @input="clearBelow('room')"/></view>
           <view class="row fields">
-            <view class="field"><text class="muted">柜号</text><input id="cabinet" class="input" v-model="s.edit.cabinet" :maxlength="-1" @input="clearBelow('cabinet')"/></view>
+            <view class="field"><text class="muted">收发器编号</text><input id="cabinet" class="input" v-model="s.edit.cabinet" :maxlength="-1" @input="clearBelow('cabinet')"/></view>
             <view class="field"><text class="muted">柜名</text><input id="cabname" class="input" v-model="s.edit.name" :maxlength="-1" @confirm="act('manualSave')"/></view>
           </view>
           <view class="row foot">
@@ -257,17 +262,17 @@
           </view>
         </view>
         <view v-else-if="s.modal=='settings'" class="column">
-          <text class="heading">自定义点位</text>
+          <text class="heading">{{tray?'收发器设置':'自定义点位'}}</text>
           <view class="row fields">
             <view class="field"><text class="muted">调试人</text><input class="input" v-model="s.operator"/></view>
             <view class="field"><text class="muted">首寄存器</text><input class="input" type="number" v-model="s.base"/></view>
           </view>
           <view class="row fields">
-            <view class="field"><text class="muted">柜型</text><input id="cabinet_type" class="input" v-model="s.cabinet_type"/></view>
+            <view v-if="!tray" class="field"><text class="muted">柜型</text><input id="cabinet_type" class="input" v-model="s.cabinet_type"/></view>
             <view class="field"><text class="muted">通信地址</text><input id="comm_addr" class="input" v-model="s.comm_addr"/></view>
           </view>
           <view class="formline"><text class="muted">电压等级</text><input id="voltage_level" class="input" v-model="s.voltage_level"/></view>
-          <view class="entries">
+          <view v-if="!tray" class="entries">
             <view v-for="c in s.flat" :key="c.i" class="row line tunePoint" :data-go="'tune:'+c.i" @click="tune(c)">
               <text class="label grow">{{c.slot}}　{{c.name}}</text><text class="muted">{{c.type}}</text>
               <image class="icon" :src="icon('edit')"/>
@@ -303,6 +308,13 @@
             <button class="secondary" data-go="skipGuide" @click="act('skipGuide')">跳过安装引导</button>
           </view>
         </view>
+        <view v-else-if="s.modal=='skipTray'" class="column">
+          <text class="heading">跳过本盘安装引导？</text>
+          <view class="row foot">
+            <button class="secondary grow" @click="act('resume')">返回</button>
+            <button class="primary grow" data-go="handled" @click="act('handled')">确认本盘已处理</button>
+          </view>
+        </view>
         <view v-else-if="s.modal=='installation'" class="column">
           <view class="row space">
             <text class="heading grow">{{s.take.slot}}　{{s.take.name}}</text>
@@ -313,7 +325,7 @@
         </view>
         <view v-else-if="s.modal=='installRemove'" class="column">
           <text class="heading">移除原图并标记无法拍摄？</text>
-          <text class="label">{{s.record.cabinet}}　{{s.take.slot}}　{{s.take.id}}</text>
+          <text class="label">{{s.take.cabinet||s.record.cabinet}}　{{s.take.slot}}　{{s.take.id}}</text>
           <view class="row foot">
             <button class="secondary grow" @click="act('hide')">取消</button>
             <button class="plain bad grow" data-go="installConfirm" @click="act('installConfirm')">确认移除</button>
@@ -321,7 +333,7 @@
         </view>
         <view v-else-if="s.modal=='installReview'" class="column">
           <view class="row space">
-            <text class="label grow">{{s.record.cabinet}}　{{s.take.slot}}　{{s.take.name}}</text>
+            <text class="label grow">{{s.take.cabinet||s.record.cabinet}}　{{s.take.slot}}　{{s.take.name}}</text>
             <button class="plain" data-go="installCancel" @click="act('hide')">取消</button>
           </view>
           <image class="preview" mode="aspectFit" :src="'/'+s.image" @error="s.imageFailed=true"/>
@@ -400,7 +412,7 @@
           </view>
           <view class="row foot">
             <button class="plain" data-go="queueCancel" @click="act('hide')">取消</button>
-            <button class="secondary grow" data-go="queueRemove" :disabled="!s.queueSelected.length" @click="act('queueRemove')">移除 {{s.queueSelected.length}} 柜</button>
+            <button class="secondary grow" data-go="queueRemove" :disabled="!s.queueSelected.length" @click="act('queueRemove')">移除 {{s.queueSelected.length}} 项</button>
           </view>
         </view>
         <view v-else-if="s.modal=='queueConfirm'" class="column">
@@ -412,8 +424,8 @@
         </view>
         <view v-else-if="s.modal=='bluetooth'" class="column">
           <view class="row space">
-            <text class="heading">{{s.btRoom?s.btRoom.room:'选择柜号'}}</text>
-            <text class="muted">已选 {{s.btSelected.length}} 柜</text>
+            <text class="heading">{{s.btRoom?s.btRoom.room:'选择配对记录'}}</text>
+            <text class="muted">已选 {{s.btSelected.length}} 项</text>
             <button v-if="s.btRoom" class="plain" data-go="btAll" :disabled="s.btSending" @click="act('btAll')">{{s.btSelected.length==s.btIds.length?'清空':'全选本室'}}</button>
           </view>
           <view class="btList">
@@ -430,7 +442,7 @@
           </view>
         </view>
         <view v-else-if="s.modal=='export'" class="column">
-          <text class="heading">{{s.batch?s.form.room+' · 整站点表':'单柜点表'}}</text>
+          <text class="heading">{{s.batch?s.form.room+' · 整站点表':s.record.receiver?'收发器点表':'单柜点表'}}</text>
           <view class="row space line" v-for="(name,i) in formats" :key="name" :data-go="'write:'+i" @click="act('write',i)">
             <text class="label">{{name}}</text><image class="icon" :src="icon('export')"/>
           </view>
@@ -446,12 +458,14 @@ import {onMounted,computed,watch} from 'vue'
 import {Motion,fitMenu,fitLockSummary} from '../../platform/web.js'
 import {createStation,types,optionalTypes} from './station.uts'
 import InstallCapture from '../../components/InstallCapture.uvue'
-const {s,start,act,shoot,tune,check,changePlan,exchange,toggle,choose,bluetoothAvailable}=createStation()
-const locations=[{key:'project',title:'项目'},{key:'room',title:'配电室'},{key:'cabinet',title:'柜号'}]
-function selectCount(group:any){
-  if(group.variants.length==1){changePlan(group.variants[0].index);return}
-  s.variantGroup=group
-  s.modal='variants'
+const {s,start,act,shoot,tune,check,exchange,toggle,choose,bluetoothAvailable}=createStation()
+const locations=[{key:'project',title:'项目'},{key:'room',title:'配电室'},{key:'cabinet',title:'收发器编号'}]
+const tray=computed(()=>s.trays[s.pass])
+const filters=computed(()=>["全部柜号",...s.cabinetFilters])
+const reviewed=computed(()=>s.flat.filter((c:any)=>s.correcting||c.pass===s.pass))
+const headings=computed(()=>Array.from({length:tray.value?.mold.cols??0},(_,i)=>["A","B","C","N/环境"][i%4]))
+function filterCabinet(index:number){
+  s.filter=index?filters.value[index]:""
 }
 function clearBelow(field:string){
   if(field=='project')s.edit.room=''
@@ -461,7 +475,7 @@ function clearBelow(field:string){
 const formats=['Excel　.xlsx','CSV　.csv','JSON　.json']
 const destinations=['ledger','done','details','verify','guide']
 const stack=computed(()=>{
-  if(s.screen=='guide')return ['ledger','done','guide']
+  if(s.screen=='guide')return s.installing?['guide']:['ledger','done','guide']
   if(s.screen=='verify'&&!s.correcting)return ['verify']
   return destinations.slice(0,destinations.indexOf(s.screen)+1)
 })

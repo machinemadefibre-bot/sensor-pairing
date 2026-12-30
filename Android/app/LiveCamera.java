@@ -49,7 +49,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private final TextView caption;
     private final DisplayManager displays;
     private final Paint trayPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int slots;
+    private final int slots,face,trayWidth;
     private int reviewId,scanned;
     private final HandlerThread thread=new HandlerThread("Preview");
     private final Handler camera;
@@ -226,7 +226,9 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     LiveCamera(Main main,String tag,boolean single,int slots){
         super(main);
         this.main=main;this.tag=tag;this.single=single;
-        this.slots=slots | (15<<13);
+        face=slots>>>29;
+        trayWidth=face==0?430:460;
+        this.slots=slots | (15<<25);
         thread.start();camera=new Handler(thread.getLooper());
         displays=main.getSystemService(DisplayManager.class);
         setOrientation(VERTICAL);setKeepScreenOn(true);setClickable(true);
@@ -469,7 +471,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
         Camera.Parameters p=lens.getParameters();
         Camera.Size size=Collections.max(p.getSupportedPreviewSizes(),Comparator
             .<Camera.Size>comparingDouble(s->Math.min(Math.min(s.width,s.height),
-                Math.max(s.width,s.height)*(single?1.:430./512.)))
+                Math.max(s.width,s.height)*(single?1.:trayWidth/512.)))
             .thenComparingInt(s->-s.width*s.height));
         previewWidth=width=size.width;previewHeight=height=size.height;fieldRatio=1;
         p.setPreviewSize(width,height);
@@ -1227,26 +1229,32 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
     private void drawTray(Canvas canvas){
         int right=header.getRight()-dp(12),top=header.getTop()+lights.getTop()+dp(3);
         int available=area.getTop()+box.getTop()-dp(3)-top;
-        float scale=Math.min(Math.min(available,dp(128))/512f,(header.getWidth()*.5f-dp(12))/430f);
-        float beside=(right-header.getLeft()-lights.getRight())/430f;
+        float scale=Math.min(Math.min(available,dp(128))/512f,(header.getWidth()*.5f-dp(12))/(float)trayWidth);
+        float beside=(right-header.getLeft()-lights.getRight())/(float)trayWidth;
         float below=(available-lights.getHeight())/512f;
         if(below>beside)top+=lights.getHeight();
         scale=Math.min(scale,Math.max(beside,below));
         if(scale<=0)return;
         canvas.save();
-        canvas.translate(right-430*scale,top);
+        canvas.translate(right-trayWidth*scale,top);
         canvas.scale(scale,scale);
         trayPaint.setStyle(Paint.Style.STROKE);
         trayPaint.setColor(0xff505653);
         trayPaint.setStrokeWidth(Math.max(1/scale,3));
-        canvas.drawRoundRect(1,1,429,511,20,20,trayPaint);
+        canvas.drawRoundRect(1,1,trayWidth-1,511,20,20,trayPaint);
         trayPaint.setStrokeWidth(Math.max(dp(1)/scale,4));
 
-        for(int i=0;i<12;i++)cell(canvas,i+1,73+142*(i%3),85+114*(i/3),122,94);
-        cell(canvas,13,21,21,22,22);
-        cell(canvas,14,409,21,22,22);
-        cell(canvas,15,409,491,22,22);
-        cell(canvas,16,21,491,22,22);
+        if(face==2){
+            for(int i=0;i<24;i++)cell(canvas,i+1,30.5f+57*(i%8),106+150*(i/8),32,124);
+        }else if(face==1){
+            for(int i=0;i<16;i++)cell(canvas,i+1,59+114*(i%4),85+114*(i/4),94,94);
+        }else{
+            for(int i=0;i<12;i++)cell(canvas,i+1,73+142*(i%3),85+114*(i/3),122,94);
+        }
+        cell(canvas,25,21,21,22,22);
+        cell(canvas,26,trayWidth-21,21,22,22);
+        cell(canvas,27,trayWidth-21,491,22,22);
+        cell(canvas,28,21,491,22,22);
         canvas.restore();
     }
     private void cell(Canvas canvas,int i,float x,float y,float w,float h){
@@ -1320,7 +1328,7 @@ final class LiveCamera extends LinearLayout implements SurfaceHolder.Callback,Di
                 canvas.drawBitmap(still,null,bounds,paint);
                 canvas.restore();
             }else{
-                float k=single?1:430f/512,rw=Math.min(.88f*w,.88f*h*k),rh=rw/k;
+                float k=single?1:trayWidth/512f,rw=Math.min(.88f*w,.88f*h*k),rh=rw/k;
                 paint.setColor(0xbfffffff);paint.setStrokeWidth(dp(2));
                 for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
                     float x=(w+i*rw)/2,y=(h+j*rh)/2;

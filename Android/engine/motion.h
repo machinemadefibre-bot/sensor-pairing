@@ -1,9 +1,9 @@
-/* The frame owns 57 doubles. Two row-major homographies map old
+/* The frame owns 90 doubles. Two row-major homographies map old
    sensor pixels to new ones and tray mm to old pixels. The last
-   thirteen triples hold unique visual anchors in slot_hint order.
+   twenty-four triples hold unique visual anchors in slot_hint order.
    These coordinates select pixels only. They never become matches. */
 double *external_motion_workerThread_borrowed_double_functionPtr_result_acquireProjection_x(void) {
-    return int_motion_wrk_own_dbl_arr57_stat_projection_x;
+    return int_motion_wrk_own_dbl_arr90_stat_projection_x;
 }
 
 static file_vision_any_x_recPoint_val_als_point_x int_motion_wrk_project_point_x_x_point_px(
@@ -30,9 +30,9 @@ static file_vision_any_x_recPoint_val_als_point_x int_motion_wrk_predict_point_x
     int prm_motion_wrk_x_int_val_flag_isTray_x) {
     if (prm_motion_wrk_x_int_val_flag_isTray_x)
         prm_motion_wrk_x_point_val_in_position_x=int_motion_wrk_project_point_x_x_point_px(
-            int_motion_wrk_own_dbl_arr57_stat_projection_x+9,prm_motion_wrk_x_point_val_in_position_x);
+            int_motion_wrk_own_dbl_arr90_stat_projection_x+9,prm_motion_wrk_x_point_val_in_position_x);
     return int_motion_wrk_project_point_x_x_point_px(
-        int_motion_wrk_own_dbl_arr57_stat_projection_x,prm_motion_wrk_x_point_val_in_position_x);
+        int_motion_wrk_own_dbl_arr90_stat_projection_x,prm_motion_wrk_x_point_val_in_position_x);
 }
 
 /* Preserve all full-frame conflict checks. Rescue missing markers
@@ -50,11 +50,11 @@ static void int_motion_wrk_search_region_x_x_void_x(void) {
                 ext_binding_call_get_cornerBit_x_x_uint_bit(-1 - loc_motion_wrk_x_int_val_idx_reference_elem))
                 continue;
             loc_motion_wrk_x_point_val_stat_center_mm=int_vision_wrk_own_point_arr4_stat_metricCorner_mm[-1-loc_motion_wrk_x_int_val_idx_reference_elem];
-            loc_motion_wrk_x_dbl_val_len_radius_mm=20./sqrt(8.);
+            loc_motion_wrk_x_dbl_val_len_radius_mm=ext_tray_wrk_get_markerWidth_x_x_dbl_mm()/sqrt(8.);
         } else {
-            if (int_tray_wrk_own_detection_arr13_res_center_px[loc_motion_wrk_x_int_val_idx_reference_elem].fld_vision_wrk_x_dbl_val_dim_radius_x) continue;
+            if (int_tray_wrk_own_detection_arr24_res_center_px[loc_motion_wrk_x_int_val_idx_reference_elem].fld_vision_wrk_x_dbl_val_dim_radius_x) continue;
             const double *loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm=
-                int_motion_wrk_own_dbl_arr57_stat_projection_x+18+3*loc_motion_wrk_x_int_val_idx_reference_elem;
+                int_motion_wrk_own_dbl_arr90_stat_projection_x+18+3*loc_motion_wrk_x_int_val_idx_reference_elem;
             loc_motion_wrk_x_point_val_stat_center_mm=(file_vision_any_x_recPoint_val_als_point_x){
                 loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[0],loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[1]};
             loc_motion_wrk_x_dbl_val_len_radius_mm=loc_motion_wrk_bor_dbl_ptrC_in_anchor_mm[2];

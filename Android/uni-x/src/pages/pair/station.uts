@@ -1,3 +1,4 @@
+import {receiverReview,sensorReading} from '../../domain/receiver.js'
 import {reactive} from 'vue'
 // #ifdef WEB
 import {connect} from '../../platform/web.js'
@@ -19,7 +20,7 @@ function inRoom(a:any,b:any):boolean {return a.project==b.project&&a.room==b.roo
 function matches(a:any,b:any):boolean {return inRoom(a,b)&&a.cabinet==b.cabinet}
 function cabinetKey(r:any):string {return JSON.stringify([r.project,r.room,r.cabinet])}
 function cabinetValues(r:any):any {
-  return {name:r.name||"",cabinet_type:r.cabinet_type||"",comm_addr:r.comm_addr||"",
+  return {receiver:r.receiver||"",layout:r.layout?copy(r.layout):null,name:r.name||"",cabinet_type:r.cabinet_type||"",comm_addr:r.comm_addr||"",
     voltage_level:r.voltage_level||"",mode:r.mode??3,operator:r.operator||"",
     base:r.base??40001,config:copy(r.config||{})}
 }
@@ -32,7 +33,7 @@ export function createStation(adapters:any={}):any {
   const s:any=reactive({
     screen:"busy",modal:"",notice:"",busy:"载入中",dark:true,
     form:{project:"",room:"",name:"",cabinet:""},field:"",choices:[],base:"",operator:"",
-    plans:[],pointCount:0,variantGroup:{},cabinet_type:"",comm_addr:"",voltage_level:"",updateCounts:"",
+    trays:[],changeover:"",installing:false,filter:"",cabinetFilters:[],cabinet_type:"",comm_addr:"",voltage_level:"",updateCounts:"",
     plan:3,pass:0,ready:false,enabled:0,good:0,rows:[],flat:[],slots:[],gw:{},photos:[],
     multiPass:false,nextPass:false,retakePasses:[],
     edit:{},swap1:0,swap2:1,drag:-1,selection:-1,record:{},progress:0,
@@ -87,6 +88,12 @@ export function createStation(adapters:any={}):any {
     return true
   }
   function setCode(i:number,raw:string,manual:number,many:number,method:string):boolean{
+    if(d.layout){
+      const read=sensorReading(bridge,active,raw,manual,many)
+      if(!read)return false
+      d.points[i]={...d.points[i],raw,manual,amb:many,id:read.id,actual:read.actual,mode:method}
+      return true
+    }
     if(!assignCode(i,raw,manual,many))return false
     if(!d.points[i])d.points[i]={}
     const p=d.points[i]
@@ -119,22 +126,22 @@ export function createStation(adapters:any={}):any {
       active=revision==store.revision()?catalog:bridge.compileCatalog(store.catalog(revision))
       activeRevision=revision
     }
-    const groups=new Map()
-    active.plans.forEach((p:any,index:number)=>{
-      const group=groups.get(p.n)||{count:p.n,variants:[]}
-      const parts=new Map()
-      for(let i=1;i<=p.n;i++){
-        const custom=index==d.mode?d.config[i]:null
-        const label=custom?.type===0?"停用":custom?.label||p.settings[i].label
-        parts.set(label,{label,count:(parts.get(label)?.count||0)+1})
-      }
-      group.variants.push({index,name:p.name,parts:Array.from(parts.values())})
-      groups.set(p.n,group)
-    })
-    s.plans=Array.from(groups.values())
-    const plan=active.plans[d.mode]
-    s.pointCount=plan.n
     core.begin_pair()
+    s.changeover=""
+    s.installing=!!d.layout&&(d.stage=="locked"||d.stage=="install")
+    if(d.layout){
+      if(s.draftTitle!==d.receiver||s.form.room!==d.room||s.form.project!==d.project||s.pass!==d.pass)s.filter=""
+      Object.assign(s,receiverReview(d,db.records,bridge,active,s.correcting?record:null))
+      const current=s.trays[d.pass]
+      if(d.stage=="clear"){
+        const next=s.trays.find((t:any)=>!d.photos[t.pass])
+        if(next)s.changeover=current.face==next.face?"准备下一盘":"翻面"
+      }
+      s.cabinetFilters=Array.from(new Set(current.cells.filter((p:any)=>p.i).map((p:any)=>p.cabinet)))
+      return
+    }
+    s.trays=[];s.filter="";s.cabinetFilters=[]
+    const plan=active.plans[d.mode]
     const rows:any[]=[],flat:any[]=[],slots:number[]=[],names:string[]=[]
     for(let i=0;i<=plan.n;i++){
       const type=d.config[i]?.type
@@ -196,6 +203,11 @@ export function createStation(adapters:any={}):any {
   }
   function review(){refresh();show("verify")}
   function restore(resume:boolean=false){
+    if(d.layout&&(d.stage=="locked"||d.stage=="install")){
+      prepareHome()
+      trayGuide()
+      return
+    }
     if(d.stage!="verify"){home();return}
     review()
     if(resume&&(s.nextPass||s.complete))advance(false)
@@ -235,9 +247,11 @@ export function createStation(adapters:any={}):any {
   function options(field:string,scope:any){
     const result=new Map(),rows=directory()
     if(d.cabinet)rows.push(d)
+    const receivers=field=="cabinet"&&rows.some((other:any)=>other.receiver&&inRoom(other,scope))
     for(const row of rows){
       if(field!="project"&&row.project!=scope.project)continue
       if(field=="cabinet"&&row.room!=scope.room)continue
+      if(receivers&&!row.receiver)continue
       const value=row[field]
       if(!value||result.has(value)&&row!=d)continue
       const cabinet=field=="cabinet"
@@ -271,7 +285,7 @@ export function createStation(adapters:any={}):any {
       if(action==2)d=db.paused.splice(k,1)[0]
       else{
         const values=savedValues(form)
-        if(action==4){
+        if(action==4&&!values.layout&&!d.layout){
           const {mode,operator,base,config}=d
           Object.assign(values,{mode,operator,base,config})
         }
@@ -300,19 +314,8 @@ export function createStation(adapters:any={}):any {
   }
   function valid(scanning:boolean=false):boolean {
     const error=pairing.validateDraft(scanning,!!d.project,!!d.room,!!d.cabinet,registered(),s.enabled,s.multiPass)
-    if(error)say(["","请选择项目、配电室和柜号","柜号已配对，请查看台账","请启用测温点位"][error])
+    if(error)say(["","请选择项目、配电室和收发器","柜号已配对，请查看台账","请启用测温点位"][error])
     return !error
-  }
-  function changePlan(i:number){
-    if(d.mode!=i){
-      d.mode=i;d.config={};d.catalog_revision=null;d.stage="";d.pass=0;d.points=[];d.photos=[];d.events=[]
-      delete d.firstTray
-      delete d.doorTag
-      delete d.doorVersion
-      rememberCabinet()
-      persist()
-    }
-    home()
   }
   function settings(){
     s.operator=d.operator
@@ -324,7 +327,7 @@ export function createStation(adapters:any={}):any {
   }
   function saveSettings():boolean{
     if(!pairing.validField(!!s.base,Number(s.base))){say("请填写首寄存器");return false}
-    if(d.photos.length){
+    if(!d.layout&&d.photos.length){
       const error=trayError(d.doorTag,d.doorVersion,{cabinet:d.cabinet,cabinet_type:s.cabinet_type})
       if(error){say(error);return false}
     }
@@ -349,6 +352,7 @@ export function createStation(adapters:any={}):any {
   }
   function scanTargets(key:any):any{
     if(key!="all")return null
+    if(d.layout)return s.trays[d.pass].cells.filter((c:any)=>c.i).map(({i,j}:any)=>({i,j}))
     const targets:any[]=[]
     for(let j=1;j<=12;j++){
       const i=pairing.scanTarget(d.pass,j)
@@ -361,6 +365,14 @@ export function createStation(adapters:any={}):any {
     if(error)return {error}
     if(key=="asset")return cabinetFromCode(result.raw,bridge.readCabinet,directory(),d)
     if(typeof key=="number")return isDoorMarker(result.raw)?{error:"请扫描设备码"}:{form:d}
+    if(d.layout){
+      if(d.pass&&result.batch){
+        const saved=new Set(s.flat.filter((c:any)=>c.pass!==d.pass&&c.id).map((c:any)=>c.id))
+        if(result.batch.some((p:any)=>p.raw&&saved.has(sensorReading(bridge,active,p.raw,0,0)?.id)))
+          return {error:"已扫过的设备，请核对本盘"}
+      }
+      return {form:d}
+    }
     const payload=result.cabinetId,version=result.cabinetVersion
     const mismatch=trayError(payload,version,d)
     if(mismatch)return {error:mismatch}
@@ -368,12 +380,17 @@ export function createStation(adapters:any={}):any {
       return {error:"托盘信息不一致"}
     return {form:d}
   }
+  function scanMold(){return d.layout?s.trays[d.pass].mold:active.plans[d.mode].mold}
+  function readStatus(i:number,raw:string){
+    if(d.layout)return sensorReading(bridge,active,raw,0,0)?.status??3
+    return assignCode(i,raw,0,0)?pairing.scanStatus(i):3
+  }
   function liveJudge(request:any,targets:any):any{
-    const first=d.pass?(d.firstTray??d.points.map((p:any)=>p?.mode=="整盘"?p.raw:"")):null
+    const first=!d.layout&&d.pass?(d.firstTray??d.points.map((p:any)=>p?.mode=="整盘"?p.raw:"")):null
     const tray=targets&&liveTray(core,targets,first,(frame:any)=>{
       const {form,error}=destination("all",frame)
       return error?{error}:{key:cabinetKey(form),label:form.cabinet}
-    },(i:number,raw:string)=>assignCode(i,raw,0,0)&&pairing.readable(pairing.scanStatus(i)))
+    },(i:number,raw:string)=>pairing.readable(readStatus(i,raw)))
     let previous=""
     return (result:any,width:number,height:number,matches:any[])=>{
       if(request.tag!==db.request?.tag||!sameShot(request,d,activeRevision))return {points:[],action:"stop"}
@@ -387,8 +404,7 @@ export function createStation(adapters:any={}):any {
         let status=0
         if(key=="asset")caption=form.cabinet
         else{
-          if(!assignCode(key,result.raw,0,0))status=3
-          else status=pairing.scanStatus(key)
+          status=readStatus(key,result.raw)
         }
         if(pairing.readable(status)){
           points.push(result.point)
@@ -402,15 +418,16 @@ export function createStation(adapters:any={}):any {
   }
   let choosing=""
   function shoot(key:any,album:boolean,pass:number=-1){
-    if(s.scanning||choosing)return
+    if(s.scanning||choosing||s.installing||d.stage=="clear")return
+    if(typeof key=="number"&&!editable(key))return
     if(key=="all"&&!valid())return
     if(key=="all"){
-      d.pass=pairing.choosePass(pass,d.pass,s.ready,s.retakePasses.reduce((mask:number,k:number)=>mask|(1<<k),0))
+      if(!d.layout)d.pass=pairing.choosePass(pass,d.pass,s.ready,s.retakePasses.reduce((mask:number,k:number)=>mask|(1<<k),0))
       s.pass=d.pass
     }
     db.intent=key
     db.request=shotContext(d,key,activeRevision)
-    if(key=="all"&&d.pass==1)db.request.tag="second-"+db.request.tag
+    if(key=="all"&&!d.layout&&d.pass==1)db.request.tag="second-"+db.request.tag
     if(!persist())return
     hide()
     if(album){
@@ -419,7 +436,7 @@ export function createStation(adapters:any={}):any {
     }
     else{
       const targets=scanTargets(key)
-      bridge.capture(db.request.tag,active.plans[d.mode].mold,targets,liveJudge(db.request,targets),(raw:string)=>{
+      bridge.capture(db.request.tag,scanMold(),targets,liveJudge(db.request,targets),(raw:string)=>{
         const data=active.decode(raw)
         return bridge.put(data[0])&&!!pairing.isDevice(data[1])
       })
@@ -431,8 +448,8 @@ export function createStation(adapters:any={}):any {
     s.failIndex=index;s.failure=copy(a);s.modal="failure"
     s.failure.retake=!!pairing.retakeRequest(a.key=="all",sameShot(a,d,activeRevision),registered(),
       !!d.photos[a.pass],s.retakePasses.includes(a.pass))
-    s.failure.destination=typeof a.key=="number"?"补扫 "+slot(a.key):
-      a.key=="all"?(a.pass?"第二盘":"第一盘"):a.key=="asset"?"柜号码":"原图"
+    s.failure.destination=typeof a.key=="number"?"补扫 "+(s.flat[a.key-1]?.slot||slot(a.key)):
+      a.key=="all"?(s.trays[a.pass]?.title||(a.pass?"第二盘":"第一盘")):a.key=="asset"?"柜号码":"原图"
   }
   function removeFailure(file:string){
     db.failed=db.failed.filter((a:any)=>a.file!=file)
@@ -450,7 +467,7 @@ export function createStation(adapters:any={}):any {
   function retry(){
     const a=db.failed?.[s.failIndex]
     if(!a||s.scanning)return
-    if(!pairing.retryRequest(sameShot(a,d,activeRevision),registered(),typeof a.key=="number",core.expected(a.key)>=0)){
+    if(!pairing.retryRequest(sameShot(a,d,activeRevision),registered(),typeof a.key=="number",d.layout?!!d.layout[a.key-1]:core.expected(a.key)>=0)){
       say(matches(a,d)?"槽位或模板已变更，请重新扫码":"请核对原柜号、模板与盘次");return
     }
     if(bridge.inbox.entries.has(a.file)&&!persist(a.file,a.tag||""))return
@@ -462,7 +479,7 @@ export function createStation(adapters:any={}):any {
     if(choosing===tag)choosing=""
     if(tag.startsWith("install-")){
       if(!matchesTag||request.preview){discard(file);return}
-      const target=installationTarget(db.records,request)
+      const target=installationTarget([db.draft,...db.records],request)
       if(!file||!target){
         db.request=null
         persist()
@@ -499,7 +516,7 @@ export function createStation(adapters:any={}):any {
     let stage="读图"
     try{
       const targets=scanTargets(key)
-      const result=live||a.tray||await bridge.scan(file,active.plans[d.mode].mold,targets)
+      const result=live||a.tray||await bridge.scan(file,scanMold(),targets)
       a.size=result.size
       const {form,error:why}=sameShot(a,d,activeRevision)?destination(key,result):{form:null,error:"扫码任务已变更"}
       if(why){a.message=why;if(persist()){restore();openFailure(db.failed.indexOf(a))};return}
@@ -516,9 +533,9 @@ export function createStation(adapters:any={}):any {
           if(!setCode(i,item?.raw||"",0,item?.multiple||0,"整盘"))throw Error("设备码无法写入")
         }
         d.photos[d.pass]=file
-        if(!d.pass&&s.multiPass)d.firstTray=d.points.slice(0,13).map((p:any)=>p?.raw||"")
+        if(!d.layout&&!d.pass&&s.multiPass)d.firstTray=d.points.slice(0,13).map((p:any)=>p?.raw||"")
         d.catalog_revision=activeRevision
-        event(d.pass?"第二盘":"整盘")
+        event(d.layout?s.trays[d.pass].title:d.pass?"第二盘":"整盘")
         d.stage="verify"
         removeFailure(file)
         s.scanning=false
@@ -533,7 +550,7 @@ export function createStation(adapters:any={}):any {
           switchCab(form)
         }else{
           if(!setCode(key,result.raw,0,0,"补扫"))throw Error("设备码无法写入")
-          event(slot(key)+" 补扫")
+          event(s.flat[key-1].slot+" 补扫")
           s.scanning=false
           transition=advance(!!live)
           if(transition<0)return
@@ -555,7 +572,11 @@ export function createStation(adapters:any={}):any {
       if(persist()){restore();openFailure(index)}
     }finally{s.scanning=false}
   }
+  function editable(i:number):boolean{
+    return !d.layout||s.correcting||d.stage=="verify"&&s.flat[i-1]?.pass===d.pass
+  }
   function check(c:any){
+    if(!c||!editable(c.i))return
     if(c.status<0)return
     if(s.selection>0&&c.i>0){exchange(s.selection,c.i);return}
     const i=c.i,p=d.points[i]||{}
@@ -563,22 +584,26 @@ export function createStation(adapters:any={}):any {
       why:c.status==0?types[c.actual]:c.result,conflict:c.conflict,
       mismatch:c.mismatch?"实扫 "+types[c.actual]+"　应装 "+c.type:"",
       raw:p.raw||"",manual:p.manual||0,allow:c.status==5||p.manual>0,note:p.note||"",
-      warn:String(p.warn??core.warn_value(i)),alarm:String(p.alarm??core.alarm_value(i))}
+      warn:String(p.warn??c.warn??core.warn_value(i)),alarm:String(p.alarm??c.alarm??core.alarm_value(i))}
     s.modal="check"
   }
   function apply(){
     const a=s.edit,i=a.i,p=d.points[i]||{},raw=a.raw.trim()
+    if(!editable(i))return
     if(!pairing.validTemperature(i,!!(String(a.warn).trim()&&String(a.alarm).trim()),Number(a.warn),Number(a.alarm))){say("请填写两项温度");return}
     const changed=pairing.editPoint(raw==p.raw,a.manual==p.manual)
     const manual=changed==2?0:a.manual
     if(!setCode(i,raw,manual,changed?0:p.amb,changed?"人工核验":p.mode)){say("原始码过长");return}
     d.points[i].note=a.note
     if(i){d.points[i].warn=Number(a.warn);d.points[i].alarm=Number(a.alarm)}
-    event(slot(i)+" 核验");advance()
+    event((i?s.flat[i-1].slot:"GW")+" 核验");advance()
   }
   function exchange(a:number,b:number){
-    if(a>0&&b>0&&a!=b){
-      core.swap_slots(a,b)
+    if(a>0&&b>0&&a!=b&&editable(a)&&editable(b)){
+      if(d.layout){
+        const x=s.flat[a-1],y=s.flat[b-1]
+        if(x.phase!==y.phase||x.pass!==y.pass){say("相别或盘面不同");return}
+      }else core.swap_slots(a,b)
       const x=d.points[a]||{},y=d.points[b]||{}
       const fields=["raw","manual","id","actual","amb"]
       for(const k of fields){
@@ -586,7 +611,7 @@ export function createStation(adapters:any={}):any {
       }
       x.mode="互换";y.mode="互换"
       d.points[a]=x;d.points[b]=y
-      event(slot(a)+" ↔ "+slot(b));advance()
+      event(s.flat[a-1].slot+" ↔ "+s.flat[b-1].slot);advance()
       return
     }
     review()
@@ -596,6 +621,7 @@ export function createStation(adapters:any={}):any {
     // other open draft. Only a complete, valid revision replaces the row.
     s.correcting=true
     d=copy(record)
+    if(d.layout){d.stage="verify";review();return}
     const items=d.points
     d.points=[items[0]]
     for(const p of items.slice(1)){
@@ -613,6 +639,23 @@ export function createStation(adapters:any={}):any {
   function advance(startNext:boolean=true,confirmed:boolean=false):number{
     refresh()
     const transition=pairing.advanceDraft(s.nextPass,s.complete,!s.nextPass&&s.complete&&valid(),s.correcting)
+    if(d.layout&&!s.correcting&&transition&&d.stage!="handled"){
+      if(d.stage!="verify")return 0
+      if(!confirmed)return keepDraft()?transition:-1
+      const tray=s.trays[d.pass]
+      d.order=tray.cells.filter((c:any)=>c.i).map((c:any)=>c.i)
+      for(const i of d.order){
+        const cell=s.flat[i-1]
+        Object.assign(d.points[i],{slot:cell.slot,physical:cell.physical,pass:cell.pass,name:cell.name,phase:cell.phase,
+          cabinet:cell.cabinet,position:cell.position,part:cell.part,face:cell.face})
+      }
+      d.position=0
+      d.stage="locked"
+      event(tray.title+" 锁定")
+      if(!persist())return -1
+      restore()
+      return transition
+    }
     if(transition==1){
       d.pass=1;d.stage="second"
       if(!persist())return -1
@@ -626,18 +669,20 @@ export function createStation(adapters:any={}):any {
     delete r.firstTray
     r.points=[]
     r.pairedAt=now()
-    for(const i of [0,...s.slots]){
+    if(d.layout)r.points.push({slot:"GW",physical:"GW",pass:0,name:"收发器",id:d.receiver,raw:d.receiver,actual:5,type:types[5],phase:"",addr:null,mode:"点表"})
+    for(const i of d.layout?s.flat.map((c:any)=>c.i):[0,...s.slots]){
       const p=copy(d.points[i]||{}),c=i==0?s.gw:s.flat[i-1]
       const addr=d.base+c.offset
-      if(i&&!pairing.appendAddress(ordinal++,typeof addr=="number"?addr:NaN)){
+      if(i&&!(d.layout?Number.isSafeInteger(addr):pairing.appendAddress(ordinal++,typeof addr=="number"?addr:NaN))){
         say("寄存器地址无效或重复")
         return keepDraft()?0:-1
       }
+      if(d.layout)Object.assign(p,{cabinet:c.cabinet,position:c.position,part:c.part,face:c.face})
       p.slot=c.slot;p.physical=c.physical;p.pass=c.pass
       p.name=c.name;p.type=types[c.actual];p.phase=i>0?c.phase:"";p.addr=i>0?addr:null
-      if(i){p.warn=p.warn??core.warn_value(i);p.alarm=p.alarm??core.alarm_value(i)}
+      if(i){p.warn=p.warn??c.warn??core.warn_value(i);p.alarm=p.alarm??c.alarm??core.alarm_value(i)}
       if(s.correcting){
-        const old=record.points.find((v:any)=>v.slot==c.slot)
+        const old=d.layout?record.points[i]:record.points.find((v:any)=>v.slot==c.slot)
         if(old&&old.id!=p.id){
           r.events.push({at:r.pairedAt,action:c.slot+" "+(old.id||"—")+" → "+(p.id||"—")})
         }
@@ -647,12 +692,17 @@ export function createStation(adapters:any={}):any {
     r.events.push({at:r.pairedAt,action:s.correcting?"更正配对":"配对"})
     if(transition==3)db.records[db.records.indexOf(record)]=r
     else{
-      r.installed=0
+      if(r.layout){
+        delete r.order
+        delete r.position
+        r.stage="verify"
+      }
+      r.installed=r.layout?r.points.filter((p:any)=>p.installed).length:0
       db.records.unshift(r);db.draft=newDraft(d)
     }
     if(!persist())return -1
     displayRecord(r,s.correcting?"details":"done")
-    if(transition==2)s.modal="lock"
+    if(transition==2&&!r.layout)s.modal="lock"
     return transition
   }
   function done(r:any){
@@ -672,7 +722,43 @@ export function createStation(adapters:any={}):any {
     s.installIndex=index
     s.take=s.record.points[index]
   }
+  function trayGuide(){
+    record=d
+    s.record={...copy(d),installed:d.position,points:[{},...d.order.map((i:number)=>copy(d.points[i]))]}
+    if(d.stage=="locked"){
+      show("home")
+      s.modal="lock"
+      return
+    }
+    s.installIndex=d.order[d.position]
+    s.take=copy(d.points[s.installIndex])
+    show("guide")
+  }
+  function finishTray(skip:boolean){
+    if(skip){
+      for(const i of d.order)if(!d.points[i].installed)d.points[i].skipped=true
+      event(s.trays[d.pass].title+" 跳过安装引导，已确认处理")
+    }else event(s.trays[d.pass].title+" 安装完成")
+    if(!s.nextPass){
+      d.stage="handled"
+      advance(false,true)
+      return
+    }
+    d.stage="clear"
+    if(persist())home()
+  }
   function step(delta:number){
+    if(record===d&&d.stage=="install"){
+      const next=d.position+delta
+      if(next<0||next>d.order.length)return
+      const point=d.points[d.order[delta>0?d.position:next]]
+      point.installed=delta>0
+      event(point.slot+" "+point.cabinet+" "+point.id+(delta>0?" 装柜":" 撤回装柜"))
+      d.position=next
+      if(next===d.order.length)finishTray(false)
+      else if(persist())trayGuide()
+      return
+    }
     const next=record.installed+delta
     if(next<0||next>=record.points.length)return
     record.installed=next
@@ -691,8 +777,11 @@ export function createStation(adapters:any={}):any {
     host.photograph(choosing)
   }
   function openCameraResult(target:any,request:any){
-    displayRecord(target.record,request.screen)
-    selectPoint(target.index)
+    if(target.record===d)trayGuide()
+    else{
+      displayRecord(target.record,request.screen)
+      selectPoint(target.index)
+    }
     if(request.preview){
       s.imageFailed=false
       s.image=request.preview
@@ -709,11 +798,12 @@ export function createStation(adapters:any={}):any {
     record.events.push({at:now(),action:point.slot+" "+point.id+" "+action})
     if(!persist())return
     discard(old)
-    displayRecord(record,s.screen)
+    if(record===d)trayGuide()
+    else displayRecord(record,s.screen)
   }
   function closeReview(use:boolean){
     const request=db.request
-    const target=installationTarget(db.records,request)
+    const target=installationTarget([db.draft,...db.records],request)
     db.request=null
     if(use&&target?.record===record&&target.index==s.installIndex){
       saveInstallation(request.preview,false)
@@ -733,7 +823,8 @@ export function createStation(adapters:any={}):any {
         if(seen.has(key))return
         seen.add(key)
         if(r.project!=d.project&&rows!==db.queue)return
-        items.push({index,key,project:r.project,name:r.name,room:r.room,cabinet:r.cabinet,active:r===d,installed:r.installed,
+        const name=r.layout?Array.from(new Set(r.layout.map((p:any)=>p.cabinet))).join("、"):r.name
+        items.push({index,key,project:r.project,name,room:r.room,cabinet:r.cabinet,active:r===d,installed:r.installed,
           project_id:r.project_id,room_id:r.room_id,cabinet_id:r.cabinet_id,total:r.points?r.points.length-1:0})
       })
       return items
@@ -752,6 +843,7 @@ export function createStation(adapters:any={}):any {
     const selected=new Set(s.queueSelected)
     const indices=new Set(s.queueItems.filter((x:any)=>selected.has(x.key)).map((x:any)=>x.index))
     if(indices.size!==selected.size||!indices.size){hide();return}
+    if(d.layout&&!d.photos.length&&selected.has(cabinetKey(d)))db.draft=d=newDraft(d)
     db.queue=db.queue.filter((_:any,i:number)=>!indices.has(i))
     if(persist()){hide();listRecords()}
   }
@@ -774,17 +866,27 @@ export function createStation(adapters:any={}):any {
       return
     }
     rememberCabinet()
-    const seen=new Set(db.queue.map(cabinetKey))
-    const added=[]
+    const queued=new Map(db.queue.map((r:any)=>[cabinetKey(r),r]))
+    const added:any[]=[]
     for(const row of result.cabinets){
       const key=cabinetKey(row)
-      if(seen.has(key))continue
-      seen.add(key)
+      const prior=queued.get(key)
+      if(row.layout&&(db.records.some((r:any)=>matches(r,row))||db.paused.some((r:any)=>matches(r,row))||matches(row,d)&&d.photos.length))continue
+      if(prior){
+        if(!row.layout)continue
+        Object.assign(prior,row)
+      }else{
+        queued.set(key,row)
+        db.queue.push(row)
+      }
       added.push(row)
-      db.queue.push(row)
     }
     if(d.cabinet&&!d.photos.length)Object.assign(d,savedValues(d))
     if(persist()){
+      if(added[0]?.layout){
+        switchCab(added[0])
+        return
+      }
       ledger()
       const projects=Array.from(new Set(added.map(row=>row.project)))
       say(added.length?"已导入 "+added.length+" 面待配对柜　"+projects.join("、"):"清单中已有这些柜")
@@ -822,7 +924,7 @@ export function createStation(adapters:any={}):any {
     try{
       await sendBluetooth({project_id,room_id,cabinet_ids})
       hide()
-      say("已发送 "+cabinet_ids.length+" 柜")
+      say("已发送 "+cabinet_ids.length+" 项")
     }catch{say("蓝牙发送未确认")}
     finally{s.btSending=false}
   }
@@ -840,7 +942,8 @@ export function createStation(adapters:any={}):any {
     if(s.modal!=""){dismiss();return}
     if(s.screen=="busy")return
     if(s.screen=="home"){host.close();return}
-    if(s.correcting)displayRecord(record,"details")
+    if(s.screen=="guide"&&record===d)home()
+    else if(s.correcting)displayRecord(record,"details")
     else if(s.screen=="details"||s.screen=="guide")done(record)
     else if(s.screen=="done")ledger()
     else home()
@@ -866,18 +969,35 @@ export function createStation(adapters:any={}):any {
       case "saveSettings":if(saveSettings())restore(true);break
       case "resume":restore(true);break
       case "retake":shoot("all",false,i);break
-      case "second":shoot("all",false,1);break
+      case "second":advance();break
+      case "cleared":
+        if(d.stage=="clear"&&s.changeover){
+          event(s.changeover)
+          d.pass=s.trays.findIndex((t:any)=>!d.photos[t.pass])
+          delete d.order;delete d.position
+          d.stage="second"
+          delete d.doorTag
+          delete d.doorVersion
+          if(persist())home()
+        }
+        break
       case "saveTune":saveTune();break
       case "apply":apply();break
       case "noHost":setCode(0,"",0,0,"人工核验");event("取消采集器绑定");advance();break
       case "swap":if(s.slots.length<2){say("需两个启用点位");break}
         s.swap1=0;s.swap2=1;s.modal="swap";break
       case "exchange":exchange(s.slots[s.swap1],s.slots[s.swap2]);break
-      case "resolve":check(s.gw.status>1?s.gw:s.flat.find((c:any)=>c.status>1));break
+      case "resolve":check(s.gw.status>1?s.gw:s.flat.find((c:any)=>c.status>1&&editable(c.i)));break
       case "correct":correct();break
       case "confirm":if(s.screen=="verify"&&!s.correcting)advance(false,true);break
-      case "skipGuide":hide();break
-      case "guide":displayRecord(record,"guide");break
+      case "skipGuide":if(record===d)s.modal="skipTray";else hide();break
+      case "handled":if(s.modal=="skipTray"&&record===d)finishTray(true);break
+      case "guide":
+        if(record===d&&d.stage=="locked"){
+          d.stage="install"
+          if(persist())trayGuide()
+        }else displayRecord(record,"guide")
+        break
       case "step":step(i);break
       case "installation":selectPoint(i);s.modal="installation";break
       case "installPhoto":photograph();break
@@ -930,7 +1050,7 @@ export function createStation(adapters:any={}):any {
       d=db.draft
       recoverInbox()
       catalog=bridge.compileCatalog(store.catalog())
-      const target=installationTarget(db.records,db.request)
+      const target=installationTarget([db.draft,...db.records],db.request)
       if(target){prepareHome();openCameraResult(target,db.request)}
       else restore(true)
       host.ready()
@@ -944,6 +1064,5 @@ export function createStation(adapters:any={}):any {
   function bluetoothAvailable(){return bridge?.ports?.bluetoothAvailable() ?? false}
   function bluetoothCabinets(room:any){return ports().bluetoothCabinets(room)}
   async function sendBluetooth(selection:any){return ports().sendBluetooth(selection)}
-  return {s,start,act,check,changePlan,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth}
+  return {s,start,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth}
 }
-

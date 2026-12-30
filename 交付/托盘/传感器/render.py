@@ -144,19 +144,26 @@ def shot(filename,size,scale,tilt,yaw,at=(0,0,.16)):
     cam.location=Vector(at)+cam.rotation_euler.to_matrix()@Vector((0,0,10))
     scene.render.filepath=str(here/(filename+'.png'))
     bpy.ops.render.render(write_still=True)
-tray_file=here.parent/'05 EVA整块加工'/'12P_V1_EVA_CNC.stl'
+tray_file=here.parent/'05 EVA整块加工'/'FRONT16_BACK24.stl'
 layout=json.loads((tray_file.parent.parent/'layout.json').read_text(encoding='utf-8'))
+front='--back' not in sys.argv
+layout.update(layout['front' if front else 'back'])
+mold=layout['mold_code']
+title='正面装盘' if front else '背面装盘'
 tray=mesh(tray_file,mat('EVA',(.042,.052,.053),rough=.81,grain=270))
 center=Vector((layout['width_mm']/2,layout['height_mm']/2))
-floor_z=layout['floor_z_mm']
+floor_z=layout['thickness_mm']-layout['pocket_depth_mm']
 tray.location=(-center.x*mm,-center.y*mm,0)
+if not front:
+    tray.location=(center.x*mm,-center.y*mm,layout['thickness_mm']*mm)
+    tray.rotation_euler.y=math.pi
 floor.location.z=-.001
-panel=json.loads((cache/'panel.json').read_text())
+panel=json.loads((cache/(mold+'.json')).read_text())
 page_w,page_h=panel['page_mm']
 silkscreen=mat('Printed stock',(.98,.98,.98),rough=.68)
 nt=silkscreen.node_tree
 image=nt.nodes.new('ShaderNodeTexImage')
-image.image=bpy.data.images.load(str(cache/'labels.png'))
+image.image=bpy.data.images.load(str(cache/(mold+'.png')))
 nt.links.new(image.outputs['Color'],nt.nodes.get('Principled BSDF').inputs['Base Color'])
 def badge(x,y,w,h):
     vertices=[((x-center.x+u*w/2)*mm,(center.y-y+v*h/2)*mm,18.08*mm)
@@ -169,13 +176,9 @@ def badge(x,y,w,h):
         layer.data[i].uv=(.5+u/page_w/mm,.5+v/page_h/mm)
     link('Badge',m)
 for x in layout['col_x']:
-    badge(x,21,54,9)
-badge(119,layout['handle'][1],39,7)
-for y in layout['row_y']:
-    badge(6,y,7.6,34)
+    badge(x,21,44,9) if front else badge(x,39,24,6)
 for s in layout['slots']:
-    x,y=(layout['handle'][0]+59,layout['handle'][1]) if s['code']=='B4' else (s['x'],s['y']+layout['slot_wh'][1]/2+8)
-    badge(x,y,16,5.8)
+    badge(s['x'],s['y']+(55 if front else 67),16,5.8)
 resin=mat('Grey polymer',(.56,.61,.64),rough=.39,grain=1200)
 insert=mat('Recessed insert',(.46,.475,.48),metal=.87,rough=.27)
 
@@ -401,14 +404,9 @@ def place(parts,x,y,z,angle=0):
         ob.matrix_world=transform
 
 for index,(key,marker) in enumerate(layout['corner_tags'].items(),len(layout['slots'])):
-    tag=symbol(index,0,0,18.02,26,20)
-    before=set(scene.objects)
-    for name,cy in ((key,11.47),(panel['symbols'][index][0].split(':',3)[-1],-11.47)):
-        text('lid',name,0,cy,len(name)*1.35,1.79,18.1-32,'coat','arialbd.ttf')
-    for ob in set(scene.objects)-before:
-        ob.data.transform(Matrix.Scale(1/mm,4))
-        tag.append(ob)
+    tag=symbol(index,0,0,18.02,layout['anchor_qr']['outer_mm'],layout['anchor_qr']['ink_mm'])
     place(tag,marker['x'],marker['y'],0)
+
 def bent_washer():
     body,tab=washer_sensor()
     tab.data.transform(Matrix.Translation((0,.85,8.10)) @ Matrix.Rotation(math.pi/2,4,'X') @ Matrix.Translation((0,0,-5.25)))
@@ -429,29 +427,35 @@ designs=[
     ('L型垫片传感器',bent_washer,(-7.6,-1.85),(7.5,-1.85,10.5),0),
     ('卡扣传感器',clip,None,(0,0,10.8,10,7),0),
     ('套环传感器',collar,(0,30),(0,-30,9.6),0),
-    ('柔性标签',flexible,(-42,0),(44,0,1.5),0)]
+    ('柔性标签',flexible,(-42,0),(44,0,1.5),-math.pi/2)]
 def channel(slot):
     radial=math.atan2(slot['x']-center.x,slot['y']-center.y)
     return (radial+math.pi/2)%math.pi-math.pi/2
 
+models=dict(zip(('螺母','直垫片','L型垫片','卡扣','套环','柔性标签'),designs))
 for i,s in enumerate(layout['slots']):
-    name,make,mark,point,angle=designs[i%len(designs)]
+    kind=panel['parts'][i]
+    if not kind:
+        continue
+    name,make,mark,point,angle=models[kind]
     pieces=list(make())
     serial=panel['symbols'][i][0].split('|')[-1]
     if mark:
         pieces=marked(pieces,*mark,point[2],serial)
     pieces.extend(symbol(i,*point))
-    if i<len(designs):
+    if '--single' in sys.argv and kind not in panel['parts'][:i]:
         asset(pieces,name)
     for ob in pieces:
         ob.name=s['code']+' '+ob.name
+    if make is bent_washer and s['y'] > center.y:
+        angle=math.pi
     place(pieces,s['x'],s['y'],floor_z,channel(s) if make is clip else angle)
 assembly=[o for o in scene.objects if o.type=='MESH' and o!=floor]
 bpy.ops.object.select_all(action='DESELECT')
 for ob in assembly:
     ob.select_set(True)
     ob.matrix_world=Matrix.Scale(.1,4)@ob.matrix_world
-bpy.ops.export_scene.gltf(filepath=str(here/'五类混排装配.glb'),export_format='GLB',
+bpy.ops.export_scene.gltf(filepath=str(here/(title+'.glb')),export_format='GLB',
                           use_selection=True,export_yup=True)
 for ob in assembly:
     ob.matrix_world=Matrix.Scale(10,4)@ob.matrix_world
@@ -459,26 +463,12 @@ for ob in assembly:
 scene.cycles.use_denoising=False
 scene.cycles.pixel_filter_type='BOX'
 scene.cycles.samples=8
-shot('装盘俯视',(3800,4400),5.55,0,0,(0,0,.17))
-shot('装盘俯视高清',(5700,6600),5.55,0,0,(0,0,.17))
-scene.cycles.use_denoising=True
-scene.cycles.samples=12
-if '--top' not in sys.argv:
-    for s,(name,make,mark,point,angle),scale,elevation in zip(layout['slots'],designs,(.57,.68,.82,.64,1.15,1.32),(53,38,50,36,31,28)):
-        z=(floor_z+point[2]/2)*mm
-        shot(name+'近景',(1600,1200),scale,elevation,math.degrees(channel(s)) if make is clip else -17,
-             ((s['x']-center.x)*mm,(center.y-s['y'])*mm,z))
-
-scene.cycles.use_denoising=False
-scene.cycles.pixel_filter_type='BOX'
-scene.cycles.samples=8
-if '--top' not in sys.argv:
-    cam.data.type='PERSP'
-    cam.data.lens=24
-    cam.data.sensor_fit='HORIZONTAL'
-    cam.data.sensor_width=math.hypot(24,36)*.6
-    cam.rotation_euler=(0,0,0)
-    cam.location=Vector((0,0,mm*(layout['thickness_mm']+layout['width_mm']/.95*24/cam.data.sensor_width)))
-    scene.render.resolution_x,scene.render.resolution_y=4500,6000
-    scene.render.filepath=str(here/'装盘预览.png')
-    bpy.ops.render.render(write_still=True)
+cam.data.type='PERSP'
+cam.data.lens=24
+cam.data.sensor_fit='HORIZONTAL'
+cam.data.sensor_width=math.hypot(24,36)*.6
+cam.rotation_euler=(0,0,0)
+cam.location=Vector((0,0,mm*(layout['thickness_mm']+layout['width_mm']/.94*24/cam.data.sensor_width)))
+scene.render.resolution_x,scene.render.resolution_y=5800,6700
+scene.render.filepath=str(here/(title+'.png'))
+bpy.ops.render.render(write_still=True)

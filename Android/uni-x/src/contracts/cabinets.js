@@ -4,6 +4,7 @@ const invalid = "柜体清单或测温点表格式不符"
 const required = "请先选择项目和配电室"
 const clean = value => typeof value === "string" && !/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]/.test(value)
 const names = ["柜号","柜名","配电室","柜型","通信地址","电压等级"]
+const plan = ["项目名称","配电室","收发器编号","零件种类","柜号","柜内位置","相别"]
 const points = ["序","柜号/柜名","槽位","监测点位","相别","传感器 ID","设备类型","绑定采集器","寄存器","预警/报警"]
 
 // Delimiters inside quoted fields are data, including embedded line breaks.
@@ -62,12 +63,37 @@ function workbook({shared,sheets}) {
         if (!clean(field)) return null
         fields[col] = field.trim()
       }
-      if (fields.some(Boolean)) rows.push(fields)
+      if (fields.some(Boolean)) {
+        fields.rowNumber = row.getAttribute("r")
+        rows.push(fields)
+      }
     }
     if (rows.length) tables.push(rows)
   }
-  return tables.find(([h]) => h.includes("柜号") && h.includes("配电室") && h.includes("柜名")) ||
+  return tables.find(([h]) => h.includes("收发器编号")) ||
+         tables.find(([h]) => h.includes("柜号") && h.includes("配电室") && h.includes("柜名")) ||
          tables.find(([h]) => points.every((v,i) => h[i] === v))
+}
+
+function readPlan([header,...rows]) {
+  const columns = plan.map(name => header.indexOf(name))
+  if (columns.some(i => i < 0 || header.lastIndexOf(header[i]) !== i)) return {error:invalid}
+  const receivers = new Map()
+  for (const [i,row] of rows.entries()) {
+    const number = row.rowNumber || i+2
+    const values = columns.map(c => row[c])
+    const missing = values.findIndex(v => !v || !clean(v))
+    if (missing >= 0) return {error:`请检查第${number}行的${plan[missing]}`}
+    const [project,room,receiver,part,cabinet,position,label] = values
+    const phase = label.toUpperCase().replace(/^([ABCN])相$/, "$1")
+    if (!["A","B","C","N","环境温度"].includes(phase)) return {error:`第${number}行相别无法识别`}
+    const key = JSON.stringify([project,room,receiver])
+    if (!receivers.has(key)) receivers.set(key,{
+      project,room,receiver,cabinet:receiver,name:"",comm_addr:receiver,cabinet_type:"",voltage_level:"",layout:[]
+    })
+    receivers.get(key).layout.push({part,cabinet,position,phase})
+  }
+  return receivers.size ? {cabinets:[...receivers.values()]} : {error:"点表中没有待配点位"}
 }
 
 function snapshot(data) {
@@ -79,11 +105,27 @@ function snapshot(data) {
     rooms.set(r.room_id,r)
   }
   const rows = [["项目",...names]]
+  const orders = [plan],receivers = new Map()
   for (const c of data.t_cabinet) {
     const room = rooms.get(c?.room_id)
     if (!room) return null
+    if (c.receiver) {
+      if (!c.cabinet_id || receivers.has(c.cabinet_id)) return null
+      receivers.set(c.cabinet_id,[room.project_name,room.room_name,c.receiver])
+      continue
+    }
     rows.push([room.project_name,c.cabinet_no,c.cabinet_name ?? "",room.room_name,
       c.cabinet_type ?? "",c.comm_addr ?? "",room.voltage_level ?? ""])
+  }
+  if (receivers.size) {
+    if (!Array.isArray(data.t_pairing_point)) return null
+    for (const p of data.t_pairing_point) {
+      const order = receivers.get(p?.cabinet_id)
+      if (order) orders.push([...order,p.part,p.cabinet_no,p.position,p.phase])
+    }
+    const result = readPlan(orders)
+    if (result.cabinets?.length !== receivers.size) return null
+    rows.orders = result.cabinets
   }
   return rows
 }
@@ -102,12 +144,13 @@ export function readCabinets(input,current,directory) {
   } else if (Array.isArray(input?.sheets)) rows = workbook(input)
   if (!rows?.length) return {error:invalid}
   const header = rows[0]
+  if (header.includes("收发器编号")) return readPlan(rows)
   const pointTable = points.every((name,i) => header[i] === name)
   const named = header.includes("柜号")
   if (named && !names.slice(0,3).every(name => header.includes(name))) return {error:invalid}
   const columns = names.map((name,i) => named ? header.indexOf(name) : i)
   const projectIndex = named ? header.indexOf("项目") : -1
-  const cabinets = []
+  const cabinets = rows.orders ?? []
   const {project,room} = current
   const rooms = new Map()
   if (pointTable) {

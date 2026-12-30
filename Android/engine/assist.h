@@ -100,7 +100,7 @@ const char *retry_region(int prm_assist_wrk_x_int_val_idx_slot_elem,
     const char *loc_assist_wrk_bor_char_ptrC_res_payload_byte=NULL;
     /* A tray crop is always checked against this frame's calibrated
        volume, including when its search centre came from the gyro. */
-    if (int_motion_wrk_own_dbl_arr57_stat_projection_x[8]) {
+    if (int_motion_wrk_own_dbl_arr90_stat_projection_x[8]) {
         file_vision_any_x_recPoint_val_als_point_x loc_assist_wrk_x_point_val_stat_prediction_x=int_motion_wrk_predict_point_x_x_point_px(
             (file_vision_any_x_recPoint_val_als_point_x){prm_assist_wrk_x_dbl_val_in_horizontal_x,prm_assist_wrk_x_dbl_val_in_vertical_x},prm_assist_wrk_x_int_val_idx_slot_elem>=0);
         file_vision_any_x_recPoint_val_als_point_x loc_assist_wrk_x_point_val_stat_endpoint_x=int_motion_wrk_predict_point_x_x_point_px(

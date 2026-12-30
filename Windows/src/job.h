@@ -15,8 +15,15 @@ enum {
     file_job_call_x_int_val_cnst_fifteenPointSecondPass_x,
     file_job_call_x_int_val_cnst_eighteenPointSecondPass_x,
     file_job_call_x_int_val_cnst_customLayout_x,
+    file_job_call_x_int_val_cnst_frontLayout_x, file_job_call_x_int_val_cnst_backLayout_x,
     file_job_call_x_int_val_cnst_layoutCount_elem
 };
+static inline bool int_job_call_is_dualFace_x_x_bool_x(int prm_job_call_x_int_val_idx_templateIndex_elem) {
+    return prm_job_call_x_int_val_idx_templateIndex_elem == file_job_call_x_int_val_cnst_frontLayout_x || prm_job_call_x_int_val_idx_templateIndex_elem == file_job_call_x_int_val_cnst_backLayout_x;
+}
+static inline int int_job_call_get_trayWidth_x_x_int_mm(int prm_job_call_x_int_val_idx_templateIndex_elem) {
+    return int_job_call_is_dualFace_x_x_bool_x(prm_job_call_x_int_val_idx_templateIndex_elem) ? 460 : 430;
+}
 enum { file_job_call_x_int_val_cnst_maximumCodeLength_byte = qrcodegen_BUFFER_LEN_MAX };
 enum {
     file_job_call_x_int_val_cnst_sheetColumnCount_col = 5,
@@ -141,7 +148,7 @@ typedef struct {
 /* A model tray keeps its four markers in the preview. Only marks prints them. */
 static inline size_t firstPrintedCode(const file_job_call_x_recJob_val_als_job_x *job) {
     return job->fld_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
-               file_job_call_x_int_val_cnst_plateMode_x && job->fld_job_call_own_char_ptr_job_cabinetModel_byte
+               file_job_call_x_int_val_cnst_plateMode_x && (job->fld_job_call_own_char_ptr_job_cabinetModel_byte || int_job_call_is_dualFace_x_x_bool_x(job->fld_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem))
            ? file_job_call_x_int_val_cnst_cornerCount_elem : 0;
 }
 static inline size_t int_job_call_calculate_matrixCodeCount_x_x_size_elem(
@@ -163,7 +170,7 @@ static inline size_t int_job_call_calculate_stickerCount_x_x_size_elem(
     const file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptrC_in_job_x) {
     size_t loc_job_call_x_size_val_cnt_matrixCodeCount_elem =
         int_job_call_calculate_matrixCodeCount_x_x_size_elem(prm_job_call_bor_job_ptrC_in_job_x);
-    if(!loc_job_call_x_size_val_cnt_matrixCodeCount_elem || firstPrintedCode(prm_job_call_bor_job_ptrC_in_job_x) ||
+    if(int_job_call_is_dualFace_x_x_bool_x(prm_job_call_bor_job_ptrC_in_job_x->fld_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem) || !loc_job_call_x_size_val_cnt_matrixCodeCount_elem || firstPrintedCode(prm_job_call_bor_job_ptrC_in_job_x) ||
         prm_job_call_bor_job_ptrC_in_job_x->fld_job_call_x_configuration_val_cfg_configuration_x
                 .fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_deviceMode_x)
         return loc_job_call_x_size_val_cnt_matrixCodeCount_elem;
@@ -204,8 +211,9 @@ static inline int int_job_call_get_module_x_x_int_bit(const unsigned char *prm_j
 }
 static inline const char *int_job_call_get_deviceType_x_bor_charPtrC_byte(
     int prm_job_call_x_int_val_idx_templateIndex_elem, int prm_job_call_x_int_val_idx_sensorIndex_elem) {
+    if(int_job_call_is_dualFace_x_x_bool_x(prm_job_call_x_int_val_idx_templateIndex_elem)) return NULL;
     static const char *const
-        loc_job_call_bor_char_arr9Arr4CPtrC_buffer_deviceTypeTable_elem[file_job_call_x_int_val_cnst_layoutCount_elem][4] = {{"S2"},
+        loc_job_call_bor_char_arr9Arr4CPtrC_buffer_deviceTypeTable_elem[file_job_call_x_int_val_cnst_customLayout_x + 1][4] = {{"S2"},
             {"S3"},
             {"S1", "S1"},
             {"S1", "S1", "S2"},

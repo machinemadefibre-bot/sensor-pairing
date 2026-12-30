@@ -1,8 +1,8 @@
 /* Camera centre in tray coordinates. A ray through a measured tray-plane
    point P crosses height z at P+(C-P)*z/H. The same z must satisfy both
    slot axes. The reference rectangles are the physical mold ROIs. */
-static double int_volume_wrk_own_dbl_arr55_stat_layout_x[55];
-double *slot_volume(void) { return int_volume_wrk_own_dbl_arr55_stat_layout_x; }
+static double int_volume_wrk_own_dbl_arr103_stat_layout_x[103];
+double *slot_volume(void) { return int_volume_wrk_own_dbl_arr103_stat_layout_x; }
 static file_vision_any_x_recPoint_val_als_point_x int_volume_wrk_x_point_val_stat_camera_mm, int_volume_wrk_x_point_val_stat_origin_mm;
 static double int_volume_wrk_x_dbl_val_stat_ratio_x;
 
@@ -14,7 +14,7 @@ static void int_volume_wrk_calculate_pose_x_x_void_x(double prm_volume_wrk_x_dbl
     int_volume_wrk_x_point_val_stat_origin_mm = (file_vision_any_x_recPoint_val_als_point_x){
         prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm, prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm};
     int_volume_wrk_x_dbl_val_stat_ratio_x=0;
-    double loc_volume_wrk_x_dbl_val_stat_imageWidth_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[0],loc_volume_wrk_x_dbl_val_stat_imageHeight_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[1],loc_volume_wrk_x_dbl_val_stat_focalLength_px=int_volume_wrk_own_dbl_arr55_stat_layout_x[2];
+    double loc_volume_wrk_x_dbl_val_stat_imageWidth_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[0],loc_volume_wrk_x_dbl_val_stat_imageHeight_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[1],loc_volume_wrk_x_dbl_val_stat_focalLength_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[2];
     if (!(loc_volume_wrk_x_dbl_val_stat_imageWidth_px>0 && loc_volume_wrk_x_dbl_val_stat_imageHeight_px>0)) return;
     file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_horizontalAxis_x = {
         int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][0] -
@@ -112,12 +112,16 @@ static void int_volume_wrk_get_extent_x_x_void_x(double prm_volume_wrk_x_dbl_val
     int_volume_wrk_calculate_pose_x_x_void_x(prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm);
     if (int_volume_wrk_x_dbl_val_stat_ratio_x>0) {
         /* Preserve decoding context for a full symbol centred on a face
-           boundary. Use the narrowest mold opening as the symbol span.
+           boundary. The 14 mm labels on the receiver molds span at most
+           14 * sqrt(2) mm even when rotated. Other molds fall back to
+           the narrowest opening.
            This padding never participates in the ray test. */
         double loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm,*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm);
-        for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<55;loc_volume_wrk_x_int_val_idx_layout_elem+=4)
-            if (int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2]>0 && int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]>0)
-                loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(loc_volume_wrk_x_dbl_val_stat_span_mm,fmin(int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2],int_volume_wrk_own_dbl_arr55_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]));
+        if (int_tray_wrk_x_int_val_cnt_faceSlot_elem)
+            loc_volume_wrk_x_dbl_val_stat_span_mm=20.;
+        else for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<103;loc_volume_wrk_x_int_val_idx_layout_elem+=4)
+            if (int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2]>0 && int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]>0)
+                loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(loc_volume_wrk_x_dbl_val_stat_span_mm,fmin(int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2],int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]));
         /* At the 8/12/16 pixel-per-mm scales, padding each side by
            whole quarter millimetres keeps every original sample in phase. */
         double loc_volume_wrk_x_dbl_val_stat_extra_x=(int_volume_wrk_x_dbl_val_stat_ratio_x/(1-int_volume_wrk_x_dbl_val_stat_ratio_x));
@@ -157,8 +161,8 @@ static int int_volume_wrk_is_uniquePoint_x_x_int_x(file_vision_any_x_recPoint_va
     file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_direction_mm =
         int_vision_wrk_subtract_point_x_x_point_x(int_volume_wrk_x_point_val_stat_camera_mm, loc_volume_wrk_x_point_val_stat_absolute_mm);
     if (!int_volume_wrk_is_insideVolume_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x,prm_volume_wrk_x_dbl_val_in_halfWidth_x,prm_volume_wrk_x_dbl_val_in_halfHeight_x,loc_volume_wrk_x_point_val_stat_direction_mm)) return 0;
-    for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<55;loc_volume_wrk_x_int_val_idx_layout_elem+=4) {
-        const double *loc_volume_wrk_bor_dbl_ptrC_stat_row_x=int_volume_wrk_own_dbl_arr55_stat_layout_x+loc_volume_wrk_x_int_val_idx_layout_elem;
+    for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<103;loc_volume_wrk_x_int_val_idx_layout_elem+=4) {
+        const double *loc_volume_wrk_bor_dbl_ptrC_stat_row_x=int_volume_wrk_own_dbl_arr103_stat_layout_x+loc_volume_wrk_x_int_val_idx_layout_elem;
         if (loc_volume_wrk_bor_dbl_ptrC_stat_row_x[0] ==
                 int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x &&
             loc_volume_wrk_bor_dbl_ptrC_stat_row_x[1] ==

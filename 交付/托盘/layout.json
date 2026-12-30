@@ -1,42 +1,12 @@
 {
-  "mold_code": "12P_V1",
   "units": "mm",
-  "origin": "front, upper left, +x right, +y down",
-  "width_mm": 430,
+  "origin": "each face, top left, +x right, +y down; flip about vertical axis",
+  "width_mm": 460,
   "height_mm": 512,
   "thickness_mm": 18,
   "corner_r": 20,
-  "fdm_edge_r": 1.2,
-  "fdm_handle_front_r": 1,
-  "fdm_handle_back_r": 2,
-  "fdm_base_wall": 2,
-  "rows": 4,
-  "cols": 3,
-  "col_x": [
-    73,
-    215,
-    357
-  ],
-  "row_y": [
-    85,
-    199,
-    313,
-    427
-  ],
-  "slot_wh": [
-    122,
-    94
-  ],
-  "slot_r": 5,
-  "gap": 20,
-  "pocket_depth_mm": 8,
-  "floor_z_mm": 10,
-  "lower_skin": 0.8,
-  "base": 1,
-  "skin": 0.8,
-  "rib": 1.2,
   "handle": [
-    215,
+    230,
     493,
     74,
     23,
@@ -47,105 +17,310 @@
     "quiet_mm": 4,
     "outer_mm": 26
   },
-  "cabinet_anchor_qr": {
-    "ink_mm": 20,
-    "margin_mm": 3,
-    "outer_mm": 26,
-    "top_text": "direction",
-    "bottom_text": "cabinet_type"
-  },
   "device_qr": {
     "ink_mm": 10,
     "quiet_mm": 2,
     "outer_mm": 14
   },
-  "corner_tags": {
-    "TL": {
-      "x": 21,
-      "y": 21,
-      "payload": "MOLD|12P_V1|TL"
+  "front": {
+    "mold_code": "FRONT16",
+    "rows": 4,
+    "cols": 4,
+    "col_x": [
+      59,
+      173,
+      287,
+      401
+    ],
+    "row_y": [
+      85,
+      199,
+      313,
+      427
+    ],
+    "slot_wh": [
+      94,
+      94
+    ],
+    "slot_r": 5,
+    "pocket_depth_mm": 8,
+    "pocket_inset_mm": 2,
+    "profile": "ellipse",
+    "corner_tags": {
+      "TL": {
+        "x": 21,
+        "y": 21,
+        "payload": "MOLD|FRONT16|TL"
+      },
+      "TR": {
+        "x": 439,
+        "y": 21,
+        "payload": "MOLD|FRONT16|TR"
+      },
+      "BR": {
+        "x": 439,
+        "y": 491,
+        "payload": "MOLD|FRONT16|BR"
+      },
+      "BL": {
+        "x": 21,
+        "y": 491,
+        "payload": "MOLD|FRONT16|BL"
+      }
     },
-    "TR": {
-      "x": 409,
-      "y": 21,
-      "payload": "MOLD|12P_V1|TR"
-    },
-    "BR": {
-      "x": 409,
-      "y": 491,
-      "payload": "MOLD|12P_V1|BR"
-    },
-    "BL": {
-      "x": 21,
-      "y": 491,
-      "payload": "MOLD|12P_V1|BL"
-    }
+    "slots": [
+      {
+        "code": "A1",
+        "x": 59,
+        "y": 85
+      },
+      {
+        "code": "B1",
+        "x": 173,
+        "y": 85
+      },
+      {
+        "code": "C1",
+        "x": 287,
+        "y": 85
+      },
+      {
+        "code": "N1",
+        "x": 401,
+        "y": 85
+      },
+      {
+        "code": "A2",
+        "x": 59,
+        "y": 199
+      },
+      {
+        "code": "B2",
+        "x": 173,
+        "y": 199
+      },
+      {
+        "code": "C2",
+        "x": 287,
+        "y": 199
+      },
+      {
+        "code": "N2",
+        "x": 401,
+        "y": 199
+      },
+      {
+        "code": "A3",
+        "x": 59,
+        "y": 313
+      },
+      {
+        "code": "B3",
+        "x": 173,
+        "y": 313
+      },
+      {
+        "code": "C3",
+        "x": 287,
+        "y": 313
+      },
+      {
+        "code": "N3",
+        "x": 401,
+        "y": 313
+      },
+      {
+        "code": "A4",
+        "x": 59,
+        "y": 427
+      },
+      {
+        "code": "B4",
+        "x": 173,
+        "y": 427
+      },
+      {
+        "code": "C4",
+        "x": 287,
+        "y": 427
+      },
+      {
+        "code": "N4",
+        "x": 401,
+        "y": 427
+      }
+    ]
   },
-  "slots": [
-    {
-      "code": "A1",
-      "x": 73,
-      "y": 85
+  "back": {
+    "mold_code": "BACK24",
+    "rows": 3,
+    "cols": 8,
+    "col_x": [
+      30.5,
+      87.5,
+      144.5,
+      201.5,
+      258.5,
+      315.5,
+      372.5,
+      429.5
+    ],
+    "row_y": [
+      106,
+      256,
+      406
+    ],
+    "slot_wh": [
+      32,
+      124
+    ],
+    "slot_r": 8.25,
+    "pocket_depth_mm": 1,
+    "pocket_inset_mm": 7.5,
+    "profile": "linear",
+    "corner_tags": {
+      "TL": {
+        "x": 21,
+        "y": 21,
+        "payload": "MOLD|BACK24|TL"
+      },
+      "TR": {
+        "x": 439,
+        "y": 21,
+        "payload": "MOLD|BACK24|TR"
+      },
+      "BR": {
+        "x": 439,
+        "y": 491,
+        "payload": "MOLD|BACK24|BR"
+      },
+      "BL": {
+        "x": 21,
+        "y": 491,
+        "payload": "MOLD|BACK24|BL"
+      }
     },
-    {
-      "code": "B1",
-      "x": 215,
-      "y": 85
-    },
-    {
-      "code": "C1",
-      "x": 357,
-      "y": 85
-    },
-    {
-      "code": "A2",
-      "x": 73,
-      "y": 199
-    },
-    {
-      "code": "B2",
-      "x": 215,
-      "y": 199
-    },
-    {
-      "code": "C2",
-      "x": 357,
-      "y": 199
-    },
-    {
-      "code": "A3",
-      "x": 73,
-      "y": 313
-    },
-    {
-      "code": "B3",
-      "x": 215,
-      "y": 313
-    },
-    {
-      "code": "C3",
-      "x": 357,
-      "y": 313
-    },
-    {
-      "code": "A4",
-      "x": 73,
-      "y": 427
-    },
-    {
-      "code": "B4",
-      "x": 215,
-      "y": 427
-    },
-    {
-      "code": "C4",
-      "x": 357,
-      "y": 427
-    }
-  ],
-  "roi_hint": {
-    "centered_size_mm": 44,
-    "expand_ratio": 0.15
-  },
-  "pocket_inset_mm": 2
+    "slots": [
+      {
+        "code": "F01",
+        "x": 30.5,
+        "y": 106
+      },
+      {
+        "code": "F02",
+        "x": 87.5,
+        "y": 106
+      },
+      {
+        "code": "F03",
+        "x": 144.5,
+        "y": 106
+      },
+      {
+        "code": "F04",
+        "x": 201.5,
+        "y": 106
+      },
+      {
+        "code": "F05",
+        "x": 258.5,
+        "y": 106
+      },
+      {
+        "code": "F06",
+        "x": 315.5,
+        "y": 106
+      },
+      {
+        "code": "F07",
+        "x": 372.5,
+        "y": 106
+      },
+      {
+        "code": "F08",
+        "x": 429.5,
+        "y": 106
+      },
+      {
+        "code": "F09",
+        "x": 30.5,
+        "y": 256
+      },
+      {
+        "code": "F10",
+        "x": 87.5,
+        "y": 256
+      },
+      {
+        "code": "F11",
+        "x": 144.5,
+        "y": 256
+      },
+      {
+        "code": "F12",
+        "x": 201.5,
+        "y": 256
+      },
+      {
+        "code": "F13",
+        "x": 258.5,
+        "y": 256
+      },
+      {
+        "code": "F14",
+        "x": 315.5,
+        "y": 256
+      },
+      {
+        "code": "F15",
+        "x": 372.5,
+        "y": 256
+      },
+      {
+        "code": "F16",
+        "x": 429.5,
+        "y": 256
+      },
+      {
+        "code": "F17",
+        "x": 30.5,
+        "y": 406
+      },
+      {
+        "code": "F18",
+        "x": 87.5,
+        "y": 406
+      },
+      {
+        "code": "F19",
+        "x": 144.5,
+        "y": 406
+      },
+      {
+        "code": "F20",
+        "x": 201.5,
+        "y": 406
+      },
+      {
+        "code": "F21",
+        "x": 258.5,
+        "y": 406
+      },
+      {
+        "code": "F22",
+        "x": 315.5,
+        "y": 406
+      },
+      {
+        "code": "F23",
+        "x": 372.5,
+        "y": 406
+      },
+      {
+        "code": "F24",
+        "x": 429.5,
+        "y": 406
+      }
+    ]
+  }
 }

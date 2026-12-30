@@ -3,6 +3,9 @@ import {fields, rows} from "./schema.js"
 function installation(records,photo){
   for(const row of records){
     row.install_photo_status=row[photo]?"captured":row.extra_json?.unavailable?"unavailable":"unrecorded"
+    const extra=row.extra_json
+    if(extra?.receiver)row.receiver=extra.receiver
+    if(extra?.face)Object.assign(row,{cabinet_no:extra.cabinet,part:extra.part,position:extra.position,face:extra.face,installed:extra.installed,skipped:extra.skipped})
     delete row.extra_json
   }
   return records

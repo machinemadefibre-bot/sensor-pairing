@@ -80,6 +80,13 @@ static int int_commandLine_call_process_command_x_x_int_x(int prm_commandLine_ca
             prm_commandLine_call_x_int_val_cnt_argumentCount_elem-=2;
         }
     }
+    if(prm_commandLine_call_x_int_val_cnt_argumentCount_elem >= 3 && !_wcsicmp(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[1], L"marks") &&
+       (!_wcsicmp(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[2],L"FRONT16") || !_wcsicmp(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[2],L"BACK24"))) {
+        loc_commandLine_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_idx_templateIndex_elem = !_wcsicmp(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[2],L"FRONT16") ? file_job_call_x_int_val_cnst_frontLayout_x : file_job_call_x_int_val_cnst_backLayout_x;
+        prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[2] = prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[1];
+        prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem++;
+        prm_commandLine_call_x_int_val_cnt_argumentCount_elem--;
+    }
     int loc_commandLine_call_x_int_val_cnt_expectedArgumentCount_elem =
         prm_commandLine_call_x_int_val_cnt_argumentCount_elem >= 2 &&
                 !_wcsicmp(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[1], L"marks")
@@ -123,7 +130,7 @@ static int int_commandLine_call_process_command_x_x_int_x(int prm_commandLine_ca
                 file_job_call_x_int_val_cnst_plateMode_x;
             const wchar_t
                 *loc_commandLine_call_bor_wChr_arr9PtrC_buffer_templateName_elem[file_job_call_x_int_val_cnst_layoutCount_elem] = {
-                    L"3", L"3B", L"6", L"9", L"12A", L"12B", L"15-2", L"18-2", L"CUSTOM"};
+                    L"3", L"3B", L"6", L"9", L"12A", L"12B", L"15-2", L"18-2", L"CUSTOM", L"FRONT16", L"BACK24"};
             const wchar_t *loc_commandLine_call_bor_wChr_ptrC_res_collectorSuffix_elem =
                 wcschr(prm_commandLine_call_bor_wChr_ptrPtr_io_argumentVector_elem[2], L'+');
             loc_commandLine_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasCollector_x =

@@ -4,18 +4,9 @@
 static void int_proof_call_validate_preview_x_x_void_x(unsigned prm_proof_call_x_uint_val_in_labelMode_x,
     unsigned prm_proof_call_x_uint_val_cnt_codeCount_elem,
     unsigned prm_proof_call_x_uint_val_idx_codeIndex_elem);
-void ext_proof_call_validate_layout_x_x_void_x(unsigned prm_proof_call_x_uint_val_cnt_moduleCount_elem,
+void ext_proof_call_validate_module_x_x_void_x(unsigned prm_proof_call_x_uint_val_cnt_moduleCount_elem,
     unsigned prm_proof_call_x_uint_val_idx_moduleColumnIndex_col,
-    unsigned prm_proof_call_x_uint_val_idx_moduleRowIndex_row,
-    unsigned prm_proof_call_x_uint_val_idx_templateIndex_elem,
-    unsigned prm_proof_call_x_uint_val_idx_rowIndex_row,
-    unsigned prm_proof_call_x_uint_val_flag_hasCollector_x,
-    unsigned prm_proof_call_x_uint_val_in_labelMode_x,
-    unsigned prm_proof_call_x_uint_val_cnt_codeCount_elem,
-    unsigned prm_proof_call_x_uint_val_idx_codeIndex_elem) {
-    int_proof_call_validate_preview_x_x_void_x(prm_proof_call_x_uint_val_in_labelMode_x,
-        prm_proof_call_x_uint_val_cnt_codeCount_elem,
-        prm_proof_call_x_uint_val_idx_codeIndex_elem);
+    unsigned prm_proof_call_x_uint_val_idx_moduleRowIndex_row) {
     __CPROVER_assume(prm_proof_call_x_uint_val_cnt_moduleCount_elem >= 21 && prm_proof_call_x_uint_val_cnt_moduleCount_elem <= 177 &&
                      prm_proof_call_x_uint_val_idx_moduleColumnIndex_col < prm_proof_call_x_uint_val_cnt_moduleCount_elem &&
                      prm_proof_call_x_uint_val_idx_moduleRowIndex_row < prm_proof_call_x_uint_val_cnt_moduleCount_elem);
@@ -32,8 +23,35 @@ void ext_proof_call_validate_layout_x_x_void_x(unsigned prm_proof_call_x_uint_va
     assert(loc_proof_call_x_uint_val_res_moduleValue_bit ==
            ((loc_proof_call_own_uChr_arr3918_buffer_moduleBuffer_byte[1 + loc_proof_call_x_uint_val_off_moduleOffset_bit / 8] &
                 (1u << (loc_proof_call_x_uint_val_off_moduleOffset_bit % 8))) != 0));
+}
+void ext_proof_call_validate_layout_x_x_void_x(
+    unsigned prm_proof_call_x_uint_val_idx_templateIndex_elem,
+    unsigned prm_proof_call_x_uint_val_idx_rowIndex_row,
+    unsigned prm_proof_call_x_uint_val_flag_hasCollector_x,
+    unsigned prm_proof_call_x_uint_val_in_labelMode_x,
+    unsigned prm_proof_call_x_uint_val_cnt_codeCount_elem,
+    unsigned prm_proof_call_x_uint_val_idx_codeIndex_elem) {
+    int_proof_call_validate_preview_x_x_void_x(prm_proof_call_x_uint_val_in_labelMode_x,
+        prm_proof_call_x_uint_val_cnt_codeCount_elem,
+        prm_proof_call_x_uint_val_idx_codeIndex_elem);
     __CPROVER_assume(prm_proof_call_x_uint_val_idx_templateIndex_elem < file_job_call_x_int_val_cnst_layoutCount_elem &&
                      prm_proof_call_x_uint_val_flag_hasCollector_x <= 1);
+    if(int_job_call_is_dualFace_x_x_bool_x((int)prm_proof_call_x_uint_val_idx_templateIndex_elem)){
+        unsigned loc_proof_call_x_uint_val_cnt_faceCapacity_elem = prm_proof_call_x_uint_val_idx_templateIndex_elem == file_job_call_x_int_val_cnst_frontLayout_x ? 16 : 24;
+        __CPROVER_assume(prm_proof_call_x_uint_val_idx_rowIndex_row < loc_proof_call_x_uint_val_cnt_faceCapacity_elem);
+        unsigned loc_proof_call_x_uint_val_idx_faceCodeIndex_elem = file_job_call_x_int_val_cnst_firstSensorIndex_elem + prm_proof_call_x_uint_val_idx_rowIndex_row;
+        assert(loc_proof_call_x_uint_val_idx_faceCodeIndex_elem < file_job_call_x_int_val_cnst_firstSensorIndex_elem + loc_proof_call_x_uint_val_cnt_faceCapacity_elem);
+        assert(!int_job_call_get_deviceType_x_bor_charPtrC_byte((int)prm_proof_call_x_uint_val_idx_templateIndex_elem,
+            (int)prm_proof_call_x_uint_val_idx_rowIndex_row));
+        assert(int_job_call_get_trayWidth_x_x_int_mm((int)prm_proof_call_x_uint_val_idx_templateIndex_elem) == 460);
+        file_job_call_x_recLabelCenter_val_als_labelCenter_x loc_proof_call_x_labelCenter_val_res_faceCenter_x =
+            int_job_call_calculate_plateCenter_x_x_labelCenter_x((int)loc_proof_call_x_uint_val_idx_faceCodeIndex_elem,false);
+        assert(loc_proof_call_x_labelCenter_val_res_faceCenter_x.fld_job_call_x_int_val_coordinate_horizontalCenter_mm >= 28 &&
+               loc_proof_call_x_labelCenter_val_res_faceCenter_x.fld_job_call_x_int_val_coordinate_horizontalCenter_mm <= 154);
+        assert(loc_proof_call_x_labelCenter_val_res_faceCenter_x.fld_job_call_x_int_val_coordinate_verticalCenter_mm >= 21 &&
+               loc_proof_call_x_labelCenter_val_res_faceCenter_x.fld_job_call_x_int_val_coordinate_verticalCenter_mm <= 203);
+        return;
+    }
     __CPROVER_assume(!int_job_call_is_secondPass_x_x_bool_x((int)prm_proof_call_x_uint_val_idx_templateIndex_elem) ||
                      !prm_proof_call_x_uint_val_flag_hasCollector_x);
     unsigned loc_proof_call_x_uint_val_cnt_slotCount_elem =

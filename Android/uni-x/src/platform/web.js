@@ -374,7 +374,8 @@ function liveCamera(host,module,reader,received){
       }finally{pendingDots.clear();previewId=undefined;busy=false}
     }
     const slots=targets?.reduce((mask,{j})=>mask|(1<<j),0)??0
-    host.capture(!targets,tag,slots,...bounds)
+    const face=mold.face==="back"?2:mold.face==="front"?1:0
+    host.capture(!targets,tag,slots|(face<<29),...bounds)
     // Let camera startup and worker initialization overlap. Worker messages
     // arrive in order, so even an immediate frame follows preparation.
     Promise.resolve().then(prepare).catch(()=>retire())

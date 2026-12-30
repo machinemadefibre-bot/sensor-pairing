@@ -38,20 +38,20 @@ static char int_tray_wrk_own_char_arr8897_identity_door_byte[QUIRC_MAX_PAYLOAD+1
    is a quarter diagonal of the decoded symbol, excluding quiet zones. */
 typedef struct {double fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,fld_vision_wrk_x_dbl_val_dim_radius_x;} file_vision_any_x_recDetection_val_als_detection_x;
 static file_vision_any_x_recDetection_val_als_detection_x int_vision_wrk_x_detection_val_stat_observed_x, int_vision_wrk_own_detection_arr4_stat_observedMarkerList_x[4];
-static double int_motion_wrk_own_dbl_arr57_stat_projection_x[57];
+static double int_motion_wrk_own_dbl_arr90_stat_projection_x[90];
 
 /* Only the codes explicitly registered for this frame participate. A
    second physical copy of the same payload makes it unusable as an
    identity match, without affecting independent slot reads. */
-static char int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[13][QUIRC_MAX_PAYLOAD+1];
-static file_vision_any_x_recDetection_val_als_detection_x int_tray_wrk_own_detection_arr13_res_center_px[13];
+static char int_tray_wrk_own_char_arr24Arr8897_stat_identity_byte[24][QUIRC_MAX_PAYLOAD+1];
+static file_vision_any_x_recDetection_val_als_detection_x int_tray_wrk_own_detection_arr24_res_center_px[24];
 static int int_tray_wrk_x_int_val_cnt_reference_elem;
 
 int slot_hint(int prm_tray_wrk_x_int_val_idx_slot_elem) {
-    if ((unsigned)prm_tray_wrk_x_int_val_idx_slot_elem>=13 ||
+    if ((unsigned)prm_tray_wrk_x_int_val_idx_slot_elem>=24 ||
         prm_tray_wrk_x_int_val_idx_slot_elem!=int_tray_wrk_x_int_val_cnt_reference_elem || !*input()) return 0;
-    strcpy(int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[prm_tray_wrk_x_int_val_idx_slot_elem],input());
-    int_tray_wrk_own_detection_arr13_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem]=(file_vision_any_x_recDetection_val_als_detection_x){0};
+    strcpy(int_tray_wrk_own_char_arr24Arr8897_stat_identity_byte[prm_tray_wrk_x_int_val_idx_slot_elem],input());
+    int_tray_wrk_own_detection_arr24_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem]=(file_vision_any_x_recDetection_val_als_detection_x){0};
     int_tray_wrk_x_int_val_cnt_reference_elem=prm_tray_wrk_x_int_val_idx_slot_elem+1;
     return 1;
 }
@@ -59,7 +59,7 @@ int slot_hint(int prm_tray_wrk_x_int_val_idx_slot_elem) {
 const file_vision_any_x_recDetection_val_als_detection_x *slot_match(int prm_tray_wrk_x_int_val_idx_slot_elem) {
     if ((unsigned)prm_tray_wrk_x_int_val_idx_slot_elem>=(unsigned)int_tray_wrk_x_int_val_cnt_reference_elem) return NULL;
     const file_vision_any_x_recDetection_val_als_detection_x *loc_tray_wrk_bor_detection_ptrC_res_center_px =
-        &int_tray_wrk_own_detection_arr13_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem];
+        &int_tray_wrk_own_detection_arr24_res_center_px[prm_tray_wrk_x_int_val_idx_slot_elem];
     return loc_tray_wrk_bor_detection_ptrC_res_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x>0 ?
         loc_tray_wrk_bor_detection_ptrC_res_center_px : NULL;
 }
@@ -68,9 +68,9 @@ static void int_tray_wrk_match_device_x_x_void_x(file_vision_any_x_recDetection_
     for (int loc_tray_wrk_x_int_val_idx_slot_elem=0;
          loc_tray_wrk_x_int_val_idx_slot_elem<int_tray_wrk_x_int_val_cnt_reference_elem;
          loc_tray_wrk_x_int_val_idx_slot_elem++) {
-        if (strcmp(int_vision_wrk_own_char_arr8897_stat_code_byte,int_tray_wrk_own_char_arr13Arr8897_stat_identity_byte[loc_tray_wrk_x_int_val_idx_slot_elem])) continue;
+        if (strcmp(int_vision_wrk_own_char_arr8897_stat_code_byte,int_tray_wrk_own_char_arr24Arr8897_stat_identity_byte[loc_tray_wrk_x_int_val_idx_slot_elem])) continue;
         file_vision_any_x_recDetection_val_als_detection_x *loc_tray_wrk_bor_detection_ptr_io_center_px =
-            &int_tray_wrk_own_detection_arr13_res_center_px[loc_tray_wrk_x_int_val_idx_slot_elem];
+            &int_tray_wrk_own_detection_arr24_res_center_px[loc_tray_wrk_x_int_val_idx_slot_elem];
         if (!loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_dim_radius_x)
             *loc_tray_wrk_bor_detection_ptr_io_center_px=prm_tray_wrk_x_detection_val_in_observation_px;
         else if (hypot(loc_tray_wrk_bor_detection_ptr_io_center_px->fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x-prm_tray_wrk_x_detection_val_in_observation_px.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
@@ -84,7 +84,7 @@ static void int_candidate_wrk_detect_code_x_x_void_x(int);
 static void int_assist_wrk_clear_state_x_x_void_x(void);
 static void int_candidate_wrk_clear_state_x_x_void_x(void);
 void release_photo(void) {
-    memset(int_motion_wrk_own_dbl_arr57_stat_projection_x,0,sizeof int_motion_wrk_own_dbl_arr57_stat_projection_x);
+    memset(int_motion_wrk_own_dbl_arr90_stat_projection_x,0,sizeof int_motion_wrk_own_dbl_arr90_stat_projection_x);
     int_candidate_wrk_clear_state_x_x_void_x();
     int_assist_wrk_clear_state_x_x_void_x();
     int_tray_wrk_x_int_val_cnt_reference_elem=0;
@@ -221,9 +221,19 @@ static int int_vision_wrk_decode_symbol_x_x_int_x(int prm_vision_wrk_x_int_val_i
     if (!int_vision_wrk_decode_moduleGrid_x_x_int_x(&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x) && !int_vision_wrk_resample_grid_x_x_int_x(prm_vision_wrk_x_int_val_idx_position_elem,&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,prm_vision_wrk_bor_u8_ptrC_in_source_px)) return 0;
     return int_vision_wrk_read_code_x_x_int_x(&loc_vision_wrk_x_recQuircCode_val_stat_encodedSymbol_x,&loc_vision_wrk_x_recQuircData_val_stat_decodedData_x,prm_vision_wrk_bor_point_ptr_out_center_px);
 }
+/* Zero denotes a legacy board. The two receiver faces use 18 mm
+   printed symbols, with the quiet zone outside the geometric fit. */
+static int int_tray_wrk_x_int_val_cnt_faceSlot_elem;
+double ext_tray_wrk_get_markerWidth_x_x_dbl_mm(void) {
+    return int_tray_wrk_x_int_val_cnt_faceSlot_elem ? 18. : 20.;
+}
+
 int set_marker(int prm_vision_wrk_x_int_val_idx_markerIndex_elem,double prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm) {
     if ((unsigned)prm_vision_wrk_x_int_val_idx_markerIndex_elem>=4 || !*input() || !isfinite(prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm) || !isfinite(prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm)) return 0;
     int_vision_wrk_own_point_arr4_stat_metricCorner_mm[prm_vision_wrk_x_int_val_idx_markerIndex_elem]=(file_vision_any_x_recPoint_val_als_point_x){prm_vision_wrk_x_dbl_val_in_horizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_verticalCoordinate_mm};
+    if (!prm_vision_wrk_x_int_val_idx_markerIndex_elem)
+        int_tray_wrk_x_int_val_cnt_faceSlot_elem = !strcmp(input(),"MOLD|FRONT16|TL") ? 16 :
+            !strcmp(input(),"MOLD|BACK24|TL") ? 24 : 0;
     strcpy(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[prm_vision_wrk_x_int_val_idx_markerIndex_elem],input());
     int_vision_wrk_x_int_val_flag_isCalibrated_x=0;
     return 1;
@@ -285,7 +295,7 @@ static int int_vision_wrk_find_anchor_x_x_int_x(const char *prm_vision_wrk_bor_c
     if (prm_vision_wrk_bor_char_ptrC_in_string_byte[0]=='V' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1]>='0' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1]<='9' && prm_vision_wrk_bor_char_ptrC_in_string_byte[1+strspn(prm_vision_wrk_bor_char_ptrC_in_string_byte+1,"0123456789")]==':') return int_tray_wrk_get_doorIndex_x_x_int_elem(prm_vision_wrk_bor_char_ptrC_in_string_byte);
     for (int loc_vision_wrk_x_int_val_idx_markerIndex_elem=0;loc_vision_wrk_x_int_val_idx_markerIndex_elem<4;loc_vision_wrk_x_int_val_idx_markerIndex_elem++) {
         const char *loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x=int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[loc_vision_wrk_x_int_val_idx_markerIndex_elem], *loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x=prm_vision_wrk_bor_char_ptrC_in_string_byte;
-        while (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x && (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x==*loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x || (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x=='|' && *loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x==':'))) {loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x++;loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x++;}
+        while (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x && (*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x==*loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x || (!int_tray_wrk_x_int_val_cnt_faceSlot_elem && *loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x=='|' && *loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x==':'))) {loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x++;loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x++;}
         if (!*loc_vision_wrk_bor_char_ptrC_stat_expectedMarker_x && !*loc_vision_wrk_bor_char_ptrC_stat_observedMarker_x) return loc_vision_wrk_x_int_val_idx_markerIndex_elem;
     }
     return !strncmp(prm_vision_wrk_bor_char_ptrC_in_string_byte,"MOLD|",5) || !strncmp(prm_vision_wrk_bor_char_ptrC_in_string_byte,"MOLD:",5) ? -2 : -1;
@@ -389,7 +399,7 @@ static void int_tray_wrk_record_marker_x_x_void_x(
         }
     } else {
         int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_int_val_idx_markerIndex_elem] = prm_tray_wrk_x_point_val_center_markerCenter_px;
-        if (*int_tray_wrk_own_char_arr8897_identity_door_byte || !strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[0],"MOLD|12P_V1|",12))
+        if (*int_tray_wrk_own_char_arr8897_identity_door_byte || int_tray_wrk_x_int_val_cnt_faceSlot_elem || !strncmp(int_vision_wrk_own_char_arr4Arr8897_stat_markerList_byte[0],"MOLD|12P_V1|",12))
             int_tray_wrk_find_landmark_x_x_void_x(
                 loc_tray_wrk_x_int_val_idx_markerIndex_elem, prm_tray_wrk_bor_recQuircGrid_ptrC_in_grid_x,
                 prm_tray_wrk_x_uint_val_off_horizontalOrigin_px, prm_tray_wrk_x_uint_val_off_verticalOrigin_px,
@@ -719,9 +729,9 @@ int locate_step(unsigned prm_vision_wrk_x_uint_val_in_pass_x) {
     int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span=0;
     if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
     int_candidate_wrk_scan_polarity_x_x_void_x();
-    if (int_motion_wrk_own_dbl_arr57_stat_projection_x[8]) int_motion_wrk_search_region_x_x_void_x();
+    if (int_motion_wrk_own_dbl_arr90_stat_projection_x[8]) int_motion_wrk_search_region_x_x_void_x();
     if (int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
-    if (*int_tray_wrk_own_char_arr8897_identity_door_byte && __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3) {
+    if ((*int_tray_wrk_own_char_arr8897_identity_door_byte || int_tray_wrk_x_int_val_cnt_faceSlot_elem) && __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3) {
         int_tray_wrk_search_neighbor_x_x_void_x();
         if(int_vision_wrk_x_int_val_err_fatalError_x) return int_vision_wrk_x_int_val_err_fatalError_x;
     }
@@ -879,7 +889,10 @@ static const double int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[]={8
 const char *read_slot(int prm_vision_wrk_x_int_val_idx_slot_elem,double prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double prm_vision_wrk_x_dbl_val_in_regionWidth_mm,double prm_vision_wrk_x_dbl_val_in_regionHeight_mm) {
     int_assist_wrk_clear_state_x_x_void_x();
     int_candidate_wrk_clear_state_x_x_void_x();
-    if (!int_vision_wrk_x_int_val_flag_isCalibrated_x || prm_vision_wrk_x_int_val_idx_slot_elem<0 || prm_vision_wrk_x_int_val_idx_slot_elem>12) return NULL;
+    if (!int_vision_wrk_x_int_val_flag_isCalibrated_x ||
+        (int_tray_wrk_x_int_val_cnt_faceSlot_elem ? prm_vision_wrk_x_int_val_idx_slot_elem<1 ||
+             prm_vision_wrk_x_int_val_idx_slot_elem>int_tray_wrk_x_int_val_cnt_faceSlot_elem :
+         (unsigned)prm_vision_wrk_x_int_val_idx_slot_elem>12)) return NULL;
     if (!(prm_vision_wrk_x_dbl_val_in_regionWidth_mm>0 && prm_vision_wrk_x_dbl_val_in_regionHeight_mm>0 && isfinite(prm_vision_wrk_x_dbl_val_in_regionWidth_mm) && isfinite(prm_vision_wrk_x_dbl_val_in_regionHeight_mm))) return NULL;
     double loc_vision_wrk_x_dbl_val_stat_halfWidth_mm=prm_vision_wrk_x_dbl_val_in_regionWidth_mm*0.5,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm=prm_vision_wrk_x_dbl_val_in_regionHeight_mm*0.5;
     int_volume_wrk_get_extent_x_x_void_x(prm_vision_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_vision_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,&prm_vision_wrk_x_dbl_val_in_regionWidth_mm,&prm_vision_wrk_x_dbl_val_in_regionHeight_mm);

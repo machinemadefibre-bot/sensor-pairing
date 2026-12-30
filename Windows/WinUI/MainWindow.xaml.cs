@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
 
     private readonly Plan[] plans =
     [
+        new("双面盘", 0, ("正面 · 16 槽", 9), ("背面 · 24 槽", 10)),
         new("3 点", 0, ("电缆头", 0), ("母排", 1)),
         new("6 点", 0, ("上触头、下触头", 2)),
         new("9 点", 0, ("上触头、下触头、电缆头", 3)),
@@ -34,7 +35,8 @@ public sealed partial class MainWindow : Window
     ];
     private Plan SelectedPlan => plans[PointCounts.SelectedIndex];
     private int Pattern => SelectedPlan.Choices[SelectedPlan.Selected].Pattern;
-    private bool IncludeGateway => Gateway.IsChecked == true && Core.label_slots(Pattern) > 0;
+    private bool Dual => Pattern is 9 or 10;
+    private bool IncludeGateway => !Dual && Gateway.IsChecked == true && Core.label_slots(Pattern) > 0;
     private int page;
     private string plateTrayModel = "", platePayload = "";
     private Mode previousMode = Mode.Plate;
@@ -64,7 +66,7 @@ public sealed partial class MainWindow : Window
         InitializeCustomRows();
         SaveList.Click += async (_, _) => await SaveCustomList();
         PointCounts.ItemsSource = Array.ConvertAll(plans, plan => plan.Points);
-        PointCounts.SelectedIndex = 3;
+        PointCounts.SelectedIndex = 0;
         Modes.SelectionChanged += (_, _) => SwitchMode();
         Views.SelectionChanged += (_, _) => Rebuild();
         PointCounts.SelectionChanged += (_, _) => SelectPoints();
@@ -145,11 +147,12 @@ public sealed partial class MainWindow : Window
     {
         var mode = CurrentMode;
         page = 0;
-        Views.Visibility = TemplateFields.Visibility = Show(mode == Mode.Plate);
+        Views.Visibility = Show(mode == Mode.Plate);
+        TemplateFields.Visibility = Show(mode != Mode.Device);
         Png.Content = mode == Mode.Plate ? "摆盘 PNG" : "PNG";
         DeviceTypes.Visibility = DeviceIds.Visibility = Show(mode == Mode.Device);
         Marks.Visibility = Show(mode == Mode.Marks);
-        TrayModelFields.Visibility = Show(mode != Mode.Device);
+
         if (previousMode == Mode.Plate) (plateTrayModel, platePayload) = (TrayModel.Text, Payload.Text);
         TrayModel.Text = plateTrayModel;
         Payload.Text = platePayload;
@@ -166,11 +169,12 @@ public sealed partial class MainWindow : Window
         TrayInput.Visibility = Show(CurrentMode == Mode.Plate && !IsCustom);
         CustomRows.Children[0].Visibility = Show(IncludeGateway);
         int count = Core.label_slots(Pattern);
-        Gateway.Visibility = Show(CurrentMode == Mode.Plate && count > 0);
+        Gateway.Visibility = Show(CurrentMode == Mode.Plate && !Dual && count > 0);
+        TrayModelFields.Visibility = Show(CurrentMode != Mode.Device && !Dual);
         var slots = new List<string>();
         if (IncludeGateway) slots.Add("GW");
         for (int i = 0; i < Math.Abs(count); i++)
-            slots.Add($"{(char)('A' + i % 3)}{1 + i / 3}");
+            slots.Add(Pattern == 10 ? $"F{i+1:00}" : Pattern == 9 ? $"{"ABCN"[i % 4]}{1+i/4}" : $"{(char)('A' + i % 3)}{1 + i / 3}");
         Slots.Text = string.Join('\n', slots);
         Rebuild();
     }
@@ -201,13 +205,13 @@ public sealed partial class MainWindow : Window
     {
         edits.Stop();
         string input = CurrentMode == Mode.Marks ? "" : IsCustom ? CustomText() : Editor.Text;
-        string trayModel = CurrentMode == Mode.Device ? "" : TrayModel.Text.Trim();
+        string trayModel = CurrentMode == Mode.Device || Dual ? "" : TrayModel.Text.Trim();
         int kind = CurrentMode == Mode.Marks ? (trayModel.Length > 0 ? 2 : 1) : 0;
         int ink = Core.label_dimensions(kind, out int edge, out int cut);
         MarkSize.Text = $"{cut} × {cut} mm";
         SizeText.Text = $"{ink} × {ink} mm · 边距 {edge} mm";
-        var error = Core.Build(CurrentMode, Pattern, DeviceTypes.SelectedIndex,
-            IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device ? "" : Payload.Text);
+        var error = Core.Build(CurrentMode, CurrentMode == Mode.Device ? 0 : Pattern, DeviceTypes.SelectedIndex,
+            IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device || Dual ? "" : Payload.Text);
         if (error == null && Core.label_device_sizes() is int sizes && sizes >= 2)
         {
             MarkSize.Text = sizes == 2 ? "10 × 10 mm" : "10 / 14 mm";
