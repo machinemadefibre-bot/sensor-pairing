@@ -2,6 +2,11 @@
 
 安装开关柜测温传感器时，先按收发器分配测点，再按槽位扫码和安装。一个收发器可以连接多面柜，每件传感器都保留实际柜号和柜内位置，正面传感器还保留相别。Windows 制码工具生成贴纸和摆盘图，Android 2.1.5（74）负责离线配对、安装引导和台账导出。
 
+<p align="center">
+  <a href="docs/tray-front.webp"><img src="docs/tray-front.webp" width="49%" alt="托盘正面装满 16 件传感器"></a>
+  <a href="docs/tray-back.webp"><img src="docs/tray-back.webp" width="49%" alt="托盘背面装满 24 件柔性标签"></a>
+</p>
+
 ## 用示例点表试配
 
 1. 在 Android 8.0 或更高版本的设备上打开应用，点「导入点表」，选择[配对点表示例](交付/接口与数据规范/配对点表示例.xlsx)。
