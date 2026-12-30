@@ -31,7 +31,7 @@ def anchor(x,y,payload,trim=False):
     tag=src['anchor_qr']
     size=tag['outer_mm']
     box(x,y,size,size,0,white)
-    q=QRCode(2,QRErrorCorrectLevel.M)
+    q=QRCode(1,QRErrorCorrectLevel.H)
     q.addData(payload)
     q.make()
     unit=tag['ink_mm']/q.moduleCount

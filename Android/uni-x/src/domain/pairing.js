@@ -99,7 +99,7 @@ export function receiverMold(face){
   const back=face==="back",cols=back?8:4,rows=back?3:4
   const key=back?"BACK24":"FRONT16"
   const corners=["TL","TR","BR","BL"].map((name,k)=>({
-    x:k===1||k===2?439:21,y:k>1?491:21,tag:"MOLD|"+key+"|"+name
+    x:k===1||k===2?439:21,y:k>1?491:21,tag:(back?"MB":"MF")+name
   }))
   const roi=[null]
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){

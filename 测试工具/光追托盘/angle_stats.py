@@ -9,7 +9,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from uuid import uuid4
 
-SLOTS = [f'{c}{r}' for r in range(1, 5) for c in 'ABC']
+def slot_names(config):
+    if config.get("face")=="back":
+        return [f"F{i:02}" for i in range(1,25)]
+    return [f"{c}{r}" for r in range(1,5) for c in ("ABCN" if config.get("face") else "ABC")]
+
 LIMIT = dict(pose=90, view=30, incidence=180)
 STATUS = ['correct', 'miss', 'wrongCode', 'wrongSlot', 'multiple']
 DETAIL = 'round seed sampling frame graySha256 wasmSha256 slot device pose view incidence phi distance distance_mm height energy lightX lightY lightZ lightAngle lightDistance irradiance scene_mode fill expected raw status unlocated'.split()
@@ -88,7 +92,7 @@ def observations(batch, issues):
                 continue
             truth = {s['slot']: s for s in meta.get('slots',[])}
             values = {s['slot']: s for s in f.get('results',[])}
-            for slot in SLOTS:
+            for slot in slot_names(cfg):
                 actual = values.get(slot,{})
                 item = truth.get(slot,{})
                 points = item.get('world_mm',[])
@@ -130,7 +134,7 @@ def archive_data(folder):
         return
     issues = []
     rows = list(observations(folder,issues))
-    if issues or len(rows)!=n*len(SLOTS) or Counter(r['status'] for r in rows)!=Counter(report['totals']):
+    if issues or len(rows)!=n*len(slot_names(cfg)) or Counter(r['status'] for r in rows)!=Counter(report['totals']):
         return
     events = folder/'events.jsonl'
     if not events.is_file():
@@ -144,7 +148,7 @@ def archive_data(folder):
         meta = load(folder/f'{name}.json')
         metadata[name] = {key:value for key,value in meta.items()
                           if key not in ('anchors','board','part_vertices_mm','part_faces')}
-    return dict(config={k:cfg[k] for k in ('seed','views','width','height','samples')},
+    return dict(config={k:cfg[k] for k in ('seed','views','width','height','samples','face') if k in cfg},
                 metadata=metadata, report=report, elapsedMs=(status['time']-first['time'])*1000)
 
 
@@ -166,7 +170,7 @@ def compact_round(directory):
     events = [json.loads(line) for line in (folder/'events.jsonl').read_text('utf8').splitlines()]
     if not events or events[-1]['stage']!='done' or any(e['seed']!=cfg['seed'] for e in events):
         return False
-    files = {folder/f'{name}.png' for name in SLOTS+['TL','TR','BR','BL']}
+    files = {folder/f'{name}.png' for name in slot_names(cfg)+['TL','TR','BR','BL']}
     for name in data['metadata']:
         files.update(folder/p for p in (f'{name}.png',f'{name}.json',f'{name}-preview.jpg',
                                         f'preview-{name}-low.png',f'preview-{name}-final.png'))
@@ -236,7 +240,8 @@ def matched_layers(rows, axis):
                 continue
             controls['lamp'] = (int(r[key]//step),int(r['lightDistance']//250))
         slot = r['slot']
-        zone = 'middle' if slot.startswith('B') else 'outer'
+        middle = (int(slot[1:])-1)%8 not in (0,7) if slot.startswith('F') else slot[0] in ('BC' if r.get('scene_mode')=='front' else 'B')
+        zone = 'middle' if middle else 'outer'
         stratum = (zone,r['device'],r.get('sampling'),r.get('scene_mode'),r.get('wasmSha256'),
                    *controls.values())
         group = tuple(v for k in targets for v in interval(k,r[k]))

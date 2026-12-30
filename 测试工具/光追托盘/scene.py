@@ -7,6 +7,7 @@ from bpy_extras.object_utils import world_to_camera_view
 
 cfg=json.loads(Path(sys.argv[sys.argv.index("--")+1]).read_text("utf-8-sig"))
 layout=json.loads(Path(cfg["layout"]).read_text("utf-8-sig"))
+layout.update(layout[cfg["face"]])
 out=Path(cfg["output"])
 out.mkdir(parents=True,exist_ok=True)
 rng=random.Random(cfg["seed"])
@@ -63,6 +64,9 @@ def paint(obj,color):
 bpy.ops.wm.stl_import(filepath=cfg["stl"],global_scale=.1)
 tray=bpy.context.object
 tray.location=(-W/2,-H/2,0)
+if cfg["face"]=="back":
+    tray.location=(W/2,-H/2,Z)
+    tray.rotation_euler.y=math.pi
 paint(tray,(.085,.093,.092))
 bpy.ops.mesh.primitive_plane_add(size=300,location=(0,0,-.01))
 paint(bpy.context.object,(.27,.23,.18))
@@ -89,17 +93,23 @@ for key,code in zip(("TL","TR","BR","BL"),cfg["anchors"],strict=True):
 
 # All dimensions in cm. Corners follow the QR texture TL, TR, BR, BL.
 
-floor=layout["floor_z_mm"]/10
+floor=Z-layout["pocket_depth_mm"]/10
 focal=24*math.hypot(w,h)/math.hypot(36,24)
 uv=[(0,1),(1,1),(1,0),(0,0)]
 faces=[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)]
 
-def projected_part(slot,code):
+def label_pose(slot,code):
     size=code["outer_mm"]/10
     width,height=layout["slot_wh"]
     half_x,half_y=width/20,height/20
     r=layout["slot_r"]/10
     origin=center(slot,floor)
+    if cfg["face"]=="back":
+        # Flexible label, supported by the floor with its code 44 mm off-centre.
+        direction=rng.choice((-1,1))
+        mid=origin+Vector((0,4.4*direction,.15))
+        offsets=[size*direction*Vector((u-.5,v-.5,0)) for u,v in uv]
+        return mid,offsets,Vector((0,0,1)),0 if direction==1 else math.pi
     # Uniform solid angle. Keep this normal through all fit retries.
     z=1-rng.random()
     az=rng.uniform(0,math.tau)
@@ -122,6 +132,10 @@ def projected_part(slot,code):
                           max(0,abs(cy+p.y)-half_y+r))<=r for p in offsets):
             break
     mid=origin+Vector((cx,cy,rng.uniform(dz,2-dz)))
+    return mid,offsets,normal,spin
+
+def projected_part(slot,code):
+    mid,offsets,normal,spin=label_pose(slot,code)
     top=[mid+v for v in offsets]
     bottom=[Vector((v.x,v.y,floor)) for v in top]
     mesh=bpy.data.meshes.new(code["slot"])
@@ -222,7 +236,7 @@ for k,view in enumerate(cfg["views"]):
                           corners=[project(v) for v in p["top"]],world_mm=[mm(v) for v in p["top"]],
                           base_mm=[mm(v) for v in p["bottom"]],height_mm=[10*(v.z-floor) for v in p["top"]],
                           normal=list(p["normal"]),top_normal_z=p["normal"].z,spin_rad=p["spin"]))
-    meta=dict(sampling=cfg.get("sampling","fixed"),batch_seed=cfg.get("batch_seed"),round_index=cfg.get("round_index",0),scene_mode="projected",device_qr_mm=cfg["device_qr_mm"],gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
+    meta=dict(sampling=cfg.get("sampling","fixed"),batch_seed=cfg.get("batch_seed"),round_index=cfg.get("round_index",0),scene_mode=cfg["face"],device_qr_mm=cfg["device_qr_mm"],gpu=gpu,light=dict(world_gray=s.world.color[0],position_mm=mm(lamp.location),energy=lamp.data.energy,size_mm=lamp.data.size*10),part_faces=faces,actual_fill=ratio,camera_rotation=[list(r) for r in cam.matrix_world.to_3x3()],seed=cfg["seed"],width=w,height=h,**view,distance_mm=distance*10,focal_mm=24,focal_px=focal,camera_mm=mm(cam.location),slots=slots,anchors=[truth(*a) for a in anchors],board=[project(v) for v in box])
     samples=s.cycles.samples
     s.render.resolution_x,s.render.resolution_y=240,320
     s.cycles.samples=2

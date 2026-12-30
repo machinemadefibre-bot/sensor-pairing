@@ -158,8 +158,8 @@
 .selector{display:flex;flex:1;flex-direction:column;justify-content:flex-start;align-items:stretch;background-color:var(--bg);border-radius:7px;padding:0 0 5px 7px;min-height:88px}
 .selector:nth-child(2){flex:0 1 auto;min-width:calc((100% - 2 * var(--gap)) * 1.16 / 3.16);max-width:40%}
 .selector::before{content:"";position:absolute;inset:10px 0 0;border:1px solid var(--outline);border-radius:7px}
-.selector .row{position:static;overflow:visible;min-height:21px}
-.fieldLabel{color:var(--muted);font-size:15px;font-weight:550;line-height:1.33;padding:0 4px;background-color:var(--bg)}
+.selector .row{container-type:inline-size;position:static;overflow:visible;min-height:21px}
+.fieldLabel{color:var(--muted);white-space:nowrap;font-size:15px;font-size:min(14px,calc(15cqi - 1.6px));font-weight:550;line-height:1.33;padding:0 4px;background-color:var(--bg)}
 .chevron{width:0;height:0;border:6px solid transparent;border-bottom:none;border-top-color:currentColor;flex-shrink:0}
 .selector .chevron{position:absolute;right:5px;top:calc(50% + .5em);border-width:5px;border-bottom:0}
 .selector.expanded{z-index:21;background-color:transparent;outline:none}

@@ -3,7 +3,6 @@
 # dependencies = ["pillow==13.0.0", "qrcode==8.2"]
 # ///
 import argparse
-import csv
 import random
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
@@ -20,8 +19,6 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 TRAY = ROOT / '交付/托盘'
-SPEC = json.loads((ROOT / 'Android/uni-x/src/domain/defaults.json').read_text('utf8'))['t_mold_spec'][0]
-
 
 state = dict(gpu='', renderFrame=0, scanFrame=0, rendered=0, scanned=0)
 lock = Lock()
@@ -110,9 +107,13 @@ def prepare(args):
     layout = TRAY / 'layout.json'
     dims = json.loads(layout.read_text('utf8'))
 
+    face = dims[args.face]
+
     def sticker(slot, text, size, version=None):
-        qr = qrcode.QRCode(version=version, border=0, box_size=18)
+        qr = qrcode.QRCode(version=version, border=0, box_size=18,
+                           error_correction=qrcode.constants.ERROR_CORRECT_H if version else qrcode.constants.ERROR_CORRECT_M)
         qr.add_data(text, optimize=0)
+        qr.make(fit=version is None)
         ink = qr.make_image().get_image()
         pad = round(ink.width * size['quiet_mm'] / size['ink_mm'])
         label = Image.new('L', (ink.width + 2 * pad,) * 2, 255)
@@ -121,21 +122,19 @@ def prepare(args):
         label.save(path)
         return dict(slot=slot, path=str(path), text=text, outer_mm=size["outer_mm"])
 
-    rows = (ROOT / '交付/制码工具/样张/12B-贴纸.tsv').read_text('utf-8-sig').splitlines()
+    rows = (ROOT / '交付/制码工具/样张' / (face['mold_code']+'.tsv')).read_text('utf-8-sig').splitlines()
     codes = []
-    for k, row in zip(SPEC['slot_roi_json'], rows, strict=True):
+    for slot, row in zip(face['slots'], rows, strict=True):
         text, _, shape = row.partition('\t')
         size = dict(ink_mm=7, quiet_mm=1.5, outer_mm=10) if shape.strip()=='卡扣' else dims['device_qr']
-        codes.append(sticker(k, text, size))
-    with (ROOT / '交付/项目制码数据/项目索引.csv').open(encoding='utf-8-sig', newline='') as index:
-        model = next(csv.DictReader(index))['柜型']
-    payload = f'{len(model.encode("utf-8"))}:{model}'
-    anchors = [sticker(k, f'V3:{k}:{payload}', dict(ink_mm=20, quiet_mm=3, outer_mm=26), version=3) for k in SPEC['corner_tags_json']]
+        codes.append(sticker(slot['code'], text, size))
+    anchors = [sticker(key, face['corner_tags'][key]['payload'], dims['anchor_qr'], version=1)
+               for key in ('TL','TR','BR','BL')]
     views = camera_views(args.seed, args.frames, args.sampling, args.batch_seed, args.round_index)
-    config = dict(seed=args.seed, sampling=args.sampling, batch_seed=args.batch_seed,
+    config = dict(face=args.face, seed=args.seed, sampling=args.sampling, batch_seed=args.batch_seed,
                   round_index=args.round_index, device_qr_mm=dims["device_qr"]["outer_mm"], width=round(args.height * .75), height=args.height,
                   samples=args.samples, output=str(out), views=views, codes=codes, anchors=anchors,
-                  layout=str(layout), stl=str(TRAY / '01 打印件/12P_V1.stl'))
+                  layout=str(layout), stl=str(TRAY / '01 打印件/FRONT16_BACK24.stl'))
     file = out / 'config.json'
     file.write_text(json.dumps(config, ensure_ascii=False, indent=2), 'utf8')
     return file
@@ -200,6 +199,7 @@ def replay(out, ready=None):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('directory', type=lambda x: Path(x).resolve())
+    p.add_argument('--face', choices=['front','back'], default='front')
     p.add_argument('--sampling', choices=['fixed','stratified'], default='stratified')
     p.add_argument('--batch-seed', type=int)
     p.add_argument('--round-index', type=int, default=0)

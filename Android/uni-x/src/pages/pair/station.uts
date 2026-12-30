@@ -39,7 +39,7 @@ export function createStation(adapters:any={}):any {
     edit:{},swap1:0,swap2:1,drag:-1,selection:-1,record:{},progress:0,
     ledgerTotal:0,history:[],pending:[],queued:[],batch:false,image:"",complete:false,correcting:false,
     queueItems:[],queueSelected:[],
-    btRoom:null,btIds:[],btSelected:[],btSending:false,
+    btIds:[],btSelected:[],btSending:false,
     failedCount:0,failIndex:0,failure:{},scanning:false,
     draftTitle:"",slotNames:[],axes:[],installIndex:0,take:{},imageFailed:false
   })
@@ -314,7 +314,7 @@ export function createStation(adapters:any={}):any {
   }
   function valid(scanning:boolean=false):boolean {
     const error=pairing.validateDraft(scanning,!!d.project,!!d.room,!!d.cabinet,registered(),s.enabled,s.multiPass)
-    if(error)say(["","请选择项目、配电室和收发器","柜号已配对，请查看台账","请启用测温点位"][error])
+    if(error)say(["","请选择项目、配电室和收发器","已配对，请查看台账","请启用测温点位"][error])
     return !error
   }
   function settings(){
@@ -647,7 +647,7 @@ export function createStation(adapters:any={}):any {
       for(const i of d.order){
         const cell=s.flat[i-1]
         Object.assign(d.points[i],{slot:cell.slot,physical:cell.physical,pass:cell.pass,name:cell.name,phase:cell.phase,
-          cabinet:cell.cabinet,position:cell.position,part:cell.part,face:cell.face})
+          cabinet:cell.cabinet,position:cell.position,part:cell.part,spec:cell.spec,face:cell.face})
       }
       d.position=0
       d.stage="locked"
@@ -677,7 +677,7 @@ export function createStation(adapters:any={}):any {
         say("寄存器地址无效或重复")
         return keepDraft()?0:-1
       }
-      if(d.layout)Object.assign(p,{cabinet:c.cabinet,position:c.position,part:c.part,face:c.face})
+      if(d.layout)Object.assign(p,{cabinet:c.cabinet,position:c.position,part:c.part,spec:c.spec,face:c.face})
       p.slot=c.slot;p.physical=c.physical;p.pass=c.pass
       p.name=c.name;p.type=types[c.actual];p.phase=i>0?c.phase:"";p.addr=i>0?addr:null
       if(i){p.warn=p.warn??c.warn??core.warn_value(i);p.alarm=p.alarm??c.alarm??core.alarm_value(i)}
@@ -901,31 +901,23 @@ export function createStation(adapters:any={}):any {
   function stationRows():any[]{
     return db.records.filter((r:any)=>r.project==d.project&&r.room==d.room)
   }
-  function selectCabinets(ids:string[],room:any=null){
-    s.btSelected=ids
-    if(!ids.length){s.btRoom=null;s.btIds=[]}
-    else if(!s.btRoom){
-      s.btRoom=room
-      s.btIds=bluetoothCabinets(room).map((x:any)=>x.cabinet_id)
-    }
+  function gatewayAvailable(){return bridge?.ports?.gatewayAvailable?.()??false}
+  function gatewayReceivers(){return bridge?.ports?.gatewayReceivers?.()??[]}
+  async function sendGateway(selection:any){return ports().sendGateway(selection)}
+  function toggleReceiver(index:number){
+    if(s.btSending||s.modal!="bluetooth")return
+    const id=s.btIds[index]
+    s.btSelected=s.btSelected.includes(id)?s.btSelected.filter((v:string)=>v!==id):[...s.btSelected,id]
   }
-  function toggleCabinet(i:number){
-    const row=s.history.find((x:any)=>x.index===i)
-    if(!row||s.btSending||s.modal!="bluetooth")return
-    const id=row.cabinet_id
-    if(s.btRoom&&!s.btIds.includes(id))return
-    selectCabinets(s.btSelected.includes(id)?s.btSelected.filter((v:string)=>v!==id):[...s.btSelected,id],row)
-  }
-  async function sendCabinets(){
-    if(s.modal!="bluetooth"||s.btSending||!s.btSelected.length||!bluetoothAvailable())return
-    const {project_id,room_id}=s.btRoom
-    const cabinet_ids=[...s.btSelected]
+  async function uploadReceivers(){
+    if(s.modal!="bluetooth"||s.btSending||!s.btSelected.length||!gatewayAvailable())return
+    const receiver_ids=[...s.btSelected]
     s.btSending=true
     try{
-      await sendBluetooth({project_id,room_id,cabinet_ids})
+      await sendGateway({receiver_ids})
       hide()
-      say("已发送 "+cabinet_ids.length+" 项")
-    }catch{say("蓝牙发送未确认")}
+      say("网关已确认 "+receiver_ids.length+" 台收发器")
+    }catch{say("网关未确认，请重试")}
     finally{s.btSending=false}
   }
   function exportMenu(batch:boolean){
@@ -1012,10 +1004,13 @@ export function createStation(adapters:any={}):any {
       case "next":home();break
       case "details":show("details");break
       case "ledger":ledger();break
-      case "bluetooth":selectCabinets([]);s.modal="bluetooth";break
-      case "btCabinet":toggleCabinet(i);break
-      case "btAll":if(!s.btSending)selectCabinets(s.btSelected.length===s.btIds.length?[]:[...s.btIds]);break
-      case "btSend":return sendCabinets()
+      case "bluetooth":
+        s.btSelected=[]
+        s.btIds=gatewayReceivers()
+        s.modal="bluetooth"
+        break
+      case "toggleReceiver":toggleReceiver(i);break
+      case "btSend":return uploadReceivers()
       case "export":exportMenu(i==1);break
       case "write":writeFiles(i);break
       case "install":installCatalog();break
@@ -1064,5 +1059,5 @@ export function createStation(adapters:any={}):any {
   function bluetoothAvailable(){return bridge?.ports?.bluetoothAvailable() ?? false}
   function bluetoothCabinets(room:any){return ports().bluetoothCabinets(room)}
   async function sendBluetooth(selection:any){return ports().sendBluetooth(selection)}
-  return {s,start,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth}
+  return {s,start,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth,gatewayAvailable,gatewayReceivers,sendGateway}
 }

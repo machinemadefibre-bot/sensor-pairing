@@ -56,7 +56,7 @@ def status(row):
 def run_round(batch, index, seed, batch_seed, events):
     directory = batch / index
     command = ['uv', 'run', 'run.py', directory, '--seed', str(seed), '--frames', '3',
-               '--samples', '4', '--threads', '1', '--sampling', 'stratified',
+               '--face', 'front' if int(index)%2 else 'back', '--samples', '4', '--threads', '1', '--sampling', 'stratified',
                '--batch-seed', str(batch_seed), '--round-index', str(int(index)-1)]
     log = batch / f'{index}.log'
     try:

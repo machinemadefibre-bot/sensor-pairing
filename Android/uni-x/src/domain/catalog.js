@@ -7,7 +7,7 @@ export const kinds=["","S1","S2","S3","S4","GW"]
 export const typeNames=["待核验","触头型(S1)","表带型(S2)","母排型(S3)","温湿度型(S4)","采集器(GW)"]
 const markers=["TL","TR","BR","BL"]
 export function isDoorMarker(text){
-  return markerVersion(text)!==0||/^MOLD[|:]/.test(text)
+  return markerVersion(text)!==0||/^MOLD[|:]/.test(text)||/^M[FB][TB][LR]$/.test(text)
 }
 export function trayError(payload,version,current){
   if(!current.cabinet)return "请先选柜"

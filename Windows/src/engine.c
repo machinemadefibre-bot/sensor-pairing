@@ -56,7 +56,7 @@ int ext_encoding_call_initialize_encoder_x_x_int_x(void){
 bool ext_encoding_call_encode_matrixCode_x_x_bool_x(unsigned char *prm_encoding_call_bor_uChr_ptr_out_destinationBuffer_byte,
     const char *prm_encoding_call_bor_char_ptrC_in_codeText_byte,
     bool prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x,
-    bool prm_encoding_call_x_bool_val_flag_isMarker_x) {
+    unsigned prm_encoding_call_x_uint_val_cfg_markerMode_x) {
     size_t loc_encoding_call_x_size_val_len_length_byte=strlen(prm_encoding_call_bor_char_ptrC_in_codeText_byte);
     uint32_t loc_encoding_call_x_u32_val_cap_memoryCapacity_byte,loc_encoding_call_x_u32_val_off_resultOffset_byte;
     uint8_t *loc_encoding_call_bor_u8_ptr_res_linearMemory_byte =
@@ -72,7 +72,7 @@ bool ext_encoding_call_encode_matrixCode_x_x_bool_x(unsigned char *prm_encoding_
         loc_encoding_call_x_size_val_len_length_byte);
     if(m3_CallV(int_encoding_call_bor_im3Function_val_hdl_encoder_x,
            (uint32_t)loc_encoding_call_x_size_val_len_length_byte,
-           (uint32_t)prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x + 2u * prm_encoding_call_x_bool_val_flag_isMarker_x) ||
+           (uint32_t)prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x + 2u * prm_encoding_call_x_uint_val_cfg_markerMode_x) ||
         m3_GetResultsV(int_encoding_call_bor_im3Function_val_hdl_encoder_x, &loc_encoding_call_x_u32_val_off_resultOffset_byte) ||
         !loc_encoding_call_x_u32_val_off_resultOffset_byte)
         return false;

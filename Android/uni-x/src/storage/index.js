@@ -193,6 +193,18 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
       WHERE p.project_id=? AND p.room_id=? AND c.status IN ('paired','installed')
       ORDER BY l.sort_index`,[project_id,room_id])
   }
+  const gatewaySource = ` FROM local_record l JOIN t_cabinet c USING(cabinet_id)
+    JOIN t_pairing_point p USING(cabinet_id)
+    WHERE c.status IN ('paired','installed') AND c.collector_id<>'' AND p.device_id<>''`
+  function gatewayReceivers() {
+    return rows(db,"SELECT c.collector_id" + gatewaySource +
+      " GROUP BY c.collector_id ORDER BY max(l.sort_index) DESC").map(row => row.collector_id)
+  }
+  function gatewayPoints(ids) {
+    return rows(db,"SELECT c.collector_id,p.device_id" + gatewaySource +
+      " AND c.collector_id IN (SELECT value FROM json_each(?)) ORDER BY l.sort_index DESC,p.slot_order",
+      [JSON.stringify(ids)])
+  }
   function pending() {
     return rows(db,"SELECT event_id,cabinet_id,revision FROM local_outbox ORDER BY rowid")
   }
@@ -211,6 +223,6 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
     }
     return ok
   }
-  return {get state(){return state}, save,reload,revision,catalog,saveCatalog,roomCabinets,pending,ack,
+  return {get state(){return state}, save,reload,revision,catalog,saveCatalog,roomCabinets,gatewayReceivers,gatewayPoints,pending,ack,
     snapshot: ids => snapshot(db,ids), close: () => db.close()}
 }

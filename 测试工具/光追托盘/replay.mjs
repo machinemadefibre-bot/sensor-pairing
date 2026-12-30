@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
+import {receiverMold} from '../../Android/uni-x/src/domain/pairing.js'
 import {createReader} from '../../Android/uni-x/src/domain/scan.js'
 
 const dir = process.argv[2]
@@ -8,9 +9,9 @@ const android = path.resolve(import.meta.dirname, '../../Android')
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const src = path.join(android, 'uni-x/src')
-const spec = json(path.join(src, 'domain/defaults.json')).t_mold_spec[0]
-const names = Object.keys(spec.slot_roi_json)
-const mold = {corners:Object.values(spec.corner_tags_json),roi:[null,...Object.values(spec.slot_roi_json)]}
+const config = json(path.join(dir,'config.json'))
+const names = config.codes.map(c=>c.slot)
+const mold = receiverMold(config.face)
 const targets = names.map((_,i)=>({i:i+1,j:i+1}))
 const wasm = fs.readFileSync(path.join(android, 'assets/pair-simd.wasm'))
 async function scanSlots(module, core, mold, targets, readSlots) {
@@ -26,7 +27,6 @@ async function scanSlots(module, core, mold, targets, readSlots) {
   return batch
 }
 const reader = createReader(new WebAssembly.Module(wasm),scanSlots)
-const config = json(path.join(dir,'config.json'))
 const totals = {correct:0,miss:0,wrongCode:0,wrongSlot:0,multiple:0}
 const frames = []
 for (const [index] of config.views.entries()) {

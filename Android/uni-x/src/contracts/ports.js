@@ -35,6 +35,16 @@ function accepted(ack, {event_id,cabinet_id,revision}) {
     ack?.cabinet_id === cabinet_id,ack?.revision === revision)
 }
 
+function gatewayAccepted(ack, ids) {
+  if (ack === true) return true
+  if (ack?.accepted !== true) return false
+  const echoed = ack.receiver_ids
+  if (echoed === undefined) return true
+  if (!Array.isArray(echoed) || echoed.length !== ids.length) return false
+  const confirmed = new Set(echoed)
+  return ids.every(id => confirmed.has(id))
+}
+
 // The host owns origin, credentials and transport. Only the committed JSON leaves this port.
 function pairingUpload(request) {
   return async event => {
@@ -77,6 +87,20 @@ export function createPorts(store, adapters = {}) {
     }
     return confirmed
   }
+  async function sendGateway(selection) {
+    const send = adapter("gateway")
+    const selected = selection?.receiver_ids
+    const ids = Array.isArray(selected) && selected.every(id => typeof id === "string") ? [...new Set(selected)] : []
+    const groups = new Map(ids.map(id => [id,new Set()]))
+    for (const {collector_id,device_id} of store.gatewayPoints(ids)) groups.get(collector_id).add(device_id)
+    if (!ids.length || ids.some(id => !groups.get(id).size))
+      throw Object.assign(new Error("未找到所选收发器"),{code:"NOT_FOUND"})
+    const batch = ids.map(receiver_id => ({receiver_id,sensor_ids:[...groups.get(receiver_id)]}))
+    const ack = await send(pairingCodecs().encoder.encode(JSON.stringify(batch)))
+    if (!gatewayAccepted(ack,ids))
+      throw Object.assign(new Error("网关未确认"),{code:"NOT_CONFIRMED"})
+    return ids
+  }
   function bluetoothCabinets(room) {
     const {project_id,room_id} = room ?? {}
     return typeof project_id === "string" && typeof room_id === "string"
@@ -103,6 +127,8 @@ export function createPorts(store, adapters = {}) {
   }
   return {
     snapshot, synchronize, bluetoothCabinets, sendBluetooth,
+    gatewayReceivers: () => store.gatewayReceivers(), sendGateway,
+    gatewayAvailable: () => typeof adapters.gateway === "function",
     bluetoothAvailable: () => typeof adapters.bluetooth === "function",
     recognize: input => adapter("recognize")(input),
     project: project_id => adapter("project")({project_id}),

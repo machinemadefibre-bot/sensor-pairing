@@ -11,7 +11,7 @@ const points = ["序","柜号/柜名","槽位","监测点位","相别","传感�
 function delimited(text) {
   const cells = /(?:"((?:[^"]|"")*)"|([^",\t\r\n]*))([,\t]|\r\n?|\n|$)/gy
   const rows = []
-  let row = [], delimiter
+  let row = [], delimiter, line = 1
   while (cells.lastIndex < text.length) {
     const m = cells.exec(text)
     if (!m) return null
@@ -20,11 +20,16 @@ function delimited(text) {
       if (delimiter && delimiter !== m[3]) return null
       delimiter = m[3]
     } else {
+      row.rowNumber = line++
       if (row.some(Boolean)) rows.push(row)
       row = []
     }
   }
-  if (row.length) rows.push([...row,""])
+  if (row.length) {
+    row.rowNumber = line
+    row.push("")
+    rows.push(row)
+  }
   return rows
 }
 
@@ -70,28 +75,49 @@ function workbook({shared,sheets}) {
     }
     if (rows.length) tables.push(rows)
   }
+  const info = tables.find(([h]) => h[0] === "项目名称" && !h.includes("收发器编号"))
+  const measurements = tables.find(t => t !== info && t.some(h => h.includes("传感器种类") && h.includes("收发器编号")))
+  if (measurements) {
+    const start = measurements.findIndex(h => h.includes("收发器编号"))
+    const rows = measurements.slice(start)
+    rows.project = info?.[0][1] ?? ""
+    return rows
+  }
   return tables.find(([h]) => h.includes("收发器编号")) ||
          tables.find(([h]) => h.includes("柜号") && h.includes("配电室") && h.includes("柜名")) ||
          tables.find(([h]) => points.every((v,i) => h[i] === v))
 }
 
-function readPlan([header,...rows]) {
-  const columns = plan.map(name => header.indexOf(name))
+const partNames = new Map([["螺母","螺帽"],["直垫片","垫片"]])
+const sizedParts = new Set(["螺帽","垫片","L型垫片"])
+
+function readPlan(table) {
+  const [header,...rows] = table
+  const sharedProject = table.project !== undefined
+  if (sharedProject && !table.project) return {error:"请在基础信息中填写项目名称"}
+  const fields = sharedProject ? ["配电室","收发器编号","传感器种类","柜号","柜内位置","相别"] : plan
+  const columns = fields.map(name => header.indexOf(name))
+  const specColumn = header.indexOf("规格")
   if (columns.some(i => i < 0 || header.lastIndexOf(header[i]) !== i)) return {error:invalid}
   const receivers = new Map()
   for (const [i,row] of rows.entries()) {
     const number = row.rowNumber || i+2
     const values = columns.map(c => row[c])
+    if (sharedProject) values.unshift(table.project)
+    if (!clean(values[2]) || !values[2].trim()) return {error:`第${number}行缺少收发器编号`}
     const missing = values.findIndex(v => !v || !clean(v))
     if (missing >= 0) return {error:`请检查第${number}行的${plan[missing]}`}
-    const [project,room,receiver,part,cabinet,position,label] = values
+    const [project,room,receiver,kind,cabinet,position,label] = values
+    const part = partNames.get(kind) ?? kind
+    const spec = sizedParts.has(part) ? row[specColumn] ?? "" : ""
+    if (!clean(spec)) return {error:`请检查第${number}行的规格`}
     const phase = label.toUpperCase().replace(/^([ABCN])相$/, "$1")
     if (!["A","B","C","N","环境温度"].includes(phase)) return {error:`第${number}行相别无法识别`}
     const key = JSON.stringify([project,room,receiver])
     if (!receivers.has(key)) receivers.set(key,{
       project,room,receiver,cabinet:receiver,name:"",comm_addr:receiver,cabinet_type:"",voltage_level:"",layout:[]
     })
-    receivers.get(key).layout.push({part,cabinet,position,phase})
+    receivers.get(key).layout.push({part,spec,cabinet,position,phase})
   }
   return receivers.size ? {cabinets:[...receivers.values()]} : {error:"点表中没有待配点位"}
 }
@@ -105,7 +131,7 @@ function snapshot(data) {
     rooms.set(r.room_id,r)
   }
   const rows = [["项目",...names]]
-  const orders = [plan],receivers = new Map()
+  const orders = [[...plan,"规格"]],receivers = new Map()
   for (const c of data.t_cabinet) {
     const room = rooms.get(c?.room_id)
     if (!room) return null
@@ -121,7 +147,7 @@ function snapshot(data) {
     if (!Array.isArray(data.t_pairing_point)) return null
     for (const p of data.t_pairing_point) {
       const order = receivers.get(p?.cabinet_id)
-      if (order) orders.push([...order,p.part,p.cabinet_no,p.position,p.phase])
+      if (order) orders.push([...order,p.part,p.cabinet_no,p.position,p.phase,p.spec])
     }
     const result = readPlan(orders)
     if (result.cabinets?.length !== receivers.size) return null

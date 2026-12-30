@@ -12,9 +12,10 @@ uint8_t *encode(
     if(!qrcodegen_encodeBinary(int_encoding_call_own_u8_arr3918_buffer_inputBuffer_byte,
            prm_encoding_call_x_uint_val_len_length_byte,
            int_encoding_call_own_u8_arr3918_buffer_moduleBuffer_byte,
+           (prm_encoding_call_x_uint_val_in_encodingOption_x & 4u) ? qrcodegen_Ecc_HIGH :
            (prm_encoding_call_x_uint_val_in_encodingOption_x & 1u) ? qrcodegen_Ecc_QUARTILE : qrcodegen_Ecc_MEDIUM,
            (prm_encoding_call_x_uint_val_in_encodingOption_x & 2u) ? 3 : qrcodegen_VERSION_MIN,
-           qrcodegen_VERSION_MAX,
+           (prm_encoding_call_x_uint_val_in_encodingOption_x & 4u) ? qrcodegen_VERSION_MIN : qrcodegen_VERSION_MAX,
            qrcodegen_Mask_AUTO,
            false))
         return 0;

@@ -194,7 +194,7 @@ void ext_encoding_call_deinitialize_encoder_x_x_void_x(void);
 bool ext_encoding_call_encode_matrixCode_x_x_bool_x(unsigned char *prm_encoding_call_bor_uChr_ptr_out_destinationBuffer_byte,
     const char *prm_encoding_call_bor_char_ptrC_in_codeText_byte,
     bool prm_encoding_call_x_bool_val_flag_hasEnhancedCorrection_x,
-    bool prm_encoding_call_x_bool_val_flag_isMarker_x);
+    unsigned prm_encoding_call_x_uint_val_cfg_markerMode_x);
 void ext_job_call_release_job_x_x_void_x(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_io_job_x);
 const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJob_val_als_job_x *prm_job_call_bor_job_ptr_out_job_x,
     file_job_call_x_recConfiguration_val_als_configuration_x prm_job_call_x_configuration_val_cfg_configuration_x,

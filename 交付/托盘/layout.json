@@ -50,22 +50,22 @@
       "TL": {
         "x": 21,
         "y": 21,
-        "payload": "MOLD|FRONT16|TL"
+        "payload": "MFTL"
       },
       "TR": {
         "x": 439,
         "y": 21,
-        "payload": "MOLD|FRONT16|TR"
+        "payload": "MFTR"
       },
       "BR": {
         "x": 439,
         "y": 491,
-        "payload": "MOLD|FRONT16|BR"
+        "payload": "MFBR"
       },
       "BL": {
         "x": 21,
         "y": 491,
-        "payload": "MOLD|FRONT16|BL"
+        "payload": "MFBL"
       }
     },
     "slots": [
@@ -182,22 +182,22 @@
       "TL": {
         "x": 21,
         "y": 21,
-        "payload": "MOLD|BACK24|TL"
+        "payload": "MBTL"
       },
       "TR": {
         "x": 439,
         "y": 21,
-        "payload": "MOLD|BACK24|TR"
+        "payload": "MBTR"
       },
       "BR": {
         "x": 439,
         "y": 491,
-        "payload": "MOLD|BACK24|BR"
+        "payload": "MBBR"
       },
       "BL": {
         "x": 21,
         "y": 491,
-        "payload": "MOLD|BACK24|BL"
+        "payload": "MBBL"
       }
     },
     "slots": [

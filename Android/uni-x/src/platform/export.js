@@ -62,9 +62,9 @@ function render(C, data, format) {
   const values = []
   for (const p of points) {
     const c = byId.get(p.cabinet_id)
-    const position=p.face?[p.position,p.part].join(" · "):p.point_name
+    const position=p.face?p.position:p.point_name
     values.push(p.cabinet_no??c.cabinet_no,c.cabinet_name,p.slot_code,position,p.phase,p.device_id,
-      labels.get(p.device_type) ?? p.device_type,c.collector_id,p.reg_addr,p.warn_temp,p.alarm_temp)
+      p.part?[p.part,p.spec].filter(Boolean).join(" "):labels.get(p.device_type) ?? p.device_type,c.receiver??c.collector_id,p.reg_addr,p.warn_temp,p.alarm_temp)
   }
   const first = sheet(0,values)
   if (plan.csv) return [name,plan.mime,first]

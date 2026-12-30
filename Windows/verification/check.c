@@ -156,6 +156,22 @@ int main(void){
             .fld_job_call_bor_char_ptrC_setting_cabinetModel_byte = loc_testJob_call_own_char_arr3920_buffer_oversizePayload_byte},
         loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
     ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    for(int loc_testJob_call_x_int_val_idx_faceIndex_elem = 0; loc_testJob_call_x_int_val_idx_faceIndex_elem < 2;
+        ++loc_testJob_call_x_int_val_idx_faceIndex_elem) {
+        assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
+            (file_job_call_x_recConfiguration_val_als_configuration_x){
+                .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,
+                .fld_job_call_x_int_val_idx_templateIndex_elem = loc_testJob_call_x_int_val_idx_faceIndex_elem
+                    ? file_job_call_x_int_val_cnst_backLayout_x : file_job_call_x_int_val_cnst_frontLayout_x,
+                .fld_job_call_x_bool_val_flag_hasEnhancedCorrection_x = loc_testJob_call_x_int_val_idx_faceIndex_elem != 0},
+            loc_testJob_call_own_char_arr1_buffer_markerInput_byte));
+        assert(!strcmp(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[2]
+                           .fld_job_call_own_char_ptr_encoding_codeText_byte,
+            loc_testJob_call_x_int_val_idx_faceIndex_elem ? "MBBR" : "MFBR"));
+        assert(loc_testJob_call_x_job_val_res_job_x.fld_job_call_own_matrixCode_ptr_job_codeArray_elem[2]
+                  .fld_job_call_own_uChr_arr3918_buffer_moduleBuffer_byte[0] == 21);
+        ext_job_call_release_job_x_x_void_x(&loc_testJob_call_x_job_val_res_job_x);
+    }
     assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testJob_call_x_job_val_res_job_x,
         (file_job_call_x_recConfiguration_val_als_configuration_x){
             .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x,

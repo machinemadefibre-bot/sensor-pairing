@@ -33,7 +33,7 @@ static const wchar_t *int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
     const char *prm_job_call_bor_char_ptrC_in_manifestRow_byte,
     const char *prm_job_call_bor_char_ptrC_in_deviceType_byte,
     bool prm_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
-    bool prm_job_call_x_bool_val_flag_isMarker_x) {
+    unsigned prm_job_call_x_uint_val_cfg_markerMode_x) {
     if (!*prm_job_call_bor_char_ptrC_in_manifestRow_byte || !strcmp(prm_job_call_bor_char_ptrC_in_manifestRow_byte,"-")) return NULL;
     if (strpbrk(prm_job_call_bor_char_ptrC_in_manifestRow_byte,"|{:/")) prm_job_call_bor_char_ptrC_in_deviceType_byte=NULL;
     size_t loc_job_call_x_size_val_len_length_byte=strlen(prm_job_call_bor_char_ptrC_in_manifestRow_byte);
@@ -57,7 +57,7 @@ static const wchar_t *int_job_call_encode_deviceCode_x_bor_wChrPtrC_elem(
                prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_uChr_arr3918_buffer_moduleBuffer_byte,
                prm_job_call_bor_matrixCode_ptr_out_destinationCode_x->fld_job_call_own_char_ptr_encoding_codeText_byte,
                prm_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
-               prm_job_call_x_bool_val_flag_isMarker_x)
+               prm_job_call_x_uint_val_cfg_markerMode_x)
                ? NULL
                : L"无法编码，请检查数据长度";
 }
@@ -86,7 +86,7 @@ static const wchar_t *int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
             ext_job_any_bor_char_arr4CPtrC_cnst_cornerPayload_elem[loc_job_call_x_int_val_idx_cornerIndex_elem];
         if(int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem)){
             snprintf(loc_job_call_own_char_arr3919_buffer_cornerPayload_byte, sizeof loc_job_call_own_char_arr3919_buffer_cornerPayload_byte,
-                "MOLD|%s|%s", loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_frontLayout_x ? "FRONT16" : "BACK24",
+                "M%c%s", loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_frontLayout_x ? 'F' : 'B',
                 loc_job_call_bor_char_ptrC_res_markerText_byte + sizeof("MOLD|12P_V1|")-1);
             loc_job_call_bor_char_ptrC_res_markerText_byte = loc_job_call_own_char_arr3919_buffer_cornerPayload_byte;
         }else if(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte){
@@ -109,7 +109,8 @@ static const wchar_t *int_job_call_create_cornerMarker_x_bor_wChrPtrC_elem(
             loc_job_call_bor_char_ptrC_res_markerText_byte,
             NULL,
             prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_bool_val_flag_hasEnhancedCorrection_x,
-            prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte != NULL);
+            int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) ? 2u :
+                (unsigned)(prm_job_call_bor_job_ptr_io_job_x->fld_job_call_own_char_ptr_job_cabinetModel_byte != NULL));
         if(loc_job_call_bor_wChr_ptrC_err_errorMessage_elem)return loc_job_call_bor_wChr_ptrC_err_errorMessage_elem;
     }
     return NULL;
@@ -309,16 +310,32 @@ const wchar_t *ext_job_call_create_job_x_bor_wChrPtrC_elem(file_job_call_x_recJo
         }
         if (prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x && int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) &&
             !strncmp(loc_job_call_bor_char_ptr_res_manifestRow_byte,"YT|GW|",6)) return L"请单独制作采集器贴纸";
-        /* Shape is a print attribute, independent of the business code. */
-        char *shape = strrchr(loc_job_call_bor_char_ptr_res_manifestRow_byte, '\t');
-        if(shape && (!strcmp(shape+1,"卡扣") || !strcmp(shape+1,"螺母") || !strcmp(shape+1,"垫片") ||
-                     !strcmp(shape+1,"直垫片") || !strcmp(shape+1,"L型垫片") || !strcmp(shape+1,"套环") ||
-                     !strcmp(shape+1,"柔性标签"))) {
-            if (prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x && int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) &&
-                (loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_backLayout_x) != (!strcmp(shape+1,"柔性标签"))) return L"请核对托盘面和传感器外形";
-            *shape++ = 0;
-            prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[
-                loc_job_call_x_size_val_idx_codeIndex_elem].clip = !strcmp(shape,"卡扣");
+        /* The shape and optional specification describe the sticker, not its payload. */
+        char *loc_job_call_bor_char_ptr_res_shapeSeparator_byte = strchr(loc_job_call_bor_char_ptr_res_manifestRow_byte, '\t');
+        if (loc_job_call_bor_char_ptr_res_shapeSeparator_byte && !loc_job_call_x_bool_val_flag_isStructuredManifest_x) {
+            static const char *const loc_job_call_bor_char_arr9PtrC_cnst_shapeName_elem[] = {
+                "螺帽", "垫片", "L型垫片", "卡扣", "套环", "绝缘塞", "柔性标签", "螺母", "直垫片"};
+            const char *loc_job_call_bor_char_ptrC_res_shapeName_byte = loc_job_call_bor_char_ptr_res_shapeSeparator_byte + 1;
+            size_t loc_job_call_x_size_val_len_shapeName_byte = strcspn(loc_job_call_bor_char_ptrC_res_shapeName_byte, "\t");
+            for (size_t loc_job_call_x_size_val_idx_shapeIndex_elem = 0;
+                 loc_job_call_x_size_val_idx_shapeIndex_elem < sizeof loc_job_call_bor_char_arr9PtrC_cnst_shapeName_elem /
+                     sizeof *loc_job_call_bor_char_arr9PtrC_cnst_shapeName_elem;
+                 ++loc_job_call_x_size_val_idx_shapeIndex_elem) {
+                const char *loc_job_call_bor_char_ptrC_res_shape_byte =
+                    loc_job_call_bor_char_arr9PtrC_cnst_shapeName_elem[loc_job_call_x_size_val_idx_shapeIndex_elem];
+                if (strlen(loc_job_call_bor_char_ptrC_res_shape_byte) != loc_job_call_x_size_val_len_shapeName_byte ||
+                    memcmp(loc_job_call_bor_char_ptrC_res_shapeName_byte, loc_job_call_bor_char_ptrC_res_shape_byte,
+                           loc_job_call_x_size_val_len_shapeName_byte)) continue;
+                if (prm_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
+                        file_job_call_x_int_val_cnst_plateMode_x &&
+                    int_job_call_is_dualFace_x_x_bool_x(loc_job_call_x_int_val_idx_layoutIndex_elem) &&
+                    (loc_job_call_x_int_val_idx_layoutIndex_elem == file_job_call_x_int_val_cnst_backLayout_x) !=
+                        (!strcmp(loc_job_call_bor_char_ptrC_res_shape_byte,"柔性标签"))) return L"请核对托盘面和传感器外形";
+                *loc_job_call_bor_char_ptr_res_shapeSeparator_byte = 0;
+                prm_job_call_bor_job_ptr_out_job_x->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[
+                    loc_job_call_x_size_val_idx_codeIndex_elem].clip = !strcmp(loc_job_call_bor_char_ptrC_res_shape_byte,"卡扣");
+                break;
+            }
         }
         prm_job_call_bor_job_ptr_out_job_x
             ->fld_job_call_own_matrixCode_ptr_job_codeArray_elem[loc_job_call_x_size_val_idx_codeIndex_elem]

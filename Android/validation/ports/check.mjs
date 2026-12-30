@@ -46,6 +46,10 @@ for (const r of sample.records) r.cabinet = "AH01"
 sample.records[1].room = "配电室 2"
 sample.records[2].project = "北站"
 sample.records[2].comm_addr = "003"
+const receiver_ids = ["009007199254740993001","001"]
+sample.records[0].points[0].id = sample.records[2].points[0].id = receiver_ids[1]
+sample.records[1].points[0].id = receiver_ids[0]
+sample.records[0].points[1].id = "0000009876543210123456789"
 const defaults = readFileSync(new URL("../../uni-x/src/domain/defaults.json", import.meta.url), "utf8")
 const seed = readCatalog(defaults)
 assert(seed)
@@ -81,6 +85,22 @@ for (const r of store.state.records) {
   assert.deepEqual(JSON.parse(files[2].content),payload)
 }
 const offline = createPorts(store)
+assert.equal(offline.gatewayAvailable(),false)
+await assert.rejects(offline.sendGateway({receiver_ids}),{code:"NOT_CONFIGURED"})
+const queued = store.pending(), batches = []
+const gateway = createPorts(store,{gateway(bytes) {
+  batches.push(JSON.parse(new TextDecoder().decode(bytes)))
+  return {accepted:true,receiver_ids:[...receiver_ids].reverse()}
+}})
+assert.deepEqual(gateway.gatewayReceivers(),[...receiver_ids].reverse())
+await assert.rejects(gateway.sendGateway({receiver_ids:["001","stale"]}),{code:"NOT_FOUND"})
+assert.deepEqual(await gateway.sendGateway({receiver_ids:[...receiver_ids,"001"]}),receiver_ids)
+const sensors = i => sample.records[i].points.slice(1).map(p => p.id)
+assert.deepEqual(batches,[[{receiver_id:receiver_ids[0],sensor_ids:sensors(1)},
+  {receiver_id:"001",sensor_ids:[...sensors(0),...sensors(2)]}]])
+for (const ack of [undefined,{accepted:true,receiver_ids:["001"]}])
+  await assert.rejects(createPorts(store,{gateway:()=>ack}).sendGateway({receiver_ids}),{code:"NOT_CONFIRMED"})
+assert.deepEqual(store.pending(),queued)
 await assert.rejects(offline.synchronize(),{code:"NOT_CONFIGURED"})
 assert.throws(()=>offline.configure(ids[0],"test"),{code:"NOT_CONFIGURED"})
 assert.throws(()=>offline.snapshot(["missing"]),{code:"NOT_FOUND"})

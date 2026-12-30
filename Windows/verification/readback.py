@@ -62,3 +62,15 @@ for f in (base/'分盘与自定义').glob('*.png'):
  assert sorted(q.text for q in seen)==sorted(mold+[prefix+s for s in lines if s!='-'])
  assert all(abs(q.position.top_right.x-q.position.top_left.x-(180 if q.text in mold else 100))<=2 for q in seen)
  print(f.name,len(seen),'OK')
+
+if len(sys.argv)>2:
+ for face,prefix in [('front','MF'),('back','MB')]:
+  with Image.open(Path(sys.argv[2]).parent/(face+'.png')) as image:
+   symbols=z.read_barcodes(image,formats=z.QRCode)
+   expected=(base/('FRONT16.txt' if face=='front' else 'BACK24.txt')).read_text('utf-8-sig').splitlines()
+   assert sorted(x.text for x in symbols if not x.text.startswith(prefix))==sorted(expected)
+   corners=[x for x in symbols if x.text.startswith(prefix)]
+   assert {x.text for x in corners}=={prefix+k for k in ('TL','TR','BR','BL')}
+   assert all(x.extra['Version']=='1' and x.ec_level=='H' and
+              abs(x.position.top_right.x-x.position.top_left.x-180)<=1 for x in corners)
+   print(face,'V1 H 18 mm OK')

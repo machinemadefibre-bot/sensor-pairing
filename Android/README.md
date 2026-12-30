@@ -1,6 +1,8 @@
 # Android 配对端
 
-Android 2.1.1（70），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+Android 2.1.3（72），包名 `net.chint.testsensorpairing`，最低 API 26，目标 API 36。应用在本地识别设备码，每盘确认后原位逐件安装，本盘处理完才可换盘，最后一盘结束后按收发器保存 SQLite 台账。安装引导通过 [InstallPhoto.java](app/InstallPhoto.java) 为系统相机提供临时写入地址，按测点留存安装照片。
+
+双面托盘的角标从左上角顺时针排列，正面用 `MFTL MFTR MFBR MFBL`，背面用 `MBTL MBTR MBBR MBBL`。角标采用 QR Version 1、H 级纠错，21 × 21 格，墨区 18 mm，四边各留白 4 mm。初次定位需要当前面至少三个不同角标。切面时清空跟踪，混入另一面的角标会拒绝本帧。
 
 ## 代码入口
 
