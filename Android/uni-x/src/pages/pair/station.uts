@@ -138,6 +138,7 @@ export function createStation(adapters:any={}):any {
         if(next)s.changeover=current.face==next.face?"准备下一盘":"翻面"
       }
       s.cabinetFilters=Array.from(new Set(current.cells.filter((p:any)=>p.i).map((p:any)=>p.cabinet)))
+      if(s.filter&&!s.cabinetFilters.includes(s.filter))s.filter=""
       return
     }
     s.trays=[];s.filter="";s.cabinetFilters=[]
@@ -947,9 +948,7 @@ export function createStation(adapters:any={}):any {
   }
   function canFlip():boolean{
     if(s.screen!="home"||!s.trays.length||s.photos.length||s.scanning||s.correcting)return false
-    const first=s.trays[0]
-    const other=s.trays.find((t:any)=>t.face!=first.face)
-    return !!other&&(!s.filter||other.cells.some((c:any)=>c.i&&c.cabinet==s.filter))
+    return s.trays.some((t:any)=>t.face!=s.trays[0].face)
   }
   function act(key:string,i:number=0){
     switch(key){
