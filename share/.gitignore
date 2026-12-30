@@ -1,0 +1,5 @@
+/assets/
+/snapshot.json
+/.wrangler/
+/.dev.vars*
+/node_modules/
