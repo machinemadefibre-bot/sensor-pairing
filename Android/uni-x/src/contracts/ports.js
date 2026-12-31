@@ -1,5 +1,5 @@
-import {pairingCore,pairingCodecs} from "../domain/pairing.js"
-import {readText} from "../platform/data.js"
+import {fillRandom,pairingCore,pairingCodecs} from "../domain/pairing.js"
+import {readText,withBuffer} from "../platform/data.js"
 import {schemaVersion} from "./catalog.js"
 
 // The store returns a relational projection, never an editable UI draft.
@@ -35,9 +35,27 @@ function accepted(ack, {event_id,cabinet_id,revision}) {
     ack?.cabinet_id === cabinet_id,ack?.revision === revision)
 }
 
-function gatewayAccepted(ack, ids) {
-  if (ack === true) return true
-  if (ack?.accepted !== true) return false
+let gatewayRequest
+function nextGatewayRequest() {
+  if (gatewayRequest == null) {
+    const [high,low] = fillRandom(new Uint32Array(2))
+    gatewayRequest = (high & 0xffff)*0x100000000 + low
+  }
+  return ++gatewayRequest
+}
+
+function gatewayFrame(batch) {
+  const C = pairingCore(), text = JSON.stringify(batch)
+  // UTF-8 uses at most three bytes per UTF-16 unit. Copy the completed frame before releasing Wasm memory.
+  return withBuffer(C,3*text.length+2,(ptr,bytes) => {
+    const {written} = pairingCodecs().encoder.encodeInto(text,bytes.subarray(0,-2))
+    const crc16 = C.gateway_append_crc16(ptr,written)
+    return {frame:bytes.slice(0,written+2),crc16}
+  })
+}
+
+function gatewayAccepted(ack, requestId, crc16, ids) {
+  if (ack?.accepted !== true || ack.request_id !== requestId || ack.crc16 !== crc16) return false
   const echoed = ack.receiver_ids
   if (echoed === undefined) return true
   if (!Array.isArray(echoed) || echoed.length !== ids.length) return false
@@ -112,8 +130,10 @@ export function createPorts(store, adapters = {}) {
     if (!ids.length || ids.some(id => !groups.get(id).size))
       throw Object.assign(new Error("未找到所选收发器"),{code:"NOT_FOUND"})
     const batch = ids.map(receiver_id => ({receiver_id,sensor_ids:[...groups.get(receiver_id)]}))
-    const ack = await send(pairingCodecs().encoder.encode(JSON.stringify(batch)))
-    if (projectId !== gatewayProjectId() || !gatewayAccepted(ack,ids))
+    const {frame,crc16} = gatewayFrame(batch)
+    const requestId = nextGatewayRequest()
+    const ack = await send(frame,requestId)
+    if (projectId !== gatewayProjectId() || !gatewayAccepted(ack,requestId,crc16,ids))
       throw Object.assign(new Error("网关未确认"),{code:"NOT_CONFIRMED"})
     return ids
   }

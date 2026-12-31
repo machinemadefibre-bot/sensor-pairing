@@ -968,7 +968,7 @@ export function createStation(adapters:any={}):any {
     }catch(e:any){
       if(!currentGateway(dialog))return
       s.btSending=false
-      say(e?.code=="NOT_FOUND"?"请核对所选收发器及测点编号":"网关未确认，请重试")
+      say(e?.code=="NOT_FOUND"?"请核对所选收发器及测点编号":"网关未确认，请整批重试")
     }
   }
   function exportMenu(batch:boolean){
