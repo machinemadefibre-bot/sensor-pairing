@@ -87,17 +87,33 @@ export function createPorts(store, adapters = {}) {
     }
     return confirmed
   }
+  function gatewayProjectId() {
+    const id = store.state?.draft?.project_id
+    return typeof id === "string" && id.trim() ? id : null
+  }
+  function gatewayReceivers() {
+    const id = gatewayProjectId()
+    return id ? store.gatewayReceivers(id) : []
+  }
   async function sendGateway(selection) {
     const send = adapter("gateway")
+    const projectId = selection?.project_id
+    if (!projectId || projectId !== gatewayProjectId())
+      throw Object.assign(new Error("请在当前项目重新选择收发器"),{code:"NOT_FOUND"})
     const selected = selection?.receiver_ids
-    const ids = Array.isArray(selected) && selected.every(id => typeof id === "string") ? [...new Set(selected)] : []
+    const ids = Array.isArray(selected) && selected.every(id => typeof id === "string" && id.trim()) ? [...new Set(selected)] : []
     const groups = new Map(ids.map(id => [id,new Set()]))
-    for (const {collector_id,device_id} of store.gatewayPoints(ids)) groups.get(collector_id).add(device_id)
+    for (const {collector_id,sensors_json:sensors,expected} of store.gatewayPoints(projectId,ids)) {
+      if (!sensors.length || (expected != null && sensors.length !== expected) || sensors.some(id => !id?.trim()))
+        throw Object.assign(new Error("收发器点表不完整"),{code:"NOT_FOUND"})
+      const group = groups.get(collector_id)
+      for (const id of sensors) group.add(id)
+    }
     if (!ids.length || ids.some(id => !groups.get(id).size))
       throw Object.assign(new Error("未找到所选收发器"),{code:"NOT_FOUND"})
     const batch = ids.map(receiver_id => ({receiver_id,sensor_ids:[...groups.get(receiver_id)]}))
     const ack = await send(pairingCodecs().encoder.encode(JSON.stringify(batch)))
-    if (!gatewayAccepted(ack,ids))
+    if (projectId !== gatewayProjectId() || !gatewayAccepted(ack,ids))
       throw Object.assign(new Error("网关未确认"),{code:"NOT_CONFIRMED"})
     return ids
   }
@@ -127,7 +143,7 @@ export function createPorts(store, adapters = {}) {
   }
   return {
     snapshot, synchronize, bluetoothCabinets, sendBluetooth,
-    gatewayReceivers: () => store.gatewayReceivers(), sendGateway,
+    gatewayProjectId, gatewayReceivers, sendGateway,
     gatewayAvailable: () => typeof adapters.gateway === "function",
     bluetoothAvailable: () => typeof adapters.bluetooth === "function",
     recognize: input => adapter("recognize")(input),

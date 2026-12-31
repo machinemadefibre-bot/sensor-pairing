@@ -1,4 +1,4 @@
-import {receiverReview,sensorReading} from '../../domain/receiver.js'
+import {receiverReview,sensorReading,visitOccupiedSensors,installedAt,recordReplacement} from '../../domain/receiver.js'
 import {reactive} from 'vue'
 // #ifdef WEB
 import {connect} from '../../platform/web.js'
@@ -34,7 +34,7 @@ export function createStation(adapters:any={}):any {
     screen:"busy",modal:"",notice:"",busy:"载入中",dark:true,
     form:{project:"",room:"",name:"",cabinet:""},field:"",choices:[],base:"",operator:"",
     trays:[],changeover:"",installing:false,filter:"",cabinetFilters:[],cabinet_type:"",comm_addr:"",voltage_level:"",updateCounts:"",
-    plan:3,pass:0,ready:false,enabled:0,good:0,rows:[],flat:[],slots:[],gw:{},photos:[],
+    plan:3,pass:0,ready:false,repairing:false,enabled:0,good:0,rows:[],flat:[],slots:[],gw:{},photos:[],
     multiPass:false,nextPass:false,retakePasses:[],
     edit:{},swap1:0,swap2:1,drag:-1,selection:-1,record:{},progress:0,
     ledgerTotal:0,history:[],pending:[],queued:[],batch:false,image:"",complete:false,correcting:false,
@@ -46,6 +46,7 @@ export function createStation(adapters:any={}):any {
   let db:any, d:any, core:any, bridge:any, host:any, store:any
   let active:any, catalog:any, proposed:any, activeRevision=0
   let record:any, timer:any=0
+  let gatewayDialog:any=null
   const say=(text:string)=>{
     clearTimeout(timer)
     s.notice=text
@@ -79,7 +80,13 @@ export function createStation(adapters:any={}):any {
     return false
   }
   function event(label:string){d.events.push({at:now(),action:label})}
-  function hide(){s.modal="";s.selection=-1;s.drag=-1}
+  function hide(){
+    if(gatewayDialog){
+      gatewayDialog=null
+      s.btIds=[];s.btSelected=[];s.btSending=false
+    }
+    s.modal="";s.selection=-1;s.drag=-1
+  }
   function show(page:string){hide();s.screen=page}
   function assignCode(i:number,raw:string,manual:number,many:number):boolean{
     const data=active.decode(raw)
@@ -108,15 +115,11 @@ export function createStation(adapters:any={}):any {
   function priorSensors():any[]{
     const prior:any[]=[]
     if(!d.points.length)return prior
-    for(const r of db.records){
-      if(s.correcting&&r===record)continue
-      for(let i=1;i<r.points.length;i++){
-        const p=r.points[i]
-        if(!p.id||p.actual==5||!bridge.put(p.id))continue
-        prior.push({r,slot:p.slot})
-        pairing.prior(prior.length)
-      }
-    }
+    visitOccupiedSensors(db,d,s.correcting?record:null,(r:any,p:any)=>{
+      if(!bridge.put(p.id))return
+      prior.push({r,slot:p.slot})
+      pairing.prior(prior.length)
+    })
     return prior
   }
   function refresh(){
@@ -128,12 +131,15 @@ export function createStation(adapters:any={}):any {
     }
     core.pairing_reset_deviceList()
     s.changeover=""
+    s.repairing=false
     s.installing=!!d.layout&&(d.stage=="locked"||d.stage=="install")
     if(d.layout){
       if(s.draftTitle!==d.receiver||s.form.room!==d.room||s.form.project!==d.project||s.pass!==d.pass)s.filter=""
-      Object.assign(s,receiverReview(d,db.records,bridge,active,s.correcting?record:null))
+      Object.assign(s,receiverReview(d,db,s.correcting?record:null,
+        (raw:string,manual:number,many:number)=>sensorReading(bridge,active,raw,manual,many)))
       const current=s.trays[d.pass]
-      if(d.stage=="clear"){
+      if(s.repairing)s.installing=false
+      else if(d.stage=="clear"){
         const next=s.trays.find((t:any)=>!d.photos[t.pass])
         if(next)s.changeover=current.face==next.face?"准备下一盘":"翻面"
       }
@@ -204,13 +210,11 @@ export function createStation(adapters:any={}):any {
   }
   function review(){refresh();show("verify")}
   function restore(resume:boolean=false){
-    if(d.layout&&(d.stage=="locked"||d.stage=="install")){
-      prepareHome()
-      trayGuide()
-      return
-    }
-    if(d.stage!="verify"){home();return}
-    review()
+    prepareHome()
+    if(s.repairing){show("verify");return}
+    if(s.installing){trayGuide();return}
+    if(!s.ready){show("home");return}
+    show("verify")
     if(resume&&(s.nextPass||s.complete))advance(false)
   }
   function cabinetSource(form:any){
@@ -574,6 +578,7 @@ export function createStation(adapters:any={}):any {
     }finally{s.scanning=false}
   }
   function editable(i:number):boolean{
+    if(s.repairing)return s.slots.includes(i)
     return !d.layout||s.correcting||d.stage=="verify"&&s.flat[i-1]?.pass===d.pass
   }
   function check(c:any){
@@ -595,6 +600,21 @@ export function createStation(adapters:any={}):any {
     const changed=pairing.editPoint(raw==p.raw,a.manual==p.manual)
     const manual=changed==2?0:a.manual
     if(!setCode(i,raw,manual,changed?0:p.amb,changed?"人工核验":p.mode)){say("原始码过长");return}
+    if(s.repairing){
+      refresh()
+      const issue=s.flat[i-1]
+      if(issue.status){
+        d.points[i]=p
+        refresh()
+        say(issue.result)
+        return
+      }
+      recordReplacement(d,p,d.points[i],now())
+      d.points[i].note=a.note
+      d.points[i].warn=Number(a.warn);d.points[i].alarm=Number(a.alarm)
+      if(persist())restore()
+      return
+    }
     d.points[i].note=a.note
     if(i){d.points[i].warn=Number(a.warn);d.points[i].alarm=Number(a.alarm)}
     event((i?s.flat[i-1].slot:"GW")+" 核验");advance()
@@ -683,14 +703,17 @@ export function createStation(adapters:any={}):any {
       p.name=c.name;p.type=types[c.actual];p.phase=i>0?c.phase:"";p.addr=i>0?addr:null
       if(i){p.warn=p.warn??c.warn??core.pairing_get_warningTemperature_degC(i);p.alarm=p.alarm??c.alarm??core.pairing_get_alarmTemperature_degC(i)}
       if(s.correcting){
-        const old=d.layout?record.points[i]:record.points.find((v:any)=>v.slot==c.slot)
-        if(old&&old.id!=p.id){
-          r.events.push({at:r.pairedAt,action:c.slot+" "+(old.id||"—")+" → "+(p.id||"—")})
+        const index=d.layout?i:record.points.findIndex((v:any)=>v.slot==c.slot)
+        const old=record.points[index]
+        if(old){
+          if(i&&!d.layout)p.installed=installedAt(record,index)
+          recordReplacement(r,{...old,installed:p.installed},p,r.pairedAt)
         }
       }
       r.points.push(p)
     }
     r.events.push({at:r.pairedAt,action:s.correcting?"更正配对":"配对"})
+    r.installed=r.points.filter((p:any,i:number)=>i&&p.installed).length
     if(transition==3)db.records[db.records.indexOf(record)]=r
     else{
       if(r.layout){
@@ -698,7 +721,6 @@ export function createStation(adapters:any={}):any {
         delete r.position
         r.stage="verify"
       }
-      r.installed=r.layout?r.points.filter((p:any)=>p.installed).length:0
       db.records.unshift(r);db.draft=newDraft(d)
     }
     if(!persist())return -1
@@ -712,10 +734,13 @@ export function createStation(adapters:any={}):any {
   function displayRecord(r:any,screen:string){
     s.correcting=false;d=db.draft
     record=r;s.record=copy(r)
+    s.installing=false
     listRecords()
+    const next=r.points.findIndex((p:any,i:number)=>i>0&&!p.skipped&&!installedAt(r,i))
+    s.record.nextInstall=next
     if(screen=="guide"){
-      if(r.installed>=r.points.length-1)screen="done"
-      else selectPoint(r.installed+1)
+      if(next<0)screen="done"
+      else selectPoint(next)
     }
     show(screen)
   }
@@ -749,6 +774,7 @@ export function createStation(adapters:any={}):any {
     if(persist())home()
   }
   function step(delta:number){
+    if(s.screen!="guide")return
     if(record===d&&d.stage=="install"){
       const next=d.position+delta
       if(next<0||next>d.order.length)return
@@ -760,10 +786,12 @@ export function createStation(adapters:any={}):any {
       else if(persist())trayGuide()
       return
     }
-    const next=record.installed+delta
-    if(next<0||next>=record.points.length)return
-    record.installed=next
-    const p=record.points[next+(delta<0?1:0)]
+    const index=s.installIndex+(delta<0?-1:0)
+    if(index<1||index>=record.points.length)return
+    const p=record.points[index]
+    if(p.skipped||installedAt(record,index)===(delta>0))return
+    p.installed=delta>0
+    record.installed+=delta
     record.events.push({at:now(),action:p.slot+" "+p.id+(delta>0?" 装柜":" 撤回装柜")})
     if(persist())displayRecord(record,"guide")
   }
@@ -778,6 +806,7 @@ export function createStation(adapters:any={}):any {
     host.photograph(choosing)
   }
   function openCameraResult(target:any,request:any){
+    if(target.record===d&&s.repairing){show("verify");return}
     if(target.record===d)trayGuide()
     else{
       displayRecord(target.record,request.screen)
@@ -883,11 +912,11 @@ export function createStation(adapters:any={}):any {
       added.push(row)
     }
     if(d.cabinet&&!d.photos.length)Object.assign(d,savedValues(d))
+    if(added[0]?.layout){
+      switchCab(added[0])
+      return
+    }
     if(persist()){
-      if(added[0]?.layout){
-        switchCab(added[0])
-        return
-      }
       ledger()
       const projects=Array.from(new Set(added.map(row=>row.project)))
       say(added.length?"已导入 "+added.length+" 面待配对柜　"+projects.join("、"):"清单中已有这些柜")
@@ -903,23 +932,44 @@ export function createStation(adapters:any={}):any {
     return db.records.filter((r:any)=>r.project==d.project&&r.room==d.room)
   }
   function gatewayAvailable(){return bridge?.ports?.gatewayAvailable?.()??false}
+  function gatewayProjectId(){return bridge?.ports?.gatewayProjectId?.()??null}
   function gatewayReceivers(){return bridge?.ports?.gatewayReceivers?.()??[]}
   async function sendGateway(selection:any){return ports().sendGateway(selection)}
+  function openGateway(){
+    const project_id=gatewayProjectId()
+    if(gatewayDialog&&gatewayDialog.project_id===project_id&&s.btSending)return
+    hide()
+    if(!project_id)return
+    gatewayDialog={project_id}
+    s.btIds=gatewayReceivers()
+    s.modal="bluetooth"
+  }
+  function currentGateway(dialog:any){
+    if(!dialog||dialog!==gatewayDialog||s.modal!="bluetooth")return false
+    if(dialog.project_id===gatewayProjectId())return true
+    hide()
+    return false
+  }
   function toggleReceiver(index:number){
-    if(s.btSending||s.modal!="bluetooth")return
+    if(!currentGateway(gatewayDialog)||s.btSending)return
     const id=s.btIds[index]
     s.btSelected=s.btSelected.includes(id)?s.btSelected.filter((v:string)=>v!==id):[...s.btSelected,id]
   }
   async function uploadReceivers(){
-    if(s.modal!="bluetooth"||s.btSending||!s.btSelected.length||!gatewayAvailable())return
+    const dialog=gatewayDialog
+    if(!currentGateway(dialog)||s.btSending||!s.btSelected.length||!gatewayAvailable())return
     const receiver_ids=[...s.btSelected]
     s.btSending=true
     try{
-      await sendGateway({receiver_ids})
+      await sendGateway({project_id:dialog.project_id,receiver_ids})
+      if(!currentGateway(dialog))return
       hide()
       say("网关已确认 "+receiver_ids.length+" 台收发器")
-    }catch{say("网关未确认，请重试")}
-    finally{s.btSending=false}
+    }catch(e:any){
+      if(!currentGateway(dialog))return
+      s.btSending=false
+      say(e?.code=="NOT_FOUND"?"请核对所选收发器及测点编号":"网关未确认，请重试")
+    }
   }
   function exportMenu(batch:boolean){
     if(batch&&stationRows().length==0){say("当前配电室暂无配对点表");return}
@@ -985,7 +1035,7 @@ export function createStation(adapters:any={}):any {
         }
         break
       case "saveTune":saveTune();break
-      case "apply":apply();break
+      case "apply":if(s.modal=="check")apply();break
       case "noHost":setCode(0,"",0,0,"人工核验");event("取消采集器绑定");advance();break
       case "swap":if(s.slots.length<2){say("需两个启用点位");break}
         s.swap1=0;s.swap2=1;s.modal="swap";break
@@ -1015,11 +1065,7 @@ export function createStation(adapters:any={}):any {
       case "next":home();break
       case "details":show("details");break
       case "ledger":ledger();break
-      case "bluetooth":
-        s.btSelected=[]
-        s.btIds=gatewayReceivers()
-        s.modal="bluetooth"
-        break
+      case "bluetooth":openGateway();break
       case "toggleReceiver":toggleReceiver(i);break
       case "btSend":return uploadReceivers()
       case "export":exportMenu(i==1);break
@@ -1070,5 +1116,5 @@ export function createStation(adapters:any={}):any {
   function bluetoothAvailable(){return bridge?.ports?.bluetoothAvailable() ?? false}
   function bluetoothCabinets(room:any){return ports().bluetoothCabinets(room)}
   async function sendBluetooth(selection:any){return ports().sendBluetooth(selection)}
-  return {s,start,canFlip,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth,gatewayAvailable,gatewayReceivers,sendGateway}
+  return {s,start,canFlip,act,check,shoot,tune,exchange,toggle,choose,synchronize,bluetoothAvailable,bluetoothCabinets,sendBluetooth,gatewayAvailable,gatewayProjectId,gatewayReceivers,sendGateway}
 }

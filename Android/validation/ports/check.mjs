@@ -41,13 +41,14 @@ for (let mask = 0; mask < 128; mask++) {
 assert.deepEqual([sent,deleted],[64,1])
 
 // Real WASM/SQLite. Identical cabinet numbers across room & project, plus a late ACK.
-const sample = fixture(3)
+const sample = fixture(4)
 for (const r of sample.records) r.cabinet = "AH01"
 sample.records[1].room = "配电室 2"
 sample.records[2].project = "北站"
 sample.records[2].comm_addr = "003"
+Object.assign(sample.records[3],{room:"配电室 2",cabinet:"AH02"})
 const receiver_ids = ["009007199254740993001","001"]
-sample.records[0].points[0].id = sample.records[2].points[0].id = receiver_ids[1]
+for (const i of [0,2,3]) sample.records[i].points[0].id = receiver_ids[1]
 sample.records[1].points[0].id = receiver_ids[0]
 sample.records[0].points[1].id = "0000009876543210123456789"
 const defaults = readFileSync(new URL("../../uni-x/src/domain/defaults.json", import.meta.url), "utf8")
@@ -69,7 +70,7 @@ const host = {
 }
 const store = await openStore(host,sample,seed)
 const ids = store.state.records.map(r=>r.cabinet_id)
-assert.equal(new Set(ids).size,3)
+assert.equal(new Set(ids).size,sample.records.length)
 for (const r of store.state.records) {
   const payload = pairingSnapshot(store,[r.cabinet_id])
   assert.equal(payload.t_project_room.length,1)
@@ -85,21 +86,23 @@ for (const r of store.state.records) {
   assert.deepEqual(JSON.parse(files[2].content),payload)
 }
 const offline = createPorts(store)
+const project_id = store.state.draft.project_id
 assert.equal(offline.gatewayAvailable(),false)
-await assert.rejects(offline.sendGateway({receiver_ids}),{code:"NOT_CONFIGURED"})
+await assert.rejects(offline.sendGateway({project_id,receiver_ids}),{code:"NOT_CONFIGURED"})
 const queued = store.pending(), batches = []
 const gateway = createPorts(store,{gateway(bytes) {
   batches.push(JSON.parse(new TextDecoder().decode(bytes)))
   return {accepted:true,receiver_ids:[...receiver_ids].reverse()}
 }})
 assert.deepEqual(gateway.gatewayReceivers(),[...receiver_ids].reverse())
-await assert.rejects(gateway.sendGateway({receiver_ids:["001","stale"]}),{code:"NOT_FOUND"})
-assert.deepEqual(await gateway.sendGateway({receiver_ids:[...receiver_ids,"001"]}),receiver_ids)
+await assert.rejects(gateway.sendGateway({project_id:store.state.records[2].project_id,receiver_ids:["001"]}),{code:"NOT_FOUND"})
+await assert.rejects(gateway.sendGateway({project_id,receiver_ids:["001","stale"]}),{code:"NOT_FOUND"})
+assert.deepEqual(await gateway.sendGateway({project_id,receiver_ids:[...receiver_ids,"001"]}),receiver_ids)
 const sensors = i => sample.records[i].points.slice(1).map(p => p.id)
 assert.deepEqual(batches,[[{receiver_id:receiver_ids[0],sensor_ids:sensors(1)},
-  {receiver_id:"001",sensor_ids:[...sensors(0),...sensors(2)]}]])
+  {receiver_id:"001",sensor_ids:[...sensors(0),...sensors(3)]}]])
 for (const ack of [undefined,{accepted:true,receiver_ids:["001"]}])
-  await assert.rejects(createPorts(store,{gateway:()=>ack}).sendGateway({receiver_ids}),{code:"NOT_CONFIRMED"})
+  await assert.rejects(createPorts(store,{gateway:()=>ack}).sendGateway({project_id,receiver_ids}),{code:"NOT_CONFIRMED"})
 assert.deepEqual(store.pending(),queued)
 await assert.rejects(offline.synchronize(),{code:"NOT_CONFIGURED"})
 assert.throws(()=>offline.configure(ids[0],"test"),{code:"NOT_CONFIGURED"})
@@ -137,5 +140,9 @@ assert(patch && restored.saveCatalog(patch))
 const decode=compileCatalog(restored.catalog()).decode
 assert.deepEqual(decode("DEMO:CLIP:00001928"),["00001928",1])
 assert.equal(restored.snapshot(ids).t_cabinet[0].catalog_revision,1)
+restored.state.records[3].points[1].id = ""
+assert(restored.save(restored.state))
+const incomplete = createPorts(restored,{gateway:()=>assert.fail("incomplete batch sent")})
+await assert.rejects(incomplete.sendGateway({project_id,receiver_ids}),{code:"NOT_FOUND"})
 restored.close()
 console.log({count,sent,deleted,rooms:3,staleAck:"retained",ioFailure:"retained",restart:"confirmed",catalog:"mapped"})

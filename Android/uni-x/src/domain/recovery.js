@@ -66,6 +66,6 @@ export function sameShot(a,d,revision){
 }
 export function referenced(state,file){
   return state.request?.preview===file||[state.draft,...state.paused,...state.records].some(r=>r.finish===file||r.photos.includes(file)||
-    r.points?.some(p=>p?.installPhoto===file)) ||
+    r.points?.some(p=>p?.installPhoto===file)||r.events?.some(e=>e.previousInstallation?.installPhoto===file)) ||
     state.failed?.some(a=>a.file===file)
 }

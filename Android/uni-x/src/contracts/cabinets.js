@@ -126,6 +126,31 @@ function readPlan(table) {
   return receivers.size ? {cabinets:[...receivers.values()]} : {error:"点表中没有待配点位"}
 }
 
+function receiverSettings(task,{source,points}) {
+  const {installed,status,comm_addr,base_addr} = source
+  const confirmed = points.filter(p => p.installed === true).length
+  const possible = points.filter(p => !p.skipped && p.installed !== false).length
+  if (status === "installed" && (possible !== points.length || installed != null && installed !== points.length) ||
+      installed != null && (!Number.isSafeInteger(installed) || installed < confirmed || installed > possible))
+    return "收发器安装数量与测点不符"
+  if (comm_addr != null) {
+    if (!clean(comm_addr)) return "收发器通信地址无效"
+    task.comm_addr = comm_addr
+  }
+  // Point order and register spacing are independent. A changed base moves
+  // all assigned registers together without filling gaps in the source map.
+  task.base = base_addr ?? points[0].reg_addr ?? 40001
+  if (!Number.isSafeInteger(task.base)) return "收发器首寄存器无效"
+  const addresses = new Set()
+  for (const [i,p] of points.entries()) {
+    const address = p.reg_addr ?? task.base+i
+    if (!Number.isSafeInteger(address) || !Number.isSafeInteger(address-task.base) || addresses.has(address))
+      return "寄存器地址无效或重复"
+    addresses.add(address)
+    if (address !== task.base+i) task.layout[i].offset = address-task.base
+  }
+}
+
 function snapshot(data) {
   if (data.schema_version !== schemaVersion || !Array.isArray(data.t_cabinet) ||
       !Array.isArray(data.t_project_room)) return null
@@ -135,26 +160,47 @@ function snapshot(data) {
     rooms.set(r.room_id,r)
   }
   const rows = [["项目",...names]]
-  const orders = [[...plan,"规格"]],receivers = new Map()
+  const cabinets = new Map()
   for (const c of data.t_cabinet) {
     const room = rooms.get(c?.room_id)
-    if (!room) return null
+    if (!room) return {error:"柜体找不到所属配电室"}
+    if (c.cabinet_id && cabinets.has(c.cabinet_id)) return {error:"柜体标识重复"}
     if (c.receiver) {
-      if (!c.cabinet_id || receivers.has(c.cabinet_id)) return null
-      receivers.set(c.cabinet_id,[room.project_name,room.room_name,c.receiver])
+      if (!c.cabinet_id) return {error:"收发器缺少柜体标识"}
+      cabinets.set(c.cabinet_id,{scope:[room.project_name,room.room_name,c.receiver],source:c,points:[]})
       continue
     }
+    if (c.cabinet_id) cabinets.set(c.cabinet_id,null)
     rows.push([room.project_name,c.cabinet_no,c.cabinet_name ?? "",room.room_name,
       c.cabinet_type ?? "",c.comm_addr ?? "",room.voltage_level ?? ""])
   }
-  if (receivers.size) {
-    if (!Array.isArray(data.t_pairing_point)) return null
-    for (const p of data.t_pairing_point) {
-      const order = receivers.get(p?.cabinet_id)
-      if (order) orders.push([...order,p.part,p.cabinet_no,p.position,p.phase,p.spec])
+  const points = data.t_pairing_point ?? []
+  if (!Array.isArray(points)) return null
+  for (const p of points) {
+    const owner = cabinets.get(p?.cabinet_id)
+    if (owner === undefined) return {error:"测点找不到所属柜体"}
+    owner?.points.push(p)
+  }
+  const receivers = [...cabinets.values()].filter(Boolean)
+  if (receivers.length) {
+    const orders = [[...plan,"规格"]]
+    for (const {scope,points} of receivers) {
+      if (!points.length) return {error:"收发器缺少测点"}
+      if (points.some(p => p.slot_order !== undefined)) {
+        const indices = points.map(p => p.slot_order)
+        if (!indices.every(Number.isSafeInteger) || new Set(indices).size !== indices.length)
+          return {error:"同一收发器的测点序号缺失、无效或重复"}
+        points.sort((a,b) => a.slot_order-b.slot_order)
+      }
+      for (const p of points) orders.push([...scope,p.part,p.cabinet_no,p.position,p.phase,p.spec])
     }
     const result = readPlan(orders)
-    if (result.cabinets?.length !== receivers.size) return null
+    if (result.error) return result
+    if (result.cabinets.length !== receivers.length) return {error:"同一配电室的收发器编号重复"}
+    for (const [i,task] of result.cabinets.entries()) {
+      const error = receiverSettings(task,receivers[i])
+      if (error) return {error}
+    }
     rows.orders = result.cabinets
   }
   return rows
@@ -170,6 +216,7 @@ export function readCabinets(input,current,directory) {
       try { data = JSON.parse(text) } catch { return {error:invalid} }
       if (!("t_cabinet" in data || "t_project_room" in data)) return {catalog:text}
       rows = snapshot(data)
+      if (rows?.error) return rows
     } else rows = delimited(text)
   } else if (Array.isArray(input?.sheets)) rows = workbook(input)
   if (!rows?.length) return {error:invalid}

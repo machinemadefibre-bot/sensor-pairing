@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs"
 import init from "../uni-x/src/static/sql-wasm.js"
 import seed from "../uni-x/src/domain/defaults.json" with {type:"json"}
 import {openStore} from "../uni-x/src/storage/index.js"
+import {readCabinets} from "../uni-x/src/contracts/cabinets.js"
 import {fixture,patched} from "./storage-fixture.mjs"
 
 const SQL = await init({useOldExtensionFunctions:false})
@@ -78,6 +79,29 @@ assert.equal(signed.t_pairing_point.length,24)
 assert(signed.t_pairing_point.every(p=>p.device_id===r.points[1].id))
 assert(signed.t_cabinet.every(c=>c.collector_id===r.points[0].id))
 assert.equal(signed.t_cabinet.length,2)
+// An exchanged snapshot can be reordered independently of each receiver's point list.
+const plan = {schema_version:"1.0",...structuredClone(signed)}
+for (const c of plan.t_cabinet)
+  Object.assign(c,{receiver:c.cabinet_no,comm_addr:"0045",base_addr:41001,status:"installed",installed:12})
+for (const p of plan.t_pairing_point.reverse())
+  Object.assign(p,{cabinet_no:"01",part:"卡扣",position:String(p.slot_order),
+    slot_order:2*p.slot_order-1,reg_addr:41001+2*(p.slot_order-1)})
+const imported = () => readCabinets(JSON.stringify(plan),{},[])
+const tasks = imported().cabinets
+assert.equal(tasks.length,2)
+for (const task of tasks) {
+  assert.equal(task.comm_addr,"0045")
+  assert.equal(task.base,41001)
+  assert.deepEqual(task.layout.map((p,i)=>[p.position,task.base+(p.offset??i)]),
+    Array.from({length:12},(_,i)=>[String(i+1),41001+2*i]))
+}
+const removed = plan.t_pairing_point.shift()
+assert.match(imported().error,/安装数量/)
+plan.t_pairing_point.unshift(removed)
+plan.t_pairing_point[0].slot_order=plan.t_pairing_point[1].slot_order
+assert.match(imported().error,/序号/)
+plan.t_pairing_point[0].cabinet_id="missing"
+assert.match(imported().error,/所属柜体/)
 assert.equal(signed.t_point_template.length,2)
 assert.equal(signed.t_pairing_point.find(p=>p.cabinet_id===ids[0]).note,"人工复核")
 assert.equal(store.saveCatalog({t_point_template:[{...seed.t_point_template[0],mold_code:"no such mold"}]}),false)

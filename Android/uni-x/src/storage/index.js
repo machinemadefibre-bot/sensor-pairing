@@ -194,16 +194,20 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
       ORDER BY l.sort_index`,[project_id,room_id])
   }
   const gatewaySource = ` FROM local_record l JOIN t_cabinet c USING(cabinet_id)
-    JOIN t_pairing_point p USING(cabinet_id)
-    WHERE c.status IN ('paired','installed') AND c.collector_id<>'' AND p.device_id<>''`
-  function gatewayReceivers() {
+    JOIN t_project_room r USING(room_id)
+    LEFT JOIN t_point_template t USING(catalog_revision,template_id)
+    WHERE r.project_id=? AND c.status IN ('paired','installed') AND c.collector_id<>''`
+  function gatewayReceivers(projectId) {
     return rows(db,"SELECT c.collector_id" + gatewaySource +
-      " GROUP BY c.collector_id ORDER BY max(l.sort_index) DESC").map(row => row.collector_id)
+      " GROUP BY c.collector_id ORDER BY max(l.sort_index) DESC",[projectId]).map(row => row.collector_id).filter(id => id.trim())
   }
-  function gatewayPoints(ids) {
-    return rows(db,"SELECT c.collector_id,p.device_id" + gatewaySource +
-      " AND c.collector_id IN (SELECT value FROM json_each(?)) ORDER BY l.sort_index DESC,p.slot_order",
-      [JSON.stringify(ids)])
+  function gatewayPoints(projectId,ids) {
+    // Validate each signed record before merging receivers. Empty tray cells are not points.
+    return rows(db,`SELECT c.collector_id,coalesce(t.point_count,json_array_length(l.extra_json,'$.layout')) AS expected,
+      (SELECT json_group_array(device_id ORDER BY slot_order) FROM t_pairing_point
+        WHERE cabinet_id=c.cabinet_id) AS sensors_json` + gatewaySource +
+      " AND c.collector_id IN (SELECT value FROM json_each(?)) ORDER BY l.sort_index DESC",
+      [projectId,JSON.stringify(ids)])
   }
   function pending() {
     return rows(db,"SELECT event_id,cabinet_id,revision FROM local_outbox ORDER BY rowid")

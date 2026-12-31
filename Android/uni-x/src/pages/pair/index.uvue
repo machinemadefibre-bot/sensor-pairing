@@ -144,7 +144,7 @@
           </view>
         </view>
         <view class="grow"></view>
-        <view class="row foot"><button class="plain" data-go="swap" @click="act('swap')">互换</button>
+        <view class="row foot"><button v-if="!s.repairing" class="plain" data-go="swap" @click="act('swap')">互换</button>
           <button v-if="tray&&s.nextPass" class="primary grow" data-go="confirm" @click="act('confirm')">确认配对</button>
           <button v-else-if="s.nextPass" class="primary grow" data-go="second" @click="act('second')">{{tray?'下一盘':'扫描第二盘'}}</button>
           <button v-else-if="!s.complete" class="primary grow" data-go="resolve" @click="act('resolve')">核验异常</button>
@@ -181,7 +181,7 @@
           <text class="huge">{{s.record.points.length-1}}</text>
           <text class="heading">{{s.record.installed==s.record.points.length-1?'安装完成':'配对完成'}}</text>
           <text class="label">{{s.record.points[0].id}}</text>
-          <button v-if="!s.record.receiver&&s.record.installed<s.record.points.length-1" class="plain" :data-go="page==s.screen?'guide':null" @click="act('guide')">{{s.record.installed?'继续安装':'安装引导'}}　{{s.record.installed}} / {{s.record.points.length-1}}</button>
+          <button v-if="s.record.nextInstall>0" class="plain" :data-go="page==s.screen?'guide':null" @click="act('guide')">{{s.record.installed?'继续安装':'安装引导'}}　{{s.record.installed}} / {{s.record.points.length-1}}</button>
         </view>
         <view class="row space line" data-go="details" @click="act('details')">
           <text class="label">查看点表</text><image class="icon" :src="icon('next')"/>
@@ -202,7 +202,7 @@
         <view class="column actions">
           <InstallCapture :point="s.take" @action="act"/>
           <view class="row foot">
-            <button v-if="s.record.installed" class="plain" data-go="prev" @click="act('step',-1)">上一件</button>
+            <button v-if="s.installing?s.record.installed:!s.record.receiver&&s.installIndex>1" class="plain" data-go="prev" @click="act('step',-1)">上一件</button>
             <button class="primary grow" data-go="installed" @click="act('step',1)">已装好</button>
           </view>
         </view>
@@ -462,7 +462,7 @@ const {s,start,canFlip,act,shoot,tune,check,exchange,toggle,choose,gatewayAvaila
 const locations=[{key:'project',title:'项目'},{key:'room',title:'配电室'},{key:'cabinet',title:'收发器编号'}]
 const tray=computed(()=>s.trays[s.pass])
 const filters=computed(()=>["全部柜号",...s.cabinetFilters])
-const reviewed=computed(()=>s.flat.filter((c:any)=>s.correcting||c.pass===s.pass))
+const reviewed=computed(()=>s.slots.map((i:number)=>s.flat[i-1]))
 const headings=computed(()=>tray.value?.face==="front"?["A","B","C","N"]:["1","2","3","4","5","6","7","8"])
 function filterCabinet(index:number){
   s.filter=index?filters.value[index]:""

@@ -15,20 +15,50 @@ export function sensorReading(bridge,catalog,raw,manual,many){
     warn:core.pairing_get_warningTemperature_degC(1),alarm:core.pairing_get_alarmTemperature_degC(1)}
 }
 
-export function receiverReview(d,records,bridge,catalog,correcting){
+// Legacy cabinet records store only an installed prefix. After a device
+// replacement the remaining confirmations can be non-contiguous.
+export function installedAt(record,index) {
+  return record.points[index].installed??(!record.layout&&index<=record.installed)
+}
+export function recordReplacement(record,old,point,at){
+  if(old.id===point.id)return
+  const {id,installed,skipped,installPhoto,unavailable}=old
+  record.events.push({at,action:point.slot+" "+(id||"—")+" → "+(point.id||"—"),
+    previousInstallation:{id,installed,skipped,installPhoto,unavailable}})
+  delete point.installPhoto
+  delete point.unavailable
+  delete point.skipped
+  if(point.slot!="GW")point.installed=false
+}
+// A draft gets slot assignments only when its tray is locked. Earlier
+// trays keep them through changeover, even when installation was skipped.
+export function visitOccupiedSensors(state,current,correcting,visit){
+  function inspect(record){
+    if(record===current||record===correcting)return
+    for(let i=1;i<record.points.length;i++){
+      const point=record.points[i]
+      if(point?.slot&&point.id&&point.actual!==5)visit(record,point)
+    }
+  }
+  for(const record of state.records)inspect(record)
+  for(const draft of state.paused)inspect(draft)
+  inspect(state.draft)
+}
+
+export function receiverReview(d,state,correcting,readSensor){
   const trays=placeReceiver(d.layout,d.backFirst)
   const flat=[],seen=new Map()
   const incoming=new Set(d.points.filter(p=>p?.id).map(p=>p.id))
-  if(incoming.size)for(const record of records)if(record!==correcting){
-    for(const p of record.points)if(p.slot!=="GW"&&incoming.has(p.id))seen.set(p.id,{source:[record.project,record.room,p.cabinet||record.cabinet,p.slot].join(" · ")})
-  }
+  if(incoming.size)visitOccupiedSensors(state,d,correcting,(record,p)=>{
+    if(incoming.has(p.id))seen.set(p.id,{source:[record.project,record.room,p.cabinet||record.cabinet,p.slot].join(" · ")})
+  })
   for(const tray of trays)for(const c of tray.cells)if(c.i){
     const p=d.points[c.i]
-    const read=sensorReading(bridge,catalog,p?.raw||"",p?.manual||0,p?.amb||0)
+    const read=readSensor(p?.raw||"",p?.manual||0,p?.amb||0)
     const phase=!c.phase?"":c.phase==="环境温度"?c.phase:c.phase+"相"
     const label=[c.part,c.spec].filter(Boolean).join(" ")
     Object.assign(c,read,{name:[c.cabinet,c.position,phase,label].filter(Boolean).join(" · "),label,phaseTag:"",
-      type:typeNames[read.actual],offset:c.i-1,source:c.cabinet+" · "+c.slot})
+      type:typeNames[read.actual],offset:c.offset??c.i-1,source:c.cabinet+" · "+c.slot})
     if(c.id&&c.actual!==5){
       const prior=seen.get(c.id)
       if(prior){
@@ -46,10 +76,14 @@ export function receiverReview(d,records,bridge,catalog,correcting){
     if(c.status&&d.photos[c.pass])retakes.add(c.pass)
   }
   const pending=trays.find(t=>!d.photos[t.pass])
-  const visible=correcting?flat:flat.filter(c=>c.pass===d.pass)
-  return {trays,flat,retakePasses:[...retakes],nextPass:!!pending&&!retakes.size&&!!d.photos[d.pass],
+  // Existing drafts can already contain a conflict on a locked tray.
+  // Keep the installation cursor intact while the operator corrects it.
+  const blocked=correcting?[]:flat.filter(c=>c.status&&d.points[c.i]?.slot)
+  const repairing=blocked.length>0
+  const visible=repairing?blocked:correcting?flat:flat.filter(c=>c.pass===d.pass)
+  return {trays,flat,repairing,retakePasses:repairing?[]:[...retakes],nextPass:!!pending&&!retakes.size&&!!d.photos[d.pass],
     complete:!pending&&!retakes.size,slots:visible.map(c=>c.i),slotNames:visible.map(c=>c.slot),
     good:visible.filter(c=>!c.status).length,enabled:visible.length,
     rows:visible.map(c=>({cells:[c],label:""})),axes:[],multiPass:trays.length>1,
-    gw:{id:d.receiver,status:0,style:"ok"},pass:d.pass,ready:d.stage==="verify",photos:[...d.photos],draftTitle:d.receiver}
+    gw:{id:d.receiver,status:0,style:"ok"},pass:d.pass,ready:repairing||d.stage==="verify"||d.stage==="handled",photos:[...d.photos],draftTitle:d.receiver}
 }
