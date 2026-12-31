@@ -23,7 +23,7 @@ internal static class Core
     [DllImport(Dll)] internal static extern int label_get_pageCount_page();
     [DllImport(Dll)] internal static extern int label_get_pageCapacity_elem();
     [DllImport(Dll)] private static extern nint label_get_codeText_bor_byte(int index);
-    [DllImport(Dll)] private static extern nint label_create_payloadJob_bor_elem(Mode mode, int pattern, int type, int gw, int quality, byte[] data, [MarshalAs(UnmanagedType.LPUTF8Str)] string trayModel, [MarshalAs(UnmanagedType.LPUTF8Str)] string payload);
+    [DllImport(Dll)] private static extern nint label_create_payloadJob_bor_elem(Mode mode, int pattern, int type, int gw, int quality, byte[] data, [MarshalAs(UnmanagedType.LPUTF8Str)] string trayModel, [MarshalAs(UnmanagedType.LPUTF8Str)] string payload, int isTabular);
     [DllImport(Dll)] private static extern nint label_get_preview_bor_byte(int page, out int width, out int height);
     [DllImport(Dll)] private static extern nint label_get_stickerPreview_bor_byte(int page, out int width, out int height);
     [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
@@ -74,10 +74,11 @@ internal static class Core
 
     internal static string Text(int index) => Marshal.PtrToStringUTF8(label_get_codeText_bor_byte(index))!;
 
-    internal static string? Build(Mode mode, int pattern, int type, bool gateway, bool quality, string input, string trayModel, string payload)
+    internal static string? Build(Mode mode, int pattern, int type, bool gateway, bool quality, string input, string trayModel, string payload, bool isTabular)
     {
+        if (input.Contains('\0')) return "请核对清单内容";
         byte[] data = Encoding.UTF8.GetBytes(input.ReplaceLineEndings("\n") + '\0');
-        return Marshal.PtrToStringUni(label_create_payloadJob_bor_elem(mode, pattern, type, gateway ? 1 : 0, quality ? 1 : 0, data, trayModel, payload));
+        return Marshal.PtrToStringUni(label_create_payloadJob_bor_elem(mode, pattern, type, gateway ? 1 : 0, quality ? 1 : 0, data, trayModel, payload, isTabular ? 1 : 0));
     }
 
     internal static unsafe WriteableBitmap? Preview(int page, bool stickers)

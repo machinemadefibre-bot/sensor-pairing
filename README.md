@@ -40,7 +40,7 @@
 | 电脑回放交付样图 | 正式 WASM 读出正面 8 个、背面 7 个设备码，15 个槽位与核对表逐一相符。 |
 | Edge 模拟 Android 宿主 | 检查了两种主题和四种屏幕尺寸。点表导入、逐盘安装、拍照回调、重开续装、翻面确认和同面重复用盘拦截通过。勾选两台收发器后，模拟网关收到一批数据，含两组编号。 |
 | Android 打包与存储 | APK 通过 v2、v3 验签和对齐检查。SQLite 测试遍历 16 个状态、176 次转移，差量页编码和还原通过 24 组检查。 |
-| Windows x64 制码工具 | [验证脚本](Windows/verification/check.ps1)通过。按 GCC 统计的分支方向计算，桌面端 C 模块覆盖 978/1086（90.06%），独立核心覆盖 193/208（92.79%）。 |
+| Windows x64 制码工具 | [验证脚本](Windows/verification/check.ps1)通过。按 GCC 统计的分支方向计算，桌面端 C 模块覆盖 1057/1172（90.19%），独立核心覆盖 266/284（93.66%）。两组均未扣除不可达分支（U=0）。 |
 
 **形式化验证。** CBMC 对 Android 的[角标定位条件](Android/validation/tray/prove.py)检查 22 项、[单帧状态转换与同槽冲突](Android/validation/tray/live-proof.c)检查 365 项、[台账提交、回执及差量写入偏移](Android/validation/data-proof.py)检查 18 项。Windows 的[模块和布局](Windows/verification/prove.c)两组各检查 146 项。上述有界检查均未发现失败项，结论限于各验证程序覆盖的条件。
 

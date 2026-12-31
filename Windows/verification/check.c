@@ -74,7 +74,59 @@ static void validate_dualFace(void) {
     job_release_printJob(&printJob);
 }
 
+static void validate_stickerInput(void) {
+    job_printJob printJob;
+    job_configuration configuration = {.labelMode = job_deviceMode, .deviceTypeIndex = 5, .isTabular = true};
+    char own_missingIdentifier_byte[] = "\t卡扣";
+    char own_partialShape_byte[] = "01\t卡";
+    char own_extraColumn_byte[] = "01\t垫片\tM8\t02";
+    char own_wrongSize_byte[] = "01\t垫片\tM1";
+    char own_wrongShape_byte[] = "01\t卡扣\tM8";
+    char own_blankIdentifier_byte[] = "　\t卡扣";
+    char own_spaceIdentifier_byte[] = "\xc2\xa0\t卡扣";
+    char *bor_invalidRow_elem[] = {
+        own_blankIdentifier_byte, own_spaceIdentifier_byte, own_missingIdentifier_byte, own_partialShape_byte,
+        own_extraColumn_byte,     own_wrongSize_byte,       own_wrongShape_byte};
+    for (size_t rowIndex = 0; rowIndex < sizeof bor_invalidRow_elem / sizeof *bor_invalidRow_elem;
+         rowIndex++) {
+        assert(job_create_printJob_bor_elem(&printJob, configuration, bor_invalidRow_elem[rowIndex]));
+        job_release_printJob(&printJob);
+    }
+    char own_manifest_byte[] = "-\t卡扣\r01\t卡扣\r　\r01\t螺帽\tM8";
+    assert(!job_create_printJob_bor_elem(&printJob, configuration, own_manifest_byte));
+    assert(printJob.codeCount == 2 && printJob.own_codeArray_elem[0].isClip &&
+           printJob.own_codeArray_elem[0].manifestLine_row == 2 && !printJob.own_codeArray_elem[1].isClip);
+    assert(!strcmp(printJob.own_codeArray_elem[0].own_codeText_byte, "01") &&
+           !strcmp(printJob.own_codeArray_elem[1].own_codeText_byte, "01"));
+    job_release_printJob(&printJob);
+    configuration.labelMode = job_plateMode;
+    configuration.templateIndex = job_customLayout;
+    char own_savedManifest_byte[] =
+        "槽位\t设备ID\t安装位置\t外形\t规格\r\n-\t\t\t\t\r\nA1\tYT|S1|A%"
+        "09B\t位置\t卡扣\t\r\nB1\t02\t\t垫片\tM10\r\n"
+        "C1\t\t\t\t\nA2\t\t\t\t\nB2\t\t\t\t\nC2\t\t\t\t\nA3\t\t\t\t\nB3\t\t\t\t\nC3\t\t\t\t\n"
+        "A4\t\t\t\t\nB4\t\t\t\t\nC4\t\t\t\t";
+    char own_invalidGateway_byte[sizeof own_savedManifest_byte + 8];
+    const char *bor_gatewayRow_byte = strchr(own_savedManifest_byte, '\n') + 1;
+    size_t headerLength_byte = (size_t)(bor_gatewayRow_byte - own_savedManifest_byte);
+    snprintf(own_invalidGateway_byte, sizeof own_invalidGateway_byte, "%.*s-\t\t\t卡扣\t%s",
+             (int)headerLength_byte, own_savedManifest_byte, strchr(bor_gatewayRow_byte, '\n'));
+    assert(!job_create_printJob_bor_elem(&printJob, configuration, own_savedManifest_byte));
+    assert(printJob.own_codeArray_elem[job_firstSensorIndex_elem].isClip);
+    assert(!strcmp(printJob.own_codeArray_elem[job_firstSensorIndex_elem].own_codeText_byte, "YT|S1|A\tB"));
+    job_release_printJob(&printJob);
+    assert(job_create_printJob_bor_elem(&printJob, configuration, own_invalidGateway_byte));
+    job_release_printJob(&printJob);
+    configuration.labelMode = job_deviceMode;
+    configuration.isTabular = false;
+    char own_rawText_byte[] = "01\t客户原文";
+    assert(!job_create_printJob_bor_elem(&printJob, configuration, own_rawText_byte));
+    assert(!strcmp(printJob.own_codeArray_elem[0].own_codeText_byte, "01\t客户原文"));
+    job_release_printJob(&printJob);
+}
+
 int main(void) {
+    validate_stickerInput();
     validate_customManifest();
     validate_dualFace();
     job_printJob printJob;

@@ -13,7 +13,11 @@ namespace SensorLabels;
 public sealed partial class MainWindow
 {
     private const string CustomHeader = "槽位\t设备ID\t安装位置";
-    private sealed record SlotRow(string Name, TextBox Id, TextBox? Location);
+    private const string StickerHeader = CustomHeader + "\t外形\t规格";
+    private sealed record SlotRow(string Name, TextBox Id, TextBox? Location)
+    {
+        public string Sticker { get; set; } = "\t";
+    }
     private readonly List<SlotRow> rows = [];
     private bool IsCustom => CurrentMode == Mode.Plate && Pattern == 8;
     private bool customActive;
@@ -74,20 +78,29 @@ public sealed partial class MainWindow
 
     private static string EncodeCell(string value) => value.Replace("%", "%25").Replace("\t", "%09");
     private static string DecodeCell(string value) => value.Replace("%09", "\t").Replace("%25", "%");
-    private string CustomText(string[]? ids = null)
+    private string CustomText(string[]? ids = null, bool tabular = false)
     {
-        var lines = new List<string> { CustomHeader };
+        bool stickers = ids == null ? rows.Any(row => row.Sticker != "\t") : tabular;
+        var lines = new List<string> { stickers ? StickerHeader : CustomHeader };
         int index = 0;
         foreach (var row in rows)
         {
             if (row.Location == null && !IncludeGateway)
             {
-                lines.Add("-\t\t");
+                lines.Add(stickers ? "-\t\t\t\t" : "-\t\t");
                 continue;
             }
             string id = ids == null ? row.Id.Text : index < ids.Length ? ids[index] : "";
             string location = ids == null ? row.Location?.Text ?? "" : "";
-            lines.Add($"{row.Name}\t{EncodeCell(id)}\t{EncodeCell(location)}");
+            string sticker = row.Sticker;
+            if (tabular)
+            {
+                int separator = id.IndexOf('\t');
+                sticker = separator < 0 ? "" : id[(separator + 1)..];
+                if (!sticker.Contains('\t')) sticker += "\t";
+                if (separator >= 0) id = id[..separator];
+            }
+            lines.Add($"{row.Name}\t{EncodeCell(id)}\t{EncodeCell(location)}" + (stickers ? "\t" + sticker : ""));
             index++;
         }
         return string.Join("\r\n", lines);
@@ -97,6 +110,7 @@ public sealed partial class MainWindow
     {
         foreach (var row in rows)
         {
+            row.Sticker = "\t";
             row.Id.Text = "";
             if (row.Location != null) row.Location.Text = "";
         }
@@ -107,9 +121,10 @@ public sealed partial class MainWindow
     {
         var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
         var cells = lines.Skip(1).Select(line => line.Split('\t')).ToArray();
-        if (cells.Length != rows.Count || cells.Any(cell => cell.Length != 3)) return false;
+        bool stickers = lines[0] == StickerHeader;
+        if (cells.Length != rows.Count || cells.Any(cell => cell.Length != (stickers ? 5 : 3))) return false;
         bool gateway = cells[0][0] == "GW";
-        if (cells[0][2] != "" || (!gateway && lines[1] != "-\t\t")) return false;
+        if (cells[0][2] != "" || (!gateway && (cells[0][0] != "-" || cells[0].Skip(1).Any(cell => cell != "")))) return false;
         for (int i = 1; i < rows.Count; i++)
             if (cells[i][0] != rows[i].Name) return false;
         Modes.SelectedItem = Modes.Items[(int)Mode.Plate];
@@ -117,6 +132,7 @@ public sealed partial class MainWindow
         Gateway.IsChecked = gateway;
         for (int i = 0; i < rows.Count; i++)
         {
+            rows[i].Sticker = stickers ? cells[i][3] + "\t" + cells[i][4] : "\t";
             rows[i].Id.Text = DecodeCell(cells[i][1]);
             if (i > 0) rows[i].Location!.Text = DecodeCell(cells[i][2]);
         }
@@ -131,9 +147,10 @@ public sealed partial class MainWindow
             field.SelectedText = value;
             return;
         }
-        if (value.StartsWith(CustomHeader + "\n", StringComparison.Ordinal))
+        if (value.StartsWith(CustomHeader + "\n", StringComparison.Ordinal) ||
+            value.StartsWith(StickerHeader + "\n", StringComparison.Ordinal))
         {
-            if (!LoadCustom(value)) await Warning("请核对槽位顺序和清单列数");
+            await ImportManifest(value);
             return;
         }
         var lines = value.TrimEnd('\n').Split('\n').Select(line => line.Split('\t')).ToArray();

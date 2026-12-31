@@ -125,6 +125,17 @@ static int process_command(int argumentCount, wchar_t **bor_argumentVector_elem,
                                       : label_read_manifest_give_byte(bor_argumentVector_elem[3]);
     if (!own_manifestText_byte)
         return 3;
+    if (configuration.labelMode != job_markerMode) {
+        const char *bor_content_byte = own_manifestText_byte;
+        if (!strncmp(bor_content_byte, "\xef\xbb\xbf", 3))
+            bor_content_byte += 3;
+        if (job_is_blankText(bor_content_byte)) {
+            free(own_manifestText_byte);
+            return 4;
+        }
+        const wchar_t *bor_extension_elem = wcsrchr(bor_argumentVector_elem[3], L'.');
+        configuration.isTabular = bor_extension_elem && !_wcsicmp(bor_extension_elem, L".tsv");
+    }
     const wchar_t *bor_errorMessage_elem =
         job_create_printJob_bor_elem(bor_job, configuration, own_manifestText_byte);
     free(own_manifestText_byte);

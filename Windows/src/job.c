@@ -106,7 +106,8 @@ static void job_decode_escapedField_inPl(char *bor_escapedField_byte) {
 
 /* Negative slot denotes the separate gateway row. */
 static const wchar_t *job_parse_manifestRow_bor_elem(char **bor_deviceIdentifier_byte, int slotIndex,
-                                                     bool hasCollector, wchar_t **bor_positionCaption_elem) {
+                                                     bool hasCollector, wchar_t **bor_positionCaption_elem,
+                                                     char **bor_stickerFields_byte) {
     char own_slotName_byte[] = {'A' + slotIndex % job_phaseCount_elem, '1' + slotIndex / job_phaseCount_elem,
                                 0};
     const char *bor_slotKey_byte = slotIndex < 0 ? (hasCollector ? "GW" : "-") : own_slotName_byte;
@@ -122,7 +123,15 @@ static const wchar_t *job_parse_manifestRow_bor_elem(char **bor_deviceIdentifier
         return L"请核对自定义清单列";
     *bor_separator_byte++ = 0;
     bor_separator_byte[strcspn(bor_separator_byte, "\r")] = 0;
-    if (strchr(bor_separator_byte, '\t'))
+    char *bor_fields_byte = strchr(bor_separator_byte, '\t');
+    if (bor_stickerFields_byte) {
+        if (!bor_fields_byte || !strchr(bor_fields_byte + 1, '\t'))
+            return L"请核对自定义清单列";
+        *bor_fields_byte++ = 0;
+        if (slotIndex < 0 && !hasCollector && strcmp(bor_fields_byte, "\t"))
+            return L"请核对采集器行";
+        *bor_stickerFields_byte = bor_fields_byte;
+    } else if (bor_fields_byte)
         return L"请核对自定义清单列";
     job_decode_escapedField_inPl(*bor_deviceIdentifier_byte);
     if (slotIndex < 0)
@@ -143,6 +152,66 @@ static const wchar_t *job_parse_manifestRow_bor_elem(char **bor_deviceIdentifier
     return NULL;
 }
 
+/* Win32 classifies Unicode space characters independently of the C locale. */
+bool job_is_blankText(const char *bor_text_byte) {
+    size_t remaining_byte = strlen(bor_text_byte);
+    while (remaining_byte) {
+        unsigned char leadingByte = (unsigned char)*bor_text_byte;
+        int length_byte = leadingByte < 0x80 ? 1 : leadingByte < 0xe0 ? 2 : 3;
+        wchar_t character;
+        WORD characterType;
+        if ((size_t)length_byte > remaining_byte ||
+            !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bor_text_byte, length_byte, &character, 1) ||
+            !GetStringTypeW(CT_CTYPE1, &character, 1, &characterType) || !(characterType & C1_SPACE))
+            return false;
+        remaining_byte -= length_byte;
+        bor_text_byte += length_byte;
+    }
+    return true;
+}
+
+/* Plain text may contain literal tabs. In TSV files the remaining columns
+   describe the sticker and must not become part of its payload. */
+static const wchar_t *job_parse_stickerFields_bor_elem(char *bor_shape_byte, job_configuration configuration,
+                                                       char *bor_separator_byte, bool *bor_isClip) {
+    static const char *const bor_shapeName_elem[] = {"螺帽", "垫片", "L型垫片", "螺母",    "直垫片",
+                                                     "卡扣", "套环", "绝缘塞",  "柔性标签"};
+    static const char *const bor_sizeName_elem[] = {"M8", "M10", "M12", "M14", "M16", "M18", "M20"};
+    size_t shapeLength_byte = strcspn(bor_shape_byte, "\t\r");
+    size_t shapeIndex = 0;
+    while (shapeIndex < sizeof bor_shapeName_elem / sizeof *bor_shapeName_elem &&
+           (strlen(bor_shapeName_elem[shapeIndex]) != shapeLength_byte ||
+            memcmp(bor_shapeName_elem[shapeIndex], bor_shape_byte, shapeLength_byte)))
+        shapeIndex++;
+    if (shapeIndex == sizeof bor_shapeName_elem / sizeof *bor_shapeName_elem) {
+        if ((configuration.isTabular || !bor_separator_byte) &&
+            bor_shape_byte[strspn(bor_shape_byte, " \t\r")])
+            return L"请核对传感器外形";
+        return NULL;
+    }
+    char *bor_specification_byte = bor_shape_byte + shapeLength_byte;
+    if (*bor_specification_byte == '\t') {
+        bor_specification_byte++;
+        bor_specification_byte[strcspn(bor_specification_byte, "\r")] = 0;
+        if (*bor_specification_byte) {
+            size_t sizeIndex = 0;
+            while (sizeIndex < sizeof bor_sizeName_elem / sizeof *bor_sizeName_elem &&
+                   strcmp(bor_sizeName_elem[sizeIndex], bor_specification_byte))
+                sizeIndex++;
+            if (shapeIndex >= 5 || sizeIndex == sizeof bor_sizeName_elem / sizeof *bor_sizeName_elem)
+                return L"请核对传感器规格";
+        }
+    }
+    if (configuration.labelMode == job_plateMode && job_is_dualFace(configuration.templateIndex) &&
+        (configuration.templateIndex == job_backLayout) !=
+            !strcmp(bor_shapeName_elem[shapeIndex], "柔性标签"))
+        return L"请核对托盘面和传感器外形";
+    if (bor_separator_byte)
+        *bor_separator_byte = 0;
+    *bor_isClip = !strcmp(bor_shapeName_elem[shapeIndex], "卡扣");
+    return NULL;
+}
+
 /* Consume mutable UTF-8. Empty lines in a tray retain physical positions. */
 const wchar_t *job_create_printJob_bor_elem(job_printJob *bor_job, job_configuration configuration,
                                             char *bor_manifestText_byte) {
@@ -159,15 +228,21 @@ const wchar_t *job_create_printJob_bor_elem(job_printJob *bor_job, job_configura
     bor_job->configuration.bor_extraPayload_byte = NULL;
     if (!strncmp(bor_manifestText_byte, "\xef\xbb\xbf", 3))
         bor_manifestText_byte += 3;
+    for (char *bor_cursor_byte = bor_manifestText_byte; *bor_cursor_byte; bor_cursor_byte++)
+        if (*bor_cursor_byte == '\r' && bor_cursor_byte[1] != '\n')
+            *bor_cursor_byte = '\n';
     size_t lineLength_byte = strlen(bor_manifestText_byte);
     static const char columnHeader_byte[] = "槽位\t设备ID\t安装位置";
+    static const char stickerHeader_byte[] = "槽位\t设备ID\t安装位置\t外形\t规格";
+    size_t headerLength_byte = strcspn(bor_manifestText_byte, "\r\n");
+    bool hasStickerFields = headerLength_byte == sizeof stickerHeader_byte - 1 &&
+                            !memcmp(bor_manifestText_byte, stickerHeader_byte, headerLength_byte);
     bool isStructuredManifest =
         configuration.labelMode == job_plateMode && configuration.templateIndex == job_customLayout &&
-        !strncmp(bor_manifestText_byte, columnHeader_byte, sizeof columnHeader_byte - 1) &&
-        (bor_manifestText_byte[sizeof columnHeader_byte - 1] == '\n' ||
-         !strncmp(bor_manifestText_byte + sizeof columnHeader_byte - 1, "\r\n", 2));
-    while (lineLength_byte &&
-           strchr(isStructuredManifest ? "\r\n" : " \t\r\n", bor_manifestText_byte[lineLength_byte - 1]))
+        (hasStickerFields || (headerLength_byte == sizeof columnHeader_byte - 1 &&
+                              !memcmp(bor_manifestText_byte, columnHeader_byte, headerLength_byte)));
+    while (lineLength_byte && strchr(isStructuredManifest || configuration.isTabular ? "\r\n" : " \t\r\n",
+                                     bor_manifestText_byte[lineLength_byte - 1]))
         bor_manifestText_byte[--lineLength_byte] = 0;
     size_t lineCount_row = (lineLength_byte > 0);
     for (const char *bor_readCursor_byte = bor_manifestText_byte; *bor_readCursor_byte; bor_readCursor_byte++)
@@ -209,19 +284,38 @@ const wchar_t *job_create_printJob_bor_elem(job_printJob *bor_job, job_configura
         bor_manifestText_byte = strchr(bor_manifestRow_byte, '\n');
         if (bor_manifestText_byte)
             *bor_manifestText_byte++ = 0;
+        char *bor_stickerFields_byte = NULL;
         if (isStructuredManifest) {
             bor_errorMessage_elem = job_parse_manifestRow_bor_elem(
                 &bor_manifestRow_byte, (int)lineIndex_row - 1, configuration.hasCollector,
-                lineIndex_row ? &bor_job->own_installationPosition_elem[lineIndex_row - 1] : NULL);
+                lineIndex_row ? &bor_job->own_installationPosition_elem[lineIndex_row - 1] : NULL,
+                hasStickerFields ? &bor_stickerFields_byte : NULL);
             if (bor_errorMessage_elem)
                 return bor_errorMessage_elem;
             if (!lineIndex_row && !configuration.hasCollector)
                 continue;
         }
+        /* Split columns before trimming the ID. Escaped custom IDs are already decoded
+           and must never be split on a literal tab. */
+        bool isClip = false;
+        char *bor_separator_byte = isStructuredManifest ? NULL : strchr(bor_manifestRow_byte, '\t');
+        if (bor_separator_byte)
+            bor_stickerFields_byte = bor_separator_byte + 1;
+        if (bor_stickerFields_byte) {
+            bor_errorMessage_elem = job_parse_stickerFields_bor_elem(bor_stickerFields_byte, configuration,
+                                                                     bor_separator_byte, &isClip);
+            if (bor_errorMessage_elem)
+                return bor_errorMessage_elem;
+            if (bor_stickerFields_byte[strspn(bor_stickerFields_byte, " \t\r")] &&
+                (isStructuredManifest || !*bor_separator_byte) && job_is_blankText(bor_manifestRow_byte))
+                return L"请输入设备 ID";
+        }
         bor_manifestRow_byte += strspn(bor_manifestRow_byte, " \t\r");
         lineLength_byte = strlen(bor_manifestRow_byte);
         while (lineLength_byte && strchr(" \t\r", bor_manifestRow_byte[lineLength_byte - 1]))
             bor_manifestRow_byte[--lineLength_byte] = 0;
+        if (job_is_blankText(bor_manifestRow_byte))
+            *bor_manifestRow_byte = 0;
         const char *bor_deviceType_byte;
         size_t codeIndex;
         if (configuration.labelMode == job_plateMode) {
@@ -242,27 +336,7 @@ const wchar_t *job_create_printJob_bor_elem(job_printJob *bor_job, job_configura
         if (configuration.labelMode == job_plateMode && job_is_dualFace(layoutIndex) &&
             !strncmp(bor_manifestRow_byte, "YT|GW|", 6))
             return L"请单独制作采集器贴纸";
-        /* The shape and optional specification describe the sticker, not its payload. */
-        char *bor_shapeSeparator_byte = strchr(bor_manifestRow_byte, '\t');
-        if (bor_shapeSeparator_byte && !isStructuredManifest) {
-            static const char *const bor_shapeName_elem[] = {"螺帽",   "垫片",     "L型垫片", "卡扣",  "套环",
-                                                             "绝缘塞", "柔性标签", "螺母",    "直垫片"};
-            const char *bor_shapeName_byte = bor_shapeSeparator_byte + 1;
-            size_t shapeName_byte = strcspn(bor_shapeName_byte, "\t");
-            for (size_t shapeIndex = 0; shapeIndex < sizeof bor_shapeName_elem / sizeof *bor_shapeName_elem;
-                 ++shapeIndex) {
-                const char *bor_shape_byte = bor_shapeName_elem[shapeIndex];
-                if (strlen(bor_shape_byte) != shapeName_byte ||
-                    memcmp(bor_shapeName_byte, bor_shape_byte, shapeName_byte))
-                    continue;
-                if (configuration.labelMode == job_plateMode && job_is_dualFace(layoutIndex) &&
-                    (layoutIndex == job_backLayout) != (!strcmp(bor_shape_byte, "柔性标签")))
-                    return L"请核对托盘面和传感器外形";
-                *bor_shapeSeparator_byte = 0;
-                bor_job->own_codeArray_elem[codeIndex].isClip = !strcmp(bor_shape_byte, "卡扣");
-                break;
-            }
-        }
+        bor_job->own_codeArray_elem[codeIndex].isClip = isClip;
         bor_job->own_codeArray_elem[codeIndex].manifestLine_row = lineIndex_row + 1;
         bor_errorMessage_elem =
             job_encode_deviceCode_bor_elem(bor_job->own_codeArray_elem + codeIndex, bor_manifestRow_byte,

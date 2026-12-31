@@ -109,6 +109,7 @@ typedef struct {
     bool hasCollector, hasEnhancedCorrection;
     const char *bor_cabinetModel_byte;
     const char *bor_extraPayload_byte;
+    bool isTabular;
 } job_configuration;
 
 typedef struct {
@@ -155,6 +156,7 @@ int encoding_initialize_encoder(void);
 void encoding_deinitialize_encoder(void);
 bool encoding_encode_matrixCode(unsigned char *bor_destinationBuffer_byte, const char *bor_codeText_byte,
                                 bool hasEnhancedCorrection, unsigned markerMode);
+bool job_is_blankText(const char *bor_text_byte);
 void job_release_printJob(job_printJob *bor_job);
 const wchar_t *job_create_printJob_bor_elem(job_printJob *bor_job, job_configuration configuration,
                                             char *bor_manifestText_byte);

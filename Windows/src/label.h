@@ -21,7 +21,8 @@ __declspec(dllexport) const wchar_t *label_create_cabinetJob_bor_elem(int labelM
                                                                       const char *bor_cabinetModel_byte);
 __declspec(dllexport) const wchar_t *label_create_payloadJob_bor_elem(
     int labelMode, int templateIndex, int deviceTypeIndex, int hasCollector, int hasEnhancedCorrection,
-    char *bor_manifestText_byte, const char *bor_cabinetModel_byte, const char *bor_extraPayload_byte);
+    char *bor_manifestText_byte, const char *bor_cabinetModel_byte, const char *bor_extraPayload_byte,
+    int isTabular);
 __declspec(dllexport) int label_get_slotCount_elem(int templateIndex);
 __declspec(dllexport) int label_get_codeCount_elem(void);
 __declspec(dllexport) int label_get_deviceSizeMask(void);

@@ -43,14 +43,14 @@ const wchar_t *label_create_cabinetJob_bor_elem(int labelMode, int templateIndex
                                                 const char *bor_cabinetModel_byte) {
     return label_create_payloadJob_bor_elem(labelMode, templateIndex, deviceTypeIndex, hasCollector,
                                             hasEnhancedCorrection, bor_manifestText_byte,
-                                            bor_cabinetModel_byte, NULL);
+                                            bor_cabinetModel_byte, NULL, false);
 }
 
 const wchar_t *label_create_payloadJob_bor_elem(int labelMode, int templateIndex, int deviceTypeIndex,
                                                 int hasCollector, int hasEnhancedCorrection,
                                                 char *bor_manifestText_byte,
                                                 const char *bor_cabinetModel_byte,
-                                                const char *bor_extraPayload_byte) {
+                                                const char *bor_extraPayload_byte, int isTabular) {
     graphics_release_page(&previewPage);
     job_release_printJob(&activeJob);
     if (!bor_manifestText_byte || (unsigned)labelMode > job_markerMode ||
@@ -63,7 +63,8 @@ const wchar_t *label_create_payloadJob_bor_elem(int labelMode, int templateIndex
                                        hasCollector && !job_is_secondPass(templateIndex),
                                        hasEnhancedCorrection,
                                        bor_cabinetModel_byte,
-                                       bor_extraPayload_byte};
+                                       bor_extraPayload_byte,
+                                       isTabular != 0};
     const wchar_t *bor_errorMessage_elem =
         job_create_printJob_bor_elem(&activeJob, configuration, bor_manifestText_byte);
     if (bor_errorMessage_elem)

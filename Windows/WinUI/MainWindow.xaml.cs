@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     private string plateTrayModel = "", platePayload = "";
     private Mode previousMode = Mode.Plate;
     private Mode CurrentMode => (Mode)Modes.Items.IndexOf(Modes.SelectedItem);
+    private FrameworkElement InputPanel => IsCustom ? CustomEditor : Editor;
     private TextBox Editor => CurrentMode == Mode.Plate ? TrayIds : DeviceIds;
 
     public MainWindow()
@@ -82,6 +83,7 @@ public sealed partial class MainWindow : Window
         Open.Click += async (_, _) => await OpenFile();
         Clear.Click += (_, _) =>
         {
+            InputPanel.Tag = null;
             if (CurrentMode == Mode.Plate) TrayModel.Text = Payload.Text = "";
             if (IsCustom) ResetCustom();
             else ReplaceText("");
@@ -208,7 +210,8 @@ public sealed partial class MainWindow : Window
             MarkSize.Text = $"{cut} × {cut} mm";
         }
         var error = Core.Build(CurrentMode, CurrentMode == Mode.Device ? 0 : Pattern, DeviceTypes.SelectedIndex,
-            IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device || Dual ? "" : Payload.Text);
+            IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device || Dual ? "" : Payload.Text,
+            CurrentMode != Mode.Marks && InputPanel.Tag is true);
         page = Math.Max(0, Math.Min(page, Core.label_get_pageCount_page() - 1));
         Render(error);
     }
@@ -261,12 +264,25 @@ public sealed partial class MainWindow : Window
             await Warning("无法打开 UTF-8 文本");
             return;
         }
-        bool saved = text.StartsWith(CustomHeader + "\n", StringComparison.Ordinal) ||
-            text.StartsWith(CustomHeader + "\r", StringComparison.Ordinal);
+        await ImportManifest(text, path);
+    }
+
+    private async Task ImportManifest(string text, string? path = null)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            await Warning("清单为空");
+            return;
+        }
+        var header = text.Split(new[] { '\r', '\n' }, 2)[0];
+        bool saved = header is CustomHeader or StickerHeader;
+        bool isTabular = !saved && path?.EndsWith(".tsv", StringComparison.OrdinalIgnoreCase) == true;
         var mode = saved ? Mode.Plate : CurrentMode == Mode.Marks ? Mode.Device : CurrentMode;
         int pattern = saved ? 8 : mode == Mode.Device ? 0 : Pattern;
-        string model = mode == Mode.Plate && pattern is not (9 or 10) ? Core.ModelFor(path) : "";
-        bool gateway = saved ? text.ReplaceLineEndings("\n").StartsWith(CustomHeader + "\nGW\t", StringComparison.Ordinal)
+        string model = path == null ? TrayModel.Text.Trim()
+            : mode == Mode.Plate && pattern is not (9 or 10) ? Core.ModelFor(path) : "";
+        string payload = path == null ? Payload.Text : "";
+        bool gateway = saved ? text.ReplaceLineEndings("\n").StartsWith(header + "\nGW\t", StringComparison.Ordinal)
             : IsCustom ? IncludeGateway : mode == Mode.Plate && !Dual && text.StartsWith("YT|GW|", StringComparison.Ordinal);
 
         if (IsCustom && !saved)
@@ -278,11 +294,11 @@ public sealed partial class MainWindow : Window
                 await Warning("请核对槽位顺序和清单列数");
                 return;
             }
-            text = CustomText(ids);
+            text = CustomText(ids, isTabular);
         }
 
         // The native builder replaces its current job even on failure.
-        var error = Core.Build(mode, pattern, DeviceTypes.SelectedIndex, gateway, Quality.IsOn, text, model, "");
+        var error = Core.Build(mode, pattern, DeviceTypes.SelectedIndex, gateway, Quality.IsOn, text, model, payload, isTabular);
         if (error != null || (mode == Mode.Plate && pattern == 8 && !LoadCustom(text)))
         {
             Rebuild();
@@ -290,7 +306,8 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (CurrentMode == Mode.Marks) Modes.SelectedItem = Modes.Items[(int)Mode.Device];
-        if (CurrentMode == Mode.Plate)
+        InputPanel.Tag = isTabular;
+        if (CurrentMode == Mode.Plate && path != null)
         {
             Payload.Text = "";
             TrayModel.Text = model;
