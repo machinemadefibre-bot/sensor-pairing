@@ -36,7 +36,7 @@ public sealed partial class MainWindow : Window
     private Plan SelectedPlan => plans[PointCounts.SelectedIndex];
     private int Pattern => SelectedPlan.Choices[SelectedPlan.Selected].Pattern;
     private bool Dual => Pattern is 9 or 10;
-    private bool IncludeGateway => !Dual && Gateway.IsChecked == true && Core.label_slots(Pattern) > 0;
+    private bool IncludeGateway => !Dual && Gateway.IsChecked == true && Core.label_get_slotCount_elem(Pattern) > 0;
     private int page;
     private string plateTrayModel = "", platePayload = "";
     private Mode previousMode = Mode.Plate;
@@ -50,11 +50,9 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Caption);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        Root.ActualThemeChanged += (_, _) => UpdateTitleTheme();
-        UpdateTitleTheme();
         SizeWindow();
-        Closed += (_, _) => { edits.Stop(); Core.label_end(); };
-        Environment.ExitCode = Core.label_start();
+        Closed += (_, _) => { edits.Stop(); Core.label_deinitialize_session(); };
+        Environment.ExitCode = Core.label_initialize_session();
         if (Environment.ExitCode != 0)
         {
             Tools.Visibility = Visibility.Collapsed;
@@ -88,8 +86,15 @@ public sealed partial class MainWindow : Window
             if (IsCustom) ResetCustom();
             else ReplaceText("");
         };
-        Root.DragOver += DragOver;
-        Root.Drop += Drop;
+        Root.AddHandler(UIElement.DragEnterEvent, new DragEventHandler(DragOver), true);
+        Root.AddHandler(UIElement.DragOverEvent, new DragEventHandler(DragOver), true);
+        Root.AddHandler(UIElement.DragLeaveEvent, new DragEventHandler(DragLeave), true);
+        Root.AddHandler(UIElement.DropEvent, new DragEventHandler(Drop), true);
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+                DropHint.Visibility = Visibility.Collapsed;
+        };
         Previous.Click += (_, _) => TurnPage(-1);
         Next.Click += (_, _) => TurnPage(1);
         Pdf.Click += async (_, _) => await ExportFile(Format.PDF);
@@ -118,15 +123,6 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
-
-    private void UpdateTitleTheme()
-    {
-        var title = AppWindow.TitleBar;
-        bool dark = Root.ActualTheme == ElementTheme.Dark;
-        title.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
-        title.ButtonForegroundColor = title.ButtonInactiveForegroundColor =
-            dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
-    }
 
     private void SizeWindow()
     {
@@ -168,7 +164,7 @@ public sealed partial class MainWindow : Window
         DeviceHeading.Visibility = Show(!IsCustom);
         TrayInput.Visibility = Show(CurrentMode == Mode.Plate && !IsCustom);
         CustomRows.Children[0].Visibility = Show(IncludeGateway);
-        int count = Core.label_slots(Pattern);
+        int count = Core.label_get_slotCount_elem(Pattern);
         Gateway.Visibility = Show(CurrentMode == Mode.Plate && !Dual && count > 0);
         TrayModelFields.Visibility = Show(CurrentMode != Mode.Device && !Dual);
         var slots = new List<string>();
@@ -206,18 +202,14 @@ public sealed partial class MainWindow : Window
         edits.Stop();
         string input = CurrentMode == Mode.Marks ? "" : IsCustom ? CustomText() : Editor.Text;
         string trayModel = CurrentMode == Mode.Device || Dual ? "" : TrayModel.Text.Trim();
-        int kind = CurrentMode == Mode.Marks ? (trayModel.Length > 0 ? 2 : 1) : 0;
-        int ink = Core.label_dimensions(kind, out int edge, out int cut);
-        MarkSize.Text = $"{cut} × {cut} mm";
-        SizeText.Text = $"{ink} × {ink} mm · 边距 {edge} mm";
+        if (CurrentMode == Mode.Marks)
+        {
+            Core.label_get_symbolWidth_mm(trayModel.Length > 0 ? 2 : 1, out _, out int cut);
+            MarkSize.Text = $"{cut} × {cut} mm";
+        }
         var error = Core.Build(CurrentMode, CurrentMode == Mode.Device ? 0 : Pattern, DeviceTypes.SelectedIndex,
             IncludeGateway, Quality.IsOn, input, trayModel, CurrentMode == Mode.Device || Dual ? "" : Payload.Text);
-        if (error == null && Core.label_device_sizes() is int sizes && sizes >= 2)
-        {
-            MarkSize.Text = sizes == 2 ? "10 × 10 mm" : "10 / 14 mm";
-            SizeText.Text = sizes == 2 ? "7 × 7 mm · 边距 1.5 mm" : "7 / 10 mm · 边距 1.5 / 2 mm";
-        }
-        page = Math.Max(0, Math.Min(page, Core.label_pages() - 1));
+        page = Math.Max(0, Math.Min(page, Core.label_get_pageCount_page() - 1));
         Render(error);
     }
 
@@ -225,7 +217,7 @@ public sealed partial class MainWindow : Window
     {
         if (edits.IsEnabled) Rebuild();
         int next = page + delta;
-        if (next < 0 || next >= Core.label_pages()) return;
+        if (next < 0 || next >= Core.label_get_pageCount_page()) return;
         page = next;
         Render(null);
     }
@@ -233,14 +225,14 @@ public sealed partial class MainWindow : Window
     private void Render(string? error)
     {
         bool sheet = CurrentMode == Mode.Plate && Views.SelectedItem == Views.Items[0];
-        bool hasStickers = Core.label_sticker_count() > 0;
+        bool hasStickers = Core.label_get_stickerCount_elem() > 0;
         bool empty = error == null && sheet && !hasStickers;
         Preview.Source = error == null && !empty ? Core.Preview(page, sheet) : null;
         bool valid = Preview.Source != null || empty;
         Message.Text = valid ? "" : error ?? "预览失败";
         Png.IsEnabled = valid;
         Pdf.IsEnabled = Svg.IsEnabled = valid && hasStickers;
-        int pages = Core.label_pages();
+        int pages = Core.label_get_pageCount_page();
         Pager.Visibility = Show(valid && pages > 1);
         Previous.IsEnabled = page > 0;
         Next.IsEnabled = page + 1 < pages;
@@ -271,36 +263,103 @@ public sealed partial class MainWindow : Window
         }
         bool saved = text.StartsWith(CustomHeader + "\n", StringComparison.Ordinal) ||
             text.StartsWith(CustomHeader + "\r", StringComparison.Ordinal);
-        if (saved || IsCustom)
+        var mode = saved ? Mode.Plate : CurrentMode == Mode.Marks ? Mode.Device : CurrentMode;
+        int pattern = saved ? 8 : mode == Mode.Device ? 0 : Pattern;
+        string model = mode == Mode.Plate && pattern is not (9 or 10) ? Core.ModelFor(path) : "";
+        bool gateway = saved ? text.ReplaceLineEndings("\n").StartsWith(CustomHeader + "\nGW\t", StringComparison.Ordinal)
+            : IsCustom ? IncludeGateway : mode == Mode.Plate && !Dual && text.StartsWith("YT|GW|", StringComparison.Ordinal);
+
+        if (IsCustom && !saved)
         {
-            if (!LoadCustom(text, saved))
+            var ids = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+            int start = gateway ? 0 : 1;
+            if (ids.Length > rows.Count - start)
             {
                 await Warning("请核对槽位顺序和清单列数");
                 return;
             }
+            text = CustomText(ids);
+        }
+
+        // The native builder replaces its current job even on failure.
+        var error = Core.Build(mode, pattern, DeviceTypes.SelectedIndex, gateway, Quality.IsOn, text, model, "");
+        if (error != null || (mode == Mode.Plate && pattern == 8 && !LoadCustom(text)))
+        {
+            Rebuild();
+            await Warning(error ?? "请核对槽位顺序和清单列数");
+            return;
         }
         if (CurrentMode == Mode.Marks) Modes.SelectedItem = Modes.Items[(int)Mode.Device];
         if (CurrentMode == Mode.Plate)
         {
             Payload.Text = "";
-            TrayModel.Text = Core.ModelFor(path);
-            if (!IsCustom) Gateway.IsChecked = text.StartsWith("YT|GW|", StringComparison.Ordinal);
+            TrayModel.Text = model;
+            if (!IsCustom && !Dual) Gateway.IsChecked = gateway;
         }
         if (IsCustom) Rebuild();
         else ReplaceText(text);
     }
 
-    private static void DragOver(object sender, DragEventArgs args)
+    private void DragOver(object sender, DragEventArgs args)
     {
-        if (args.DataView.Contains(StandardDataFormats.StorageItems))
-            args.AcceptedOperation = DataPackageOperation.Copy;
+        if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        args.Handled = true;
+        args.AcceptedOperation = DataPackageOperation.Copy;
+        var point = args.GetPosition(Tools);
+        DropHint.Visibility = Show(point.X >= 0 && point.X < Tools.ActualWidth &&
+                                   point.Y >= 0 && point.Y < Tools.ActualHeight);
     }
+
+    private void DragLeave(object sender, DragEventArgs args) => DropHint.Visibility = Visibility.Collapsed;
 
     private async void Drop(object sender, DragEventArgs args)
     {
+        DropHint.Visibility = Visibility.Collapsed;
         if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        var files = await args.DataView.GetStorageItemsAsync();
-        if (files.Count > 0) await Import(files[0].Path);
+        args.Handled = true;
+        args.AcceptedOperation = DataPackageOperation.Copy;
+        var deferral = args.GetDeferral();
+        string? path = null;
+        int count = 0;
+        try
+        {
+            var files = await args.DataView.GetStorageItemsAsync();
+            count = files.Count;
+            foreach (var item in files)
+            {
+                if (item is Windows.Storage.StorageFile file && !string.IsNullOrEmpty(file.Path))
+                {
+                    path = file.Path;
+                    break;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // The drag source can disappear or revoke access before the transfer finishes.
+            args.AcceptedOperation = DataPackageOperation.None;
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+        if (path == null)
+        {
+            await Warning("无法打开 UTF-8 文本");
+            return;
+        }
+        if (count > 1)
+        {
+            var choice = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                Content = $"已选 {count} 项，导入「{System.IO.Path.GetFileName(path)}」？",
+                PrimaryButtonText = "导入",
+                CloseButtonText = "取消"
+            };
+            if (await choice.ShowAsync() != ContentDialogResult.Primary) return;
+        }
+        await Import(path);
     }
 
     private async Task ExportFile(Format format)
@@ -312,9 +371,9 @@ public sealed partial class MainWindow : Window
             await Save(format, page);
             return;
         }
-        int size = Core.label_page_size();
+        int size = Core.label_get_pageCapacity_elem();
         int first = page * size;
-        int count = Math.Min(size, Core.label_count() - first);
+        int count = Math.Min(size, Core.label_get_codeCount_elem() - first);
         if (count == 1)
         {
             await Save(format, first);
@@ -343,7 +402,7 @@ public sealed partial class MainWindow : Window
         };
         var file = await picker.PickSaveFileAsync();
         if (file == null) return;
-        int result = Core.label_save(file.Path, format, index);
+        int result = Core.label_write_image(file.Path, format, index);
         if (result != 1) await Warning(result < 0 ? "请核对文件后缀" : "未能写入文件");
     }
 

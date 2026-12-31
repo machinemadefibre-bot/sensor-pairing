@@ -6,50 +6,6 @@
           Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
         <Grid.Resources>
             <ResourceDictionary>
-                <ResourceDictionary.ThemeDictionaries>
-                    <ResourceDictionary x:Key="Light">
-                        <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#107552" />
-                        <SolidColorBrush x:Key="AccentButtonBackground" Color="#107552" />
-                        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#0B6344" />
-                        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#095439" />
-                        <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOn" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOnPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOnPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
-                        <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
-                        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
-                    </ResourceDictionary>
-                    <ResourceDictionary x:Key="Dark">
-                        <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#69D8A8" />
-                        <SolidColorBrush x:Key="AccentButtonBackground" Color="#69D8A8" />
-                        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#89E5BE" />
-                        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#57BE90" />
-                        <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOn" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="AccentButtonBackground"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOnPointerOver" ResourceKey="AccentButtonBackgroundPointerOver"/>
-                        <StaticResource x:Key="ToggleSwitchStrokeOnPressed" ResourceKey="AccentButtonBackgroundPressed"/>
-                        <SolidColorBrush x:Key="AccentButtonForeground" Color="#062A1D" />
-                        <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#062A1D" />
-                        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#062A1D" />
-                    </ResourceDictionary>
-                </ResourceDictionary.ThemeDictionaries>
                 <Style TargetType="SelectorBarItem">
                     <Setter Property="FontSize" Value="15"/>
                     <Setter Property="Padding" Value="20,8,20,6"/>
@@ -87,7 +43,7 @@
                 <ColumnDefinition Width="2*" MinWidth="368" MaxWidth="420"/>
                 <ColumnDefinition Width="3.5*"/>
             </Grid.ColumnDefinitions>
-            <Grid x:Name="Tools" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10"
+            <Grid x:Name="Tools" AllowDrop="True" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10"
                   Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="22,22,22,20"
                   BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
                 <Grid x:Name="TemplateFields" ColumnDefinitions="104,*" ColumnSpacing="8">
@@ -167,12 +123,18 @@
                     <TextBlock Grid.Row="2" Text="└   BL   左下" VerticalAlignment="Center"/>
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="┘   BR   右下" VerticalAlignment="Center"/>
                 </Grid>
-                <Grid Grid.Row="3" ColumnDefinitions="Auto,*">
-                    <ToggleSwitch x:Name="Quality" MinWidth="0" MinHeight="42" FontSize="16"
-                                  OffContent="基础" OnContent="增强" AutomationProperties.Name="纠错"/>
-                    <TextBlock x:Name="SizeText" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13"/>
-                </Grid>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" MinHeight="42" Spacing="12">
+                    <TextBlock Text="二维码冗余" TextLineBounds="Tight" VerticalAlignment="Center" FontSize="16"/>
+                    <ToggleSwitch x:Name="Quality" MinWidth="0" MinHeight="0" VerticalAlignment="Center"
+                                  VerticalContentAlignment="Center" AutomationProperties.Name="二维码冗余">
+                        <ToggleSwitch.OffContent>
+                            <TextBlock Text="基础" TextLineBounds="Tight" FontSize="16"/>
+                        </ToggleSwitch.OffContent>
+                        <ToggleSwitch.OnContent>
+                            <TextBlock Text="增强" TextLineBounds="Tight" FontSize="16"/>
+                        </ToggleSwitch.OnContent>
+                    </ToggleSwitch>
+                </StackPanel>
                 <Grid Grid.Row="4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2*"/>
@@ -192,6 +154,8 @@
                     <Button x:Name="Svg" Grid.Column="2" Margin="8,0,0,0" Content="SVG" Width="70" Height="44" Visibility="Collapsed"/>
                 </Grid>
             </Grid>
+            <Border x:Name="DropHint" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2"
+                    IsHitTestVisible="False" Visibility="Collapsed"/>
             <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Padding="28,16,28,24">
                 <SelectorBar x:Name="Views" HorizontalAlignment="Center" Margin="0,0,0,16" AutomationProperties.Name="预览内容">
                     <SelectorBarItem Text="贴纸" IsSelected="True"/>

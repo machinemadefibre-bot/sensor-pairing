@@ -7,7 +7,7 @@ The detector folds frozen batch normalization and scale into the first convoluti
 The super-resolution nearest-neighbor path uses the four original unit weights implicitly.
 */
 #pragma once
-static const float internal_wechatSuperResolution_anyThread_owned_float_array288Const_input_initialWeight_x[288] = {
+static const float weChatSuperResolution_own_initialWeight[288] = {
     -0.246184602f, -0.166311845f, 0.0181577876f, -0.163455844f, -0.0937921107f, 0.158108205f, -0.132882208f, -0.0815562606f,
     -0.273112983f, 0.0637495667f, 0.0421918333f, 0.367294878f, 0.258784413f, -0.540086269f, -0.103862822f, 0.0237606987f,
     -0.34797442f, -1.4700774f, -0.0718109757f, -0.0122072697f, 0.877058625f, -0.446574301f, 0.0676655918f, -0.0644980744f,
@@ -45,13 +45,13 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array288
     0.153372929f, -3.14297819f, 0.0769645646f, 0.0804071873f, -0.0835334212f, 0.149170071f, -0.32075873f, -0.163655341f,
     0.0831772089f, -0.177046537f, -0.000776082277f, 0.0751540139f, -0.0621209852f, 0.0862569883f, -0.0549124405f, 0.107083634f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_initialBias_x[32] = {
+static const float weChatSuperResolution_own_initialBias[32] = {
     0.56169349f, 0.17998217f, 0.293191344f, 0.579210997f, 0.447719395f, 0.848957002f, 0.628232419f, -0.0921573341f,
     0.509574592f, -0.0708404928f, 0.423895448f, 0.550703287f, 0.00718118297f, 0.0148320673f, -0.359443158f, 0.358549803f,
     -0.0121700251f, -0.0012264495f, -0.00969666056f, -0.363276482f, 0.009233349f, 0.400835454f, 0.115207121f, 0.382506758f,
     0.937106252f, -0.106522098f, 0.000455323228f, 0.683118999f, 0.410940826f, -0.614983022f, 0.144549206f, 0.354458421f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array256Const_input_firstReductionWeight_x[256] = {
+static const float weChatSuperResolution_own_firstReductionWeight[256] = {
     -0.243419066f, 0.119280182f, 0.436141014f, 0.692573965f, 0.069976151f, -0.135715768f, 0.243376657f, -0.0319206379f,
     0.368373036f, 0.0281007849f, 0.141619623f, 0.0486430265f, -0.0521142296f, 0.290508598f, -0.0527707897f, 0.138864785f,
     -0.485504836f, 0.739794195f, 0.200348184f, -0.254437774f, 0.19394888f, 0.070724234f, 0.0348874032f, 0.028790541f,
@@ -85,10 +85,10 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array256
     0.59743315f, -0.615881443f, -0.599367023f, -0.00172934053f, 0.313915044f, -8.10145284e-05f, 0.165042832f, -0.256036222f,
     0.118267342f, -0.0260807872f, -0.158404097f, 0.00975077134f, 0.0586521365f, 0.194804356f, -0.482216984f, -0.216746032f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array8Const_input_firstReductionBias_x[8] = {
+static const float weChatSuperResolution_own_firstReductionBias[8] = {
     0.740528941f, 0.514925897f, 0.1590029f, -0.559601188f, -0.104720742f, 0.0472381003f, 0.687085748f, -0.366345108f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array72Const_input_firstSpatialWeight_x[72] = {
+static const float weChatSuperResolution_own_firstSpatialWeight[72] = {
     0.00508969277f, 0.177569732f, 0.257882118f, -0.0461869799f, 0.193651825f, -0.0752268061f, -0.0848584548f, 0.1324552f,
     -0.0407729931f, 0.00707986392f, -0.341274291f, 0.14066352f, 0.324332207f, 0.56592828f, 0.492040604f, -0.272515237f,
     -0.0819287896f, -0.0459862947f, -0.919000447f, -0.0258170106f, 0.192665473f, -0.0611538142f, 0.0877288952f, -0.0184878279f,
@@ -99,10 +99,10 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array72C
     0.134928942f, 0.0120515116f, 0.739963472f, 0.814563513f, 0.433091253f, -0.140256315f, 0.0798938572f, -0.201476887f,
     0.174344152f, -0.0287844334f, -0.217359215f, 0.0380468257f, 0.14007172f, 0.062602818f, 0.0103646088f, -0.0867158547f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array8Const_input_firstSpatialBias_x[8] = {
+static const float weChatSuperResolution_own_firstSpatialBias[8] = {
     0.124917522f, -0.0790598392f, -1.71593225f, 0.00880631804f, 0.312469244f, 0.0828100592f, 0.425398439f, 0.520273566f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array256Const_input_firstExpansionWeight_x[256] = {
+static const float weChatSuperResolution_own_firstExpansionWeight[256] = {
     0.0629201978f, -0.601370454f, -0.302469522f, -0.0853272602f, -0.351879776f, -3.29326322e-05f, 0.0118778599f, 0.816658318f,
     -0.214615107f, -0.178414688f, -0.12525852f, 0.741876662f, 0.331373751f, -0.0997248888f, -0.189954072f, 0.0804437399f,
     -0.0511857346f, 0.104004249f, -0.562531173f, 0.0689848363f, 0.448316932f, 0.142291278f, 0.213717729f, -0.0302958954f,
@@ -136,13 +136,13 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array256
     0.0956084058f, 0.208238557f, 0.250963062f, 0.355712861f, 0.40746215f, -3.00191678e-05f, 0.168175951f, 0.295753032f,
     0.215983391f, -0.086476624f, -0.490785778f, -0.869628966f, -0.0815493688f, 0.137470573f, -0.212536648f, 0.65274781f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_firstExpansionBias_x[32] = {
+static const float weChatSuperResolution_own_firstExpansionBias[32] = {
     -0.253709018f, 0.0252585523f, 0.303452522f, -0.441014796f, -0.189509436f, -0.36648795f, -0.252329409f, -0.0918903053f,
     0.451900512f, -0.323803365f, 0.602657318f, 0.214819774f, -0.58150959f, 0.27530089f, 0.441911072f, 0.443212599f,
     -0.490302265f, 0.318971813f, 0.521813929f, 0.301085055f, -0.558786154f, -0.852750719f, -0.569163084f, 0.000216641594f,
     0.202310324f, 0.244217947f, -0.622965157f, 0.0538510419f, 0.173167065f, 0.415174246f, 0.464701444f, 0.558201671f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array512Const_input_secondReductionWeight_x[512] = {
+static const float weChatSuperResolution_own_secondReductionWeight[512] = {
     0.0173268467f, 0.317267209f, -0.293588579f, 0.367154151f, 0.136080652f, -0.0335611328f, -0.068852134f, 0.0634415969f,
     0.214496329f, -0.0278272107f, 0.0537472107f, 0.376071721f, 0.00202341774f, -0.103499889f, -0.0205415618f, -0.0442600064f,
     -0.00150217453f, -0.322998166f, -0.0954019949f, -0.439867705f, 0.000148742678f, 0.0243511721f, 0.0397331901f, -0.190134749f,
@@ -208,10 +208,10 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array512
     0.628335059f, -0.617866635f, 0.091656141f, 0.742366433f, -0.132840797f, 0.297799319f, 0.729910135f, 0.107548453f,
     -0.568104625f, -0.15219976f, 0.343372077f, -0.720807254f, 0.159120947f, -0.218293548f, 0.210695341f, 0.8737216f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array8Const_input_secondReductionBias_x[8] = {
+static const float weChatSuperResolution_own_secondReductionBias[8] = {
     -0.24112688f, -0.0427613035f, -1.44609712e-05f, -0.238012522f, 0.284645349f, 0.436282098f, 0.15113315f, 0.504544318f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array72Const_input_secondSpatialWeight_x[72] = {
+static const float weChatSuperResolution_own_secondSpatialWeight[72] = {
     0.261363298f, 0.144055441f, -0.0373927914f, 0.57481724f, 0.254220426f, -0.0747176185f, 0.0421834923f, 0.318417996f,
     0.0741489157f, 0.474632621f, -0.0557740331f, -0.158834025f, 0.125491872f, 0.0908550397f, 0.36398527f, -0.276959121f,
     0.016338205f, -0.0597446859f, 0.115196683f, -0.0863704458f, -0.025033148f, -0.0905864015f, 0.00882938039f, 0.0466018394f,
@@ -222,10 +222,10 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array72C
     -0.00623989198f, 0.360742867f, 0.000109237772f, 0.23530896f, 0.0182680152f, -0.128136456f, 0.74788481f, 0.048966866f,
     -0.0191232581f, 0.0259416997f, -0.0344869792f, -0.155657351f, 0.0232343525f, -0.0211214945f, -0.121931948f, 0.0740178302f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array8Const_input_secondSpatialBias_x[8] = {
+static const float weChatSuperResolution_own_secondSpatialBias[8] = {
     0.232023552f, 0.35292539f, -0.0164730009f, -0.240747899f, 0.00231862417f, 0.209176555f, 0.288358927f, 0.478322804f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array256Const_input_secondExpansionWeight_x[256] = {
+static const float weChatSuperResolution_own_secondExpansionWeight[256] = {
     0.183386579f, 0.253035754f, -0.696195722f, 0.300353676f, -0.187613487f, -0.281256676f, 0.313176244f, -0.48732546f,
     0.135656908f, 0.0146986758f, -0.90212065f, 0.462421715f, -0.1622511f, -0.379797518f, -0.201683566f, 0.152006671f,
     -0.0150730833f, 0.355981886f, 0.131681412f, -0.328433365f, -0.480334967f, -0.251462549f, -0.655719936f, 0.199841693f,
@@ -259,13 +259,13 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array256
     0.0437608026f, -0.312050462f, -0.11578846f, 0.0350098684f, 0.222547665f, 0.234719083f, 0.0915938094f, 0.623187184f,
     0.370783001f, 0.11343769f, 0.554330111f, -0.0754803494f, 0.482868791f, 0.0228514988f, -0.228106394f, 0.392677009f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_secondExpansionBias_x[32] = {
+static const float weChatSuperResolution_own_secondExpansionBias[32] = {
     -0.433153182f, 0.552688301f, 0.491740197f, 0.258036464f, -0.550411463f, 0.26661104f, 0.352156401f, -0.208382621f,
     -0.0867838487f, 0.18105793f, 0.718574703f, -0.152063295f, -0.378831685f, 0.455408692f, 0.26592055f, 0.0208251923f,
     -0.183098748f, 0.533293724f, 0.437393606f, -0.792918444f, 0.476456046f, -0.4360888f, -0.285961479f, 0.246203423f,
     0.0834643468f, -0.22496967f, 0.340328574f, -0.0748594627f, 0.102037072f, -0.403539747f, 0.278047681f, 0.0653639659f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array3072Const_input_projectionWeight_x[3072] = {
+static const float weChatSuperResolution_own_projectionWeight[3072] = {
     -0.0964248776f, 0.058647044f, 0.184925899f, -0.241819531f, -0.0120703327f, -0.148791403f, -0.11786221f, -0.476703256f,
     0.223134249f, -0.128229052f, -0.0330295376f, 0.153554767f, -0.0168984123f, 0.128749743f, -0.0570770353f, 0.128399521f,
     -0.0764800608f, 0.120305076f, -0.190027997f, 0.0772853047f, -0.00719921524f, 0.0102356048f, -0.0659807324f, -0.0638967901f,
@@ -651,13 +651,13 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array307
     -0.403423905f, -1.02892184f, -0.569545031f, 0.21682851f, 0.124606274f, -0.013909081f, -0.359043598f, -0.280094236f,
     0.536698997f, -0.641435146f, -0.308251888f, -0.263168693f, -0.699166238f, -0.46986419f, -0.415095359f, 0.924599767f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_projectionBias_x[32] = {
+static const float weChatSuperResolution_own_projectionBias[32] = {
     -0.142801657f, 0.22008343f, -0.0241374839f, 0.253406614f, -0.00816840865f, 0.0107776066f, -0.13944751f, -0.145830467f,
     0.207670555f, -0.172089577f, 0.0356648341f, 0.101140127f, 0.00521209138f, 0.0957796872f, 0.0598680824f, 0.555177987f,
     0.0682275891f, -0.0923101753f, -0.307123035f, 0.12310522f, -0.103903167f, 0.0354976207f, 0.155285344f, 0.056237679f,
     0.0559912883f, 0.220427603f, -0.0438701846f, 0.16235511f, 0.00115941372f, 0.14803721f, 0.202400431f, -0.059896037f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array288Const_input_upsamplingWeight_x[288] = {
+static const float weChatSuperResolution_own_upsamplingWeight[288] = {
     0.088955678f, 0.00962710381f, -0.106804222f, 0.235466018f, 0.0746160373f, 0.215272337f, 0.285913706f, 0.0219027102f,
     -0.370373398f, -0.294261336f, 0.0431959331f, -0.778096974f, -0.0464226641f, 0.086200431f, -0.326696008f, -0.479031324f,
     0.230291575f, -0.0298854336f, 0.150159881f, 0.17657356f, -0.0363119617f, -0.0701762736f, -0.0477429144f, -0.150363073f,
@@ -695,18 +695,18 @@ static const float internal_wechatSuperResolution_anyThread_owned_float_array288
     -0.0166784283f, 0.195299745f, -0.467273265f, -0.1492365f, 0.71830976f, -0.206632778f, -0.147463635f, -0.131118119f,
     -0.488796204f, 0.0129616586f, -0.172009513f, -0.254041761f, -0.863417149f, 0.270165831f, 0.51549834f, 0.0615388229f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_upsamplingBias_x[32] = {
+static const float weChatSuperResolution_own_upsamplingBias[32] = {
     0.340662956f, 0.00618560752f, 0.000880561187f, 0.0718359053f, -0.000365435088f, -0.00518506672f, 0.15286991f, -0.0194540806f,
     0.256792188f, -0.0358823724f, 0.255157471f, 0.00307393889f, -0.0336559229f, 0.143510267f, 0.308382869f, -0.0344042592f,
     -0.124836326f, 0.184928998f, 0.0479355194f, 0.202193454f, -0.05481828f, 0.20825097f, 0.345756173f, 0.0115365312f,
     0.000451872067f, -0.0917290449f, 0.380342424f, 0.192548305f, -0.0350915305f, 0.178845957f, -0.028161604f, 0.145319492f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array32Const_input_reconstructionWeight_x[32] = {
+static const float weChatSuperResolution_own_reconstructionWeight[32] = {
     -0.354876459f, -0.0737382472f, 0.442208409f, -0.369172901f, 0.39080745f, -0.44726935f, 0.383518636f, -0.642440259f,
     0.470788419f, -0.256711632f, 0.450392634f, 0.463908374f, -0.398386031f, -0.317955703f, 0.438688338f, -0.734519362f,
     0.297480494f, 0.326655328f, 0.212126002f, -0.290400922f, 0.298097342f, 0.294126749f, -0.394683212f, 0.267523289f,
     0.232419819f, -0.77098f, 0.419295907f, 0.401961952f, -0.831543326f, -0.256352007f, 0.477687418f, 0.289085656f,
 };
-static const float internal_wechatSuperResolution_anyThread_owned_float_array1Const_input_reconstructionBias_x[1] = {
+static const float weChatSuperResolution_own_reconstructionBias[1] = {
     -0.19581835f,
 };

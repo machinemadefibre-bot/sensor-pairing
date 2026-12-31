@@ -4,121 +4,217 @@
    A fit uses the prior matrix and at most four markers plus twenty-four
    physical slots, each (world x,y,r, observed u,v). Both operations
    overwrite the first matrix only on success. No pointer escapes. */
-static double int_registration_wrk_own_dbl_arr149_stat_observation_x[149];
+static double wrk_own_observationBuffer[149];
 
-double *external_registration_workerThread_borrowed_double_functionPtr_result_acquireObservation_x(void) {
-    return int_registration_wrk_own_dbl_arr149_stat_observation_x;
+double *registration_wrk_get_observation_bor(void) {
+    return wrk_own_observationBuffer;
 }
 
-static int int_registration_wrk_validate_matrix_x_x_int_x(const double *prm_registration_wrk_bor_dbl_ptrC_in_matrix_x) {
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<9;loc_registration_wrk_x_int_val_idx_position_elem++) if (!isfinite(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x[loc_registration_wrk_x_int_val_idx_position_elem])) return 0;
+static int wrk_validate_matrix(const double *bor_matrix) {
+    for (int positionIndex_elem = 0; positionIndex_elem < 9; positionIndex_elem++)
+        if (!isfinite(bor_matrix[positionIndex_elem]))
+            return 0;
     return 1;
 }
 
 /* Raw NV21 pixels. Both poses must belong to one sensor stream.
    K R(to) R(from)^T K^-1, with no display rotation or mirroring. */
-int external_registration_workerThread_x_int_function_flag_composeRotation_x(double prm_registration_wrk_x_dbl_val_in_width_px,double prm_registration_wrk_x_dbl_val_in_height_px,double prm_registration_wrk_x_dbl_val_in_focalLength_px) {
-    double loc_registration_wrk_own_dbl_arr9_res_matrix_x[9]={0};
-    double loc_registration_wrk_x_dbl_val_stat_centerHorizontal_px=prm_registration_wrk_x_dbl_val_in_width_px*.5,loc_registration_wrk_x_dbl_val_stat_centerVertical_px=prm_registration_wrk_x_dbl_val_in_height_px*.5;
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<3;loc_registration_wrk_x_int_val_idx_position_elem++) {
-        double *loc_registration_wrk_bor_dbl_ptr_stat_row_x=loc_registration_wrk_own_dbl_arr9_res_matrix_x+3*loc_registration_wrk_x_int_val_idx_position_elem;
-        for (int loc_registration_wrk_x_int_val_idx_column_elem=0;loc_registration_wrk_x_int_val_idx_column_elem<3;loc_registration_wrk_x_int_val_idx_column_elem++)
-            for (int loc_registration_wrk_x_int_val_idx_component_elem=0;loc_registration_wrk_x_int_val_idx_component_elem<3;loc_registration_wrk_x_int_val_idx_component_elem++) loc_registration_wrk_bor_dbl_ptr_stat_row_x[loc_registration_wrk_x_int_val_idx_column_elem]+=int_registration_wrk_own_dbl_arr149_stat_observation_x[9+3*loc_registration_wrk_x_int_val_idx_position_elem+loc_registration_wrk_x_int_val_idx_component_elem]*int_registration_wrk_own_dbl_arr149_stat_observation_x[3*loc_registration_wrk_x_int_val_idx_column_elem+loc_registration_wrk_x_int_val_idx_component_elem];
-        loc_registration_wrk_bor_dbl_ptr_stat_row_x[0]/=prm_registration_wrk_x_dbl_val_in_focalLength_px;
-        loc_registration_wrk_bor_dbl_ptr_stat_row_x[1]/=prm_registration_wrk_x_dbl_val_in_focalLength_px;
-        loc_registration_wrk_bor_dbl_ptr_stat_row_x[2]-=loc_registration_wrk_bor_dbl_ptr_stat_row_x[0]*loc_registration_wrk_x_dbl_val_stat_centerHorizontal_px+loc_registration_wrk_bor_dbl_ptr_stat_row_x[1]*loc_registration_wrk_x_dbl_val_stat_centerVertical_px;
+int registration_wrk_compose_rotation(double width_px, double height_px, double focalLength_px) {
+    double own_matrix[9] = {0};
+    double centerHorizontal_px = width_px * .5, centerVertical_px = height_px * .5;
+    for (int positionIndex_elem = 0; positionIndex_elem < 3; positionIndex_elem++) {
+        double *bor_row = own_matrix + 3 * positionIndex_elem;
+        for (int columnIndex_elem = 0; columnIndex_elem < 3; columnIndex_elem++)
+            for (int componentIndex_elem = 0; componentIndex_elem < 3; componentIndex_elem++)
+                bor_row[columnIndex_elem] +=
+                    wrk_own_observationBuffer[9 + 3 * positionIndex_elem + componentIndex_elem] *
+                    wrk_own_observationBuffer[3 * columnIndex_elem + componentIndex_elem];
+        bor_row[0] /= focalLength_px;
+        bor_row[1] /= focalLength_px;
+        bor_row[2] -= bor_row[0] * centerHorizontal_px + bor_row[1] * centerVertical_px;
     }
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<3;loc_registration_wrk_x_int_val_idx_position_elem++) {
-        loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_position_elem]=prm_registration_wrk_x_dbl_val_in_focalLength_px*loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_position_elem]+loc_registration_wrk_x_dbl_val_stat_centerHorizontal_px*loc_registration_wrk_own_dbl_arr9_res_matrix_x[6+loc_registration_wrk_x_int_val_idx_position_elem];
-        loc_registration_wrk_own_dbl_arr9_res_matrix_x[3+loc_registration_wrk_x_int_val_idx_position_elem]=prm_registration_wrk_x_dbl_val_in_focalLength_px*loc_registration_wrk_own_dbl_arr9_res_matrix_x[3+loc_registration_wrk_x_int_val_idx_position_elem]+loc_registration_wrk_x_dbl_val_stat_centerVertical_px*loc_registration_wrk_own_dbl_arr9_res_matrix_x[6+loc_registration_wrk_x_int_val_idx_position_elem];
+    for (int positionIndex_elem = 0; positionIndex_elem < 3; positionIndex_elem++) {
+        own_matrix[positionIndex_elem] = focalLength_px * own_matrix[positionIndex_elem] +
+                                         centerHorizontal_px * own_matrix[6 + positionIndex_elem];
+        own_matrix[3 + positionIndex_elem] = focalLength_px * own_matrix[3 + positionIndex_elem] +
+                                             centerVertical_px * own_matrix[6 + positionIndex_elem];
     }
-    if (!int_registration_wrk_validate_matrix_x_x_int_x(loc_registration_wrk_own_dbl_arr9_res_matrix_x)) return 0;
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<9;loc_registration_wrk_x_int_val_idx_position_elem++) int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_position_elem]=loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_position_elem];
+    if (!wrk_validate_matrix(own_matrix))
+        return 0;
+    for (int positionIndex_elem = 0; positionIndex_elem < 9; positionIndex_elem++)
+        wrk_own_observationBuffer[positionIndex_elem] = own_matrix[positionIndex_elem];
     return 1;
 }
 
-typedef struct { double fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px,fld_registration_wrk_x_dbl_val_stat_previousVertical_px,fld_registration_wrk_x_dbl_val_stat_currentHorizontal_px,fld_registration_wrk_x_dbl_val_stat_currentVertical_px,fld_registration_wrk_x_dbl_val_stat_radius_px; } file_registration_any_x_recPoint_val_als_point_x;
-typedef struct { double fld_registration_wrk_x_dbl_val_stat_scaledCosine_x,fld_registration_wrk_x_dbl_val_stat_scaledSine_x,fld_registration_wrk_x_dbl_val_stat_horizontalShift_px,fld_registration_wrk_x_dbl_val_stat_verticalShift_px,fld_registration_wrk_x_dbl_val_stat_scale_x; } file_registration_any_x_recSimilarity_val_als_similarity_x;
+typedef struct {
+    double previousHorizontal_px, previousVertical_px, currentHorizontal_px, currentVertical_px, radius_px;
+} observationPoint;
+typedef struct {
+    double scaledCosine, scaledSine, horizontalShift_px, verticalShift_px, scale;
+} similarityTransform;
 
-static double int_registration_wrk_project_point_x_x_dbl_x(const double *prm_registration_wrk_bor_dbl_ptrC_in_matrix_x,double prm_registration_wrk_x_dbl_val_in_horizontal_mm,double prm_registration_wrk_x_dbl_val_in_vertical_mm) {
-    return prm_registration_wrk_bor_dbl_ptrC_in_matrix_x[0]*prm_registration_wrk_x_dbl_val_in_horizontal_mm+prm_registration_wrk_bor_dbl_ptrC_in_matrix_x[1]*prm_registration_wrk_x_dbl_val_in_vertical_mm+prm_registration_wrk_bor_dbl_ptrC_in_matrix_x[2];
+static double wrk_project_point(const double *bor_matrix, double horizontal_mm, double vertical_mm) {
+    return bor_matrix[0] * horizontal_mm + bor_matrix[1] * vertical_mm + bor_matrix[2];
 }
 
-static file_registration_any_x_recPoint_val_als_point_x int_registration_wrk_prepare_point_x_x_point_px(const double *prm_registration_wrk_bor_dbl_ptrC_in_matrix_x,const double *prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x) {
-    double loc_registration_wrk_x_dbl_val_stat_horizontal_mm=prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x[0],loc_registration_wrk_x_dbl_val_stat_edgeHorizontal_mm=loc_registration_wrk_x_dbl_val_stat_horizontal_mm+prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x[2],loc_registration_wrk_x_dbl_val_stat_vertical_mm=prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x[1];
-    double loc_registration_wrk_x_dbl_val_stat_depth_x=int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x+6,loc_registration_wrk_x_dbl_val_stat_horizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm),loc_registration_wrk_x_dbl_val_stat_edgeDepth_x=int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x+6,loc_registration_wrk_x_dbl_val_stat_edgeHorizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm);
-    file_registration_any_x_recPoint_val_als_point_x loc_registration_wrk_x_point_val_res_observation_px={int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x,loc_registration_wrk_x_dbl_val_stat_horizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm)/loc_registration_wrk_x_dbl_val_stat_depth_x,int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x+3,loc_registration_wrk_x_dbl_val_stat_horizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm)/loc_registration_wrk_x_dbl_val_stat_depth_x,prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x[3],prm_registration_wrk_bor_dbl_ptrC_in_correspondence_x[4],0};
-    loc_registration_wrk_x_point_val_res_observation_px.fld_registration_wrk_x_dbl_val_stat_radius_px=hypot(loc_registration_wrk_x_point_val_res_observation_px.fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x,loc_registration_wrk_x_dbl_val_stat_edgeHorizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm)/loc_registration_wrk_x_dbl_val_stat_edgeDepth_x,
-                   loc_registration_wrk_x_point_val_res_observation_px.fld_registration_wrk_x_dbl_val_stat_previousVertical_px-int_registration_wrk_project_point_x_x_dbl_x(prm_registration_wrk_bor_dbl_ptrC_in_matrix_x+3,loc_registration_wrk_x_dbl_val_stat_edgeHorizontal_mm,loc_registration_wrk_x_dbl_val_stat_vertical_mm)/loc_registration_wrk_x_dbl_val_stat_edgeDepth_x);
-    return loc_registration_wrk_x_point_val_res_observation_px;
+static observationPoint wrk_prepare_point_px(const double *bor_matrix, const double *bor_correspondence) {
+    double horizontal_mm = bor_correspondence[0], edgeHorizontal_mm = horizontal_mm + bor_correspondence[2],
+           vertical_mm = bor_correspondence[1];
+    double depth = wrk_project_point(bor_matrix + 6, horizontal_mm, vertical_mm),
+           edgeDepth = wrk_project_point(bor_matrix + 6, edgeHorizontal_mm, vertical_mm);
+    observationPoint observation_px = {wrk_project_point(bor_matrix, horizontal_mm, vertical_mm) / depth,
+                                       wrk_project_point(bor_matrix + 3, horizontal_mm, vertical_mm) / depth,
+                                       bor_correspondence[3], bor_correspondence[4], 0};
+    observation_px.radius_px =
+        hypot(observation_px.previousHorizontal_px -
+                  wrk_project_point(bor_matrix, edgeHorizontal_mm, vertical_mm) / edgeDepth,
+              observation_px.previousVertical_px -
+                  wrk_project_point(bor_matrix + 3, edgeHorizontal_mm, vertical_mm) / edgeDepth);
+    return observation_px;
 }
 
-static file_registration_any_x_recSimilarity_val_als_similarity_x int_registration_wrk_fit_motion_x_x_similarity_x(const file_registration_any_x_recPoint_val_als_point_x *prm_registration_wrk_bor_point_ptrC_in_observation_x,unsigned prm_registration_wrk_x_uint_val_mask_selectedObservation_bit) {
-    double loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px=0,loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px=0,loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px=0,loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px=0,loc_registration_wrk_x_dbl_val_stat_dotProduct_x=0,loc_registration_wrk_x_dbl_val_stat_crossProduct_x=0,loc_registration_wrk_x_dbl_val_stat_squaredNorm_x=0;
-    int loc_registration_wrk_x_int_val_cnt_selection_elem=0;
-    for (unsigned loc_registration_wrk_x_uint_val_mask_remainingObservation_bit=prm_registration_wrk_x_uint_val_mask_selectedObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit&=loc_registration_wrk_x_uint_val_mask_remainingObservation_bit-1) {
-        const file_registration_any_x_recPoint_val_als_point_x *loc_registration_wrk_bor_point_ptrC_in_observation_x=prm_registration_wrk_bor_point_ptrC_in_observation_x+__builtin_ctz(loc_registration_wrk_x_uint_val_mask_remainingObservation_bit);
-        loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px+=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px;loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px+=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px;loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px+=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentHorizontal_px;loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px+=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentVertical_px;loc_registration_wrk_x_int_val_cnt_selection_elem++;
+static similarityTransform wrk_fit_motion(const observationPoint *bor_observationList,
+                                          unsigned selectedObservationMask_bit) {
+    double previousHorizontalMean_px = 0, previousVerticalMean_px = 0, currentHorizontalMean_px = 0,
+           currentVerticalMean_px = 0, dotProduct = 0, crossProduct = 0, squaredNorm = 0;
+    int selectionCount_elem = 0;
+    for (unsigned remainingObservationMask_bit = selectedObservationMask_bit; remainingObservationMask_bit;
+         remainingObservationMask_bit &= remainingObservationMask_bit - 1) {
+        const observationPoint *bor_observation =
+            bor_observationList + __builtin_ctz(remainingObservationMask_bit);
+        previousHorizontalMean_px += bor_observation->previousHorizontal_px;
+        previousVerticalMean_px += bor_observation->previousVertical_px;
+        currentHorizontalMean_px += bor_observation->currentHorizontal_px;
+        currentVerticalMean_px += bor_observation->currentVertical_px;
+        selectionCount_elem++;
     }
-    loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px/=loc_registration_wrk_x_int_val_cnt_selection_elem;loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px/=loc_registration_wrk_x_int_val_cnt_selection_elem;loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px/=loc_registration_wrk_x_int_val_cnt_selection_elem;loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px/=loc_registration_wrk_x_int_val_cnt_selection_elem;
-    for (unsigned loc_registration_wrk_x_uint_val_mask_remainingObservation_bit=prm_registration_wrk_x_uint_val_mask_selectedObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit&=loc_registration_wrk_x_uint_val_mask_remainingObservation_bit-1) {
-        const file_registration_any_x_recPoint_val_als_point_x *loc_registration_wrk_bor_point_ptrC_in_observation_x=prm_registration_wrk_bor_point_ptrC_in_observation_x+__builtin_ctz(loc_registration_wrk_x_uint_val_mask_remainingObservation_bit);
-        double loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px,loc_registration_wrk_x_dbl_val_stat_verticalDifference_px=loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px-loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px;
-        loc_registration_wrk_x_dbl_val_stat_dotProduct_x+=loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentHorizontal_px-loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px)+loc_registration_wrk_x_dbl_val_stat_verticalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentVertical_px-loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px);
-        loc_registration_wrk_x_dbl_val_stat_crossProduct_x+=loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentVertical_px-loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px)-loc_registration_wrk_x_dbl_val_stat_verticalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_currentHorizontal_px-loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px);
-        loc_registration_wrk_x_dbl_val_stat_squaredNorm_x+=loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px*loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px+loc_registration_wrk_x_dbl_val_stat_verticalDifference_px*loc_registration_wrk_x_dbl_val_stat_verticalDifference_px;
+    previousHorizontalMean_px /= selectionCount_elem;
+    previousVerticalMean_px /= selectionCount_elem;
+    currentHorizontalMean_px /= selectionCount_elem;
+    currentVerticalMean_px /= selectionCount_elem;
+    for (unsigned remainingObservationMask_bit = selectedObservationMask_bit; remainingObservationMask_bit;
+         remainingObservationMask_bit &= remainingObservationMask_bit - 1) {
+        const observationPoint *bor_observation =
+            bor_observationList + __builtin_ctz(remainingObservationMask_bit);
+        double horizontalDifference_px = bor_observation->previousHorizontal_px - previousHorizontalMean_px,
+               verticalDifference_px = bor_observation->previousVertical_px - previousVerticalMean_px;
+        dotProduct +=
+            horizontalDifference_px * (bor_observation->currentHorizontal_px - currentHorizontalMean_px) +
+            verticalDifference_px * (bor_observation->currentVertical_px - currentVerticalMean_px);
+        crossProduct +=
+            horizontalDifference_px * (bor_observation->currentVertical_px - currentVerticalMean_px) -
+            verticalDifference_px * (bor_observation->currentHorizontal_px - currentHorizontalMean_px);
+        squaredNorm +=
+            horizontalDifference_px * horizontalDifference_px + verticalDifference_px * verticalDifference_px;
     }
-    double loc_registration_wrk_x_dbl_val_stat_scaledCosine_x=loc_registration_wrk_x_dbl_val_stat_dotProduct_x/loc_registration_wrk_x_dbl_val_stat_squaredNorm_x,loc_registration_wrk_x_dbl_val_stat_scaledSine_x=loc_registration_wrk_x_dbl_val_stat_crossProduct_x/loc_registration_wrk_x_dbl_val_stat_squaredNorm_x;
-    return (file_registration_any_x_recSimilarity_val_als_similarity_x){loc_registration_wrk_x_dbl_val_stat_scaledCosine_x,loc_registration_wrk_x_dbl_val_stat_scaledSine_x,loc_registration_wrk_x_dbl_val_stat_currentHorizontalMean_px-loc_registration_wrk_x_dbl_val_stat_scaledCosine_x*loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px+loc_registration_wrk_x_dbl_val_stat_scaledSine_x*loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px,loc_registration_wrk_x_dbl_val_stat_currentVerticalMean_px-loc_registration_wrk_x_dbl_val_stat_scaledSine_x*loc_registration_wrk_x_dbl_val_stat_previousHorizontalMean_px-loc_registration_wrk_x_dbl_val_stat_scaledCosine_x*loc_registration_wrk_x_dbl_val_stat_previousVerticalMean_px,hypot(loc_registration_wrk_x_dbl_val_stat_scaledCosine_x,loc_registration_wrk_x_dbl_val_stat_scaledSine_x)};
+    double scaledCosine = dotProduct / squaredNorm, scaledSine = crossProduct / squaredNorm;
+    return (similarityTransform){scaledCosine, scaledSine,
+                                 currentHorizontalMean_px - scaledCosine * previousHorizontalMean_px +
+                                     scaledSine * previousVerticalMean_px,
+                                 currentVerticalMean_px - scaledSine * previousHorizontalMean_px -
+                                     scaledCosine * previousVerticalMean_px,
+                                 hypot(scaledCosine, scaledSine)};
 }
 
-static int int_registration_wrk_matches_observation_x_x_int_x(file_registration_any_x_recSimilarity_val_als_similarity_x prm_registration_wrk_x_similarity_val_in_motion_x,const file_registration_any_x_recPoint_val_als_point_x *prm_registration_wrk_bor_point_ptrC_in_firstPoint_x) {
-    return hypot(prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_scaledCosine_x*prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_scaledSine_x*prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px+prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_horizontalShift_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_currentHorizontal_px,
-                 prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_scaledSine_x*prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px+prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_scaledCosine_x*prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px+prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_verticalShift_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_currentVertical_px)<=1+prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_radius_px*prm_registration_wrk_x_similarity_val_in_motion_x.fld_registration_wrk_x_dbl_val_stat_scale_x;
+static int wrk_matches_observation(similarityTransform motion, const observationPoint *bor_firstPoint) {
+    return hypot(motion.scaledCosine * bor_firstPoint->previousHorizontal_px -
+                     motion.scaledSine * bor_firstPoint->previousVertical_px + motion.horizontalShift_px -
+                     bor_firstPoint->currentHorizontal_px,
+                 motion.scaledSine * bor_firstPoint->previousHorizontal_px +
+                     motion.scaledCosine * bor_firstPoint->previousVertical_px + motion.verticalShift_px -
+                     bor_firstPoint->currentVertical_px) <= 1 + bor_firstPoint->radius_px * motion.scale;
 }
 
 /* Three non-collinear witnesses are necessary. Reversing a baseline has
    identical least-squares sums but its rounded strip test can differ. */
-static int int_registration_wrk_measure_stripSpan_x_x_int_x(const file_registration_any_x_recPoint_val_als_point_x *prm_registration_wrk_bor_point_ptrC_in_observation_x,unsigned prm_registration_wrk_x_uint_val_mask_selectedObservation_bit,const file_registration_any_x_recPoint_val_als_point_x *prm_registration_wrk_bor_point_ptrC_in_firstPoint_x,const file_registration_any_x_recPoint_val_als_point_x *prm_registration_wrk_bor_point_ptrC_in_secondPoint_x) {
-    double loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px=prm_registration_wrk_bor_point_ptrC_in_secondPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px,loc_registration_wrk_x_dbl_val_stat_verticalDifference_px=prm_registration_wrk_bor_point_ptrC_in_secondPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px,loc_registration_wrk_x_dbl_val_stat_baseline_px=hypot(loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px,loc_registration_wrk_x_dbl_val_stat_verticalDifference_px),loc_registration_wrk_x_dbl_val_stat_radius_px=fmax(prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_radius_px,prm_registration_wrk_bor_point_ptrC_in_secondPoint_x->fld_registration_wrk_x_dbl_val_stat_radius_px);
-    for (unsigned loc_registration_wrk_x_uint_val_mask_remainingObservation_bit=prm_registration_wrk_x_uint_val_mask_selectedObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit&=loc_registration_wrk_x_uint_val_mask_remainingObservation_bit-1) {
-        const file_registration_any_x_recPoint_val_als_point_x *loc_registration_wrk_bor_point_ptrC_in_observation_x=prm_registration_wrk_bor_point_ptrC_in_observation_x+__builtin_ctz(loc_registration_wrk_x_uint_val_mask_remainingObservation_bit);
-        double loc_registration_wrk_x_dbl_val_stat_stripArea_x=loc_registration_wrk_x_dbl_val_stat_baseline_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_radius_px+loc_registration_wrk_x_dbl_val_stat_radius_px);
-        if (fabs(loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px)-loc_registration_wrk_x_dbl_val_stat_verticalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-prm_registration_wrk_bor_point_ptrC_in_firstPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px))>loc_registration_wrk_x_dbl_val_stat_stripArea_x ||
-            fabs(loc_registration_wrk_x_dbl_val_stat_horizontalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px-prm_registration_wrk_bor_point_ptrC_in_secondPoint_x->fld_registration_wrk_x_dbl_val_stat_previousVertical_px)-loc_registration_wrk_x_dbl_val_stat_verticalDifference_px*(loc_registration_wrk_bor_point_ptrC_in_observation_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px-prm_registration_wrk_bor_point_ptrC_in_secondPoint_x->fld_registration_wrk_x_dbl_val_stat_previousHorizontal_px))>loc_registration_wrk_x_dbl_val_stat_stripArea_x) return 1;
+static int wrk_measure_stripSpan(const observationPoint *bor_observationList,
+                                 unsigned selectedObservationMask_bit, const observationPoint *bor_firstPoint,
+                                 const observationPoint *bor_secondPoint) {
+    double horizontalDifference_px =
+               bor_secondPoint->previousHorizontal_px - bor_firstPoint->previousHorizontal_px,
+           verticalDifference_px = bor_secondPoint->previousVertical_px - bor_firstPoint->previousVertical_px,
+           baseline_px = hypot(horizontalDifference_px, verticalDifference_px),
+           radius_px = fmax(bor_firstPoint->radius_px, bor_secondPoint->radius_px);
+    for (unsigned remainingObservationMask_bit = selectedObservationMask_bit; remainingObservationMask_bit;
+         remainingObservationMask_bit &= remainingObservationMask_bit - 1) {
+        const observationPoint *bor_observation =
+            bor_observationList + __builtin_ctz(remainingObservationMask_bit);
+        double stripArea = baseline_px * (bor_observation->radius_px + radius_px);
+        if (fabs(horizontalDifference_px *
+                     (bor_observation->previousVertical_px - bor_firstPoint->previousVertical_px) -
+                 verticalDifference_px * (bor_observation->previousHorizontal_px -
+                                          bor_firstPoint->previousHorizontal_px)) > stripArea ||
+            fabs(horizontalDifference_px *
+                     (bor_observation->previousVertical_px - bor_secondPoint->previousVertical_px) -
+                 verticalDifference_px * (bor_observation->previousHorizontal_px -
+                                          bor_secondPoint->previousHorizontal_px)) > stripArea)
+            return 1;
     }
     return 0;
 }
 
 /* Every marker must agree. A tie between distinct largest majorities
    invalidates the estimate. A unanimous set can never acquire such a tie. */
-int external_registration_workerThread_x_int_function_flag_continueTray_x(int prm_registration_wrk_x_int_val_cnt_observation_elem,unsigned prm_registration_wrk_x_uint_val_mask_marker_bit) {
-    if (prm_registration_wrk_x_int_val_cnt_observation_elem<3 || prm_registration_wrk_x_int_val_cnt_observation_elem>28) return 0;
-    file_registration_any_x_recPoint_val_als_point_x loc_registration_wrk_own_point_arr28_stat_observation_px[28];
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<prm_registration_wrk_x_int_val_cnt_observation_elem;loc_registration_wrk_x_int_val_idx_position_elem++) loc_registration_wrk_own_point_arr28_stat_observation_px[loc_registration_wrk_x_int_val_idx_position_elem]=int_registration_wrk_prepare_point_x_x_point_px(int_registration_wrk_own_dbl_arr149_stat_observation_x,int_registration_wrk_own_dbl_arr149_stat_observation_x+9+5*loc_registration_wrk_x_int_val_idx_position_elem);
-    unsigned loc_registration_wrk_x_uint_val_mask_best_bit=0;
-    int loc_registration_wrk_x_int_val_cnt_best_elem=0,loc_registration_wrk_x_int_val_flag_isAmbiguous_x=0;
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<prm_registration_wrk_x_int_val_cnt_observation_elem && loc_registration_wrk_x_int_val_cnt_best_elem<prm_registration_wrk_x_int_val_cnt_observation_elem;loc_registration_wrk_x_int_val_idx_position_elem++) for (int loc_registration_wrk_x_int_val_idx_column_elem=loc_registration_wrk_x_int_val_idx_position_elem+1;loc_registration_wrk_x_int_val_idx_column_elem<prm_registration_wrk_x_int_val_cnt_observation_elem && loc_registration_wrk_x_int_val_cnt_best_elem<prm_registration_wrk_x_int_val_cnt_observation_elem;loc_registration_wrk_x_int_val_idx_column_elem++) {
-        file_registration_any_x_recSimilarity_val_als_similarity_x loc_registration_wrk_x_similarity_val_stat_motion_x=int_registration_wrk_fit_motion_x_x_similarity_x(loc_registration_wrk_own_point_arr28_stat_observation_px,(1u<<loc_registration_wrk_x_int_val_idx_position_elem)|(1u<<loc_registration_wrk_x_int_val_idx_column_elem));
-        unsigned loc_registration_wrk_x_uint_val_mask_support_bit=0;
-        for (int loc_registration_wrk_x_int_val_idx_component_elem=0;loc_registration_wrk_x_int_val_idx_component_elem<prm_registration_wrk_x_int_val_cnt_observation_elem;loc_registration_wrk_x_int_val_idx_component_elem++) if (int_registration_wrk_matches_observation_x_x_int_x(loc_registration_wrk_x_similarity_val_stat_motion_x,loc_registration_wrk_own_point_arr28_stat_observation_px+loc_registration_wrk_x_int_val_idx_component_elem)) loc_registration_wrk_x_uint_val_mask_support_bit|=1u<<loc_registration_wrk_x_int_val_idx_component_elem;
-        int loc_registration_wrk_x_int_val_cnt_consensus_elem=__builtin_popcount(loc_registration_wrk_x_uint_val_mask_support_bit);
-        if (loc_registration_wrk_x_int_val_cnt_consensus_elem<3 || loc_registration_wrk_x_int_val_cnt_consensus_elem<loc_registration_wrk_x_int_val_cnt_best_elem || loc_registration_wrk_x_int_val_cnt_consensus_elem*2<=prm_registration_wrk_x_int_val_cnt_observation_elem || (prm_registration_wrk_x_uint_val_mask_marker_bit&~loc_registration_wrk_x_uint_val_mask_support_bit)) continue;
-        if (!int_registration_wrk_measure_stripSpan_x_x_int_x(loc_registration_wrk_own_point_arr28_stat_observation_px,loc_registration_wrk_x_uint_val_mask_support_bit,loc_registration_wrk_own_point_arr28_stat_observation_px+loc_registration_wrk_x_int_val_idx_position_elem,loc_registration_wrk_own_point_arr28_stat_observation_px+loc_registration_wrk_x_int_val_idx_column_elem)) continue;
-        if (loc_registration_wrk_x_int_val_cnt_consensus_elem>loc_registration_wrk_x_int_val_cnt_best_elem) {loc_registration_wrk_x_uint_val_mask_best_bit=loc_registration_wrk_x_uint_val_mask_support_bit;loc_registration_wrk_x_int_val_cnt_best_elem=loc_registration_wrk_x_int_val_cnt_consensus_elem;loc_registration_wrk_x_int_val_flag_isAmbiguous_x=0;}
-        else if (loc_registration_wrk_x_uint_val_mask_support_bit!=loc_registration_wrk_x_uint_val_mask_best_bit) loc_registration_wrk_x_int_val_flag_isAmbiguous_x=1;
+int registration_wrk_continue_tray(int observationCount_elem, unsigned markerMask_bit) {
+    if (observationCount_elem < 3 || observationCount_elem > 28)
+        return 0;
+    observationPoint own_observationList_px[28];
+    for (int positionIndex_elem = 0; positionIndex_elem < observationCount_elem; positionIndex_elem++)
+        own_observationList_px[positionIndex_elem] = wrk_prepare_point_px(
+            wrk_own_observationBuffer, wrk_own_observationBuffer + 9 + 5 * positionIndex_elem);
+    unsigned bestMask_bit = 0;
+    int bestCount_elem = 0, isAmbiguous = 0;
+    for (int positionIndex_elem = 0;
+         positionIndex_elem < observationCount_elem && bestCount_elem < observationCount_elem;
+         positionIndex_elem++)
+        for (int columnIndex_elem = positionIndex_elem + 1;
+             columnIndex_elem < observationCount_elem && bestCount_elem < observationCount_elem;
+             columnIndex_elem++) {
+            similarityTransform motion =
+                wrk_fit_motion(own_observationList_px, (1u << positionIndex_elem) | (1u << columnIndex_elem));
+            unsigned supportMask_bit = 0;
+            for (int componentIndex_elem = 0; componentIndex_elem < observationCount_elem;
+                 componentIndex_elem++)
+                if (wrk_matches_observation(motion, own_observationList_px + componentIndex_elem))
+                    supportMask_bit |= 1u << componentIndex_elem;
+            int consensusCount_elem = __builtin_popcount(supportMask_bit);
+            if (consensusCount_elem < 3 || consensusCount_elem < bestCount_elem ||
+                consensusCount_elem * 2 <= observationCount_elem || (markerMask_bit & ~supportMask_bit))
+                continue;
+            if (!wrk_measure_stripSpan(own_observationList_px, supportMask_bit,
+                                       own_observationList_px + positionIndex_elem,
+                                       own_observationList_px + columnIndex_elem))
+                continue;
+            if (consensusCount_elem > bestCount_elem) {
+                bestMask_bit = supportMask_bit;
+                bestCount_elem = consensusCount_elem;
+                isAmbiguous = 0;
+            } else if (supportMask_bit != bestMask_bit)
+                isAmbiguous = 1;
+        }
+    if (!bestMask_bit || isAmbiguous)
+        return 0;
+    similarityTransform refinedMotion = wrk_fit_motion(own_observationList_px, bestMask_bit);
+    for (unsigned remainingObservationMask_bit = bestMask_bit; remainingObservationMask_bit;
+         remainingObservationMask_bit &= remainingObservationMask_bit - 1)
+        if (!wrk_matches_observation(refinedMotion,
+                                     own_observationList_px + __builtin_ctz(remainingObservationMask_bit)))
+            return 0;
+    double own_matrix[9];
+    for (int columnIndex_elem = 0; columnIndex_elem < 3; columnIndex_elem++) {
+        own_matrix[columnIndex_elem] =
+            refinedMotion.scaledCosine * wrk_own_observationBuffer[columnIndex_elem] -
+            refinedMotion.scaledSine * wrk_own_observationBuffer[columnIndex_elem + 3] +
+            refinedMotion.horizontalShift_px * wrk_own_observationBuffer[columnIndex_elem + 6];
+        own_matrix[columnIndex_elem + 3] =
+            refinedMotion.scaledSine * wrk_own_observationBuffer[columnIndex_elem] +
+            refinedMotion.scaledCosine * wrk_own_observationBuffer[columnIndex_elem + 3] +
+            refinedMotion.verticalShift_px * wrk_own_observationBuffer[columnIndex_elem + 6];
+        own_matrix[columnIndex_elem + 6] = wrk_own_observationBuffer[columnIndex_elem + 6];
     }
-    if (!loc_registration_wrk_x_uint_val_mask_best_bit || loc_registration_wrk_x_int_val_flag_isAmbiguous_x) return 0;
-    file_registration_any_x_recSimilarity_val_als_similarity_x loc_registration_wrk_x_similarity_val_stat_refinedMotion_x=int_registration_wrk_fit_motion_x_x_similarity_x(loc_registration_wrk_own_point_arr28_stat_observation_px,loc_registration_wrk_x_uint_val_mask_best_bit);
-    for (unsigned loc_registration_wrk_x_uint_val_mask_remainingObservation_bit=loc_registration_wrk_x_uint_val_mask_best_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit;loc_registration_wrk_x_uint_val_mask_remainingObservation_bit&=loc_registration_wrk_x_uint_val_mask_remainingObservation_bit-1)
-        if (!int_registration_wrk_matches_observation_x_x_int_x(loc_registration_wrk_x_similarity_val_stat_refinedMotion_x,loc_registration_wrk_own_point_arr28_stat_observation_px+__builtin_ctz(loc_registration_wrk_x_uint_val_mask_remainingObservation_bit))) return 0;
-    double loc_registration_wrk_own_dbl_arr9_res_matrix_x[9];
-    for (int loc_registration_wrk_x_int_val_idx_column_elem=0;loc_registration_wrk_x_int_val_idx_column_elem<3;loc_registration_wrk_x_int_val_idx_column_elem++) {
-        loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_column_elem]=loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_scaledCosine_x*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem]-loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_scaledSine_x*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem+3]+loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_horizontalShift_px*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem+6];
-        loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_column_elem+3]=loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_scaledSine_x*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem]+loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_scaledCosine_x*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem+3]+loc_registration_wrk_x_similarity_val_stat_refinedMotion_x.fld_registration_wrk_x_dbl_val_stat_verticalShift_px*int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem+6];
-        loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_column_elem+6]=int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_column_elem+6];
-    }
-    if (!int_registration_wrk_validate_matrix_x_x_int_x(loc_registration_wrk_own_dbl_arr9_res_matrix_x)) return 0;
-    for (int loc_registration_wrk_x_int_val_idx_position_elem=0;loc_registration_wrk_x_int_val_idx_position_elem<9;loc_registration_wrk_x_int_val_idx_position_elem++) int_registration_wrk_own_dbl_arr149_stat_observation_x[loc_registration_wrk_x_int_val_idx_position_elem]=loc_registration_wrk_own_dbl_arr9_res_matrix_x[loc_registration_wrk_x_int_val_idx_position_elem];
+    if (!wrk_validate_matrix(own_matrix))
+        return 0;
+    for (int positionIndex_elem = 0; positionIndex_elem < 9; positionIndex_elem++)
+        wrk_own_observationBuffer[positionIndex_elem] = own_matrix[positionIndex_elem];
     return 1;
 }

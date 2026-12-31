@@ -6,6 +6,8 @@ const origin='https://appassets.androidplatform.net/'
 const [image,archive='../交付/传感器配对.apk',localImage]=process.argv.slice(2)
 const mime={css:'text/css',html:'text/html',svg:'image/svg+xml',wasm:'application/wasm',js:'application/javascript',png:'image/png'}
 async function main(){
+  const {cabinetLedger}=await import('./storage-fixture.mjs')
+  const initial=await cabinetLedger('REPLAY',Number(process.env.PLAN??5))
   const apk=fs.readFileSync(archive),bag=await zip.loadAsync(apk)
   const browser=await chromium.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-networking','--disable-sync']})
   const report={apk:digest(apk),chrome:browser.version(),cases:{}}
@@ -30,29 +32,18 @@ async function main(){
       }
       return r.fulfill({body,contentType:mime[n.split('.').pop()]})
     })
-    await page.addInitScript(()=>{
+    await page.addInitScript(initial=>{
       window.results=[]
-      window.Host={readDatabase:()=>localStorage.db||'',writeDatabase:s=>{localStorage.db=s;return true},ready:()=>window.ready=true,capture:(one,tag)=>window.token=tag,discard:()=>window.discarded=true}
+      window.Host={readDatabase:()=>localStorage.db||initial,writeDatabase:s=>{localStorage.db=s;return true},ready:()=>window.ready=true,capture:(one,tag)=>window.token=tag,choose:(text,tag)=>window.token=tag,discard:()=>window.discarded=true}
       const W=window.Worker
       window.Worker=class extends W{
         constructor(...args){super(...args);this.addEventListener('message',e=>window.results.push(e.data))}
       }
-    })
+    },initial)
     await page.goto(origin+'index.html')
     await page.waitForFunction(()=>window.ready===true)
     const click=id=>page.locator('[data-go="'+id+'"]').first().click()
-    const plan=Number(process.env.PLAN??5)
-    if(await page.locator('[data-go="cabinet"]').count()){
-      await click('cabinet');await click('cabinet:0')
-      const plans=require('../uni-x/src/domain/defaults.json').t_point_template
-      const count=plans[plan].point_count
-      await click('count:'+count)
-      if(plans.filter(p=>p.point_count===count).length>1)await click('plan:'+plan)
-    }else{
-      await page.locator('#cabinet input,input#cabinet').first().fill('REPLAY')
-      await click('plan:'+plan)
-    }
-    await click('photo')
+    await click('album')
     const info=await page.evaluate(async values=>{
       const start=performance.now()
       await window.received('frame.jpg',window.token)
@@ -60,7 +51,7 @@ async function main(){
       const r=window.results[0]||{}
       return {workerReplies:window.results.length,ms:Math.round(performance.now()-start),size:r.size,sharp:r.sharp,rc:r.rc,
         mask:r.mask,issue:r.issue,readSlots:r.batch?.filter(p=>!!p.raw).map(p=>p.i),conflicts:r.batch?.filter(p=>p.multiple).map(p=>p.i),
-        wrong:r.batch?.filter(p=>p.raw&&p.raw!==values[p.i]).map(p=>p.i),verify:!!document.querySelector('.grid'),
+        wrong:r.batch?.filter(p=>p.raw&&p.raw!==values[p.i-1]).map(p=>p.i),verify:!!document.querySelector('.grid'),
         accepted:document.querySelectorAll('.grid .ok').length,failed:!!document.querySelector('[data-go=failures]'),
         canExport:!!document.querySelector('[data-go=savePhoto]'),discarded:!!window.discarded}
     },expected)
@@ -112,7 +103,7 @@ async function main(){
       assert.equal(r.mask,15,name)
       if(name==='low')assert.deepEqual(r.rescan,{multiple:1,hasRaw:false,canRetry:true})
       assert.deepEqual(r.conflicts,({collision:[10],low:[1]})[name]||[],name)
-      const slots=expected.map((_,i)=>i).filter(i=>!({low:[0,1],collision:[10],missingB2:[5]})[name]?.includes(i))
+      const slots=expected.map((_,i)=>i+1).filter(i=>!({low:[1],collision:[10],missingB2:[5]})[name]?.includes(i))
       assert.deepEqual([...r.readSlots].sort((a,b)=>a-b),name==='capture'?[]:slots,name)
     }
   }finally{await browser.close()}

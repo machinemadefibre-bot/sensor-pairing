@@ -1,2 +1,4 @@
-int label_command(void);
-int main(void){return label_command();}
+int label_process_command(void);
+int main(void) {
+    return label_process_command();
+}

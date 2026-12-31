@@ -55,7 +55,8 @@ def mesh(filename,material):
     o.data.materials.append(material)
     for p in o.data.polygons:
         p.use_smooth=True
-    o.data.set_sharp_from_angle(angle=.53)
+    # Keep the 7.595° back ramps separate from both flats while smoothing the radii.
+    o.data.set_sharp_from_angle(angle=.53 if front else math.radians(6))
     return o
 
 def frame(face):
@@ -336,18 +337,44 @@ def disk(name,material,x,y,z,r,d):
     outline=[(x+r*math.cos(j*math.tau/48),y+r*math.sin(j*math.tau/48)) for j in range(48)]
     return prism(name,material,outline,z,z+d,min(.11,d*.3))
 
+clip_depth=8.8
+clip_radius=1.12
+clip_label=round(clip_depth-2*clip_radius,2)
+
 def clip():
-    parts=[block('Clip cover',resin,0,0,17.1,32.2,17.2,8.8,1.12),
+    parts=[block('Clip cover',resin,0,0,17.1,32.2,17.2,clip_depth,clip_radius),
            block('Seal',seal,0,0,16.3,30,15,.8,.22),
            block('Jaw carrier',graphite,0,0,15.1,27,13,1.2,.28)]
     for sign in (-1,1):
         parts.append(block('Spring',silver,sign*5.9,0,.8,1.1,8.4,14.3,.16))
         parts.append(block('Hook',silver,sign*5.1,0,0,2.7,8.4,.8,.15))
         parts.append(block('Clip end',insert,sign*11,-7.91,17.25,4.2,1.35,2,.22))
-    flip=Matrix.Translation((0,0,25.9)) @ Matrix.Rotation(math.pi,4,'X')
+    # The long side opposite the two inserts faces the floor. Hooks extend along +Y.
+    side=Matrix(((-1,0,0,0),(0,0,-1,25.9),(0,-1,0,8.6),(0,0,0,1)))
     for part in parts:
-        part.data.transform(flip)
+        part.data.transform(side)
     return parts
+
+def seat_clip(parts):
+    # Solve the common supporting tangent of the rounded cover and the hook toes.
+    cover=parts[0].data.vertices
+    toes=[v for p in parts if p.name.startswith('Hook') for v in p.data.vertices]
+    slope=0.
+    def height(v):
+        return v.co.z-slope*v.co.y
+    while True:
+        a=min(cover,key=height).co
+        b=min(toes,key=height).co
+        tangent=(b.z-a.z)/(b.y-a.y)
+        if tangent==slope:
+            break
+        slope=tangent
+    tilt=Matrix.Rotation(-math.atan(slope),4,'X')
+    body=[tilt@v.co for p in parts for v in p.data.vertices]
+    middle=(min(v.y for v in body)+max(v.y for v in body))/2
+    pose=Matrix.Translation((0,-middle,-min(v.z for v in body)))@tilt
+    for part in parts:
+        part.data.transform(pose)
 
 def collar():
     # Two hinged shells, measured bore diameter 42.4, estimated envelope Ø80.
@@ -421,17 +448,14 @@ def bent_washer():
     return [body,tab,elbow,corner]
 
 library=here
-# Coordinates in the local frame of each housing. Barcode faces stay horizontal.
+# Label coordinates in the local frame of each housing, before seating.
 designs=[
     ('六角传感器',hex_sensor,None,(0,0,16.1),0),
     ('垫片传感器',washer_sensor,(-7.6,-11),(7.5,-11,10.5),math.pi/2),
     ('L型垫片传感器',bent_washer,(-7.6,-1.85),(7.5,-1.85,10.5),0),
-    ('卡扣传感器',clip,None,(0,0,10.8,10,7),0),
+    ('卡扣传感器',clip,None,(0,clip_depth/2,17.2,clip_label,clip_label-1),0),
     ('套环传感器',collar,(0,30),(0,-30,9.6),0),
     ('柔性标签',flexible,(-42,0),(44,0,1.5),-math.pi/2)]
-def channel(slot):
-    radial=math.atan2(slot['x']-center.x,slot['y']-center.y)
-    return (radial+math.pi/2)%math.pi-math.pi/2
 
 models=dict(zip(('螺帽','垫片','L型垫片','卡扣','套环','柔性标签'),designs))
 for i,s in enumerate(layout['slots']):
@@ -444,13 +468,16 @@ for i,s in enumerate(layout['slots']):
     if mark:
         pieces=marked(pieces,*mark,point[2],serial)
     pieces.extend(symbol(i,*point))
+    if make is clip:
+        seat_clip(pieces)
+        angle=math.atan2(s['x']-center.x,s['y']-center.y)
     if '--single' in sys.argv and kind not in panel['parts'][:i]:
         asset(pieces,name)
     for ob in pieces:
         ob.name=s['code']+' '+ob.name
     if make is bent_washer and s['y'] > center.y:
         angle=math.pi
-    place(pieces,s['x'],s['y'],floor_z,channel(s) if make is clip else angle)
+    place(pieces,s['x'],s['y'],floor_z,angle)
 assembly=[o for o in scene.objects if o.type=='MESH' and o!=floor]
 bpy.ops.object.select_all(action='DESELECT')
 for ob in assembly:

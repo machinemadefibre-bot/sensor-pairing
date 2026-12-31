@@ -3,72 +3,46 @@
 
 /* One inductive transition. Any payload and world coordinates may be
    present. The input booleans select valid prior and incoming states. */
-void ext_proofLiveTray_call_validate_transition_x_x_void_x(
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_isLocked_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_hasGap_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_isTracked_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_hasMismatch_x,
-    int prm_proofLiveTray_call_x_int_val_stat_frame_x,
-    unsigned prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit,
-    unsigned prm_proofLiveTray_call_x_uint_val_in_matchMask_bit,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_hasPriorConflict_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_hasMultipleCode_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_hasDisagreement_x,
-    _Bool prm_proofLiveTray_call_x_bool_val_flag_isAccepted_x) {
-    double *loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x=
-        external_liveTray_workerThread_borrowed_double_functionPtr_result_acquireSession_x();
-    loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[0]=prm_proofLiveTray_call_x_bool_val_flag_isLocked_x;
-    loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[1]=prm_proofLiveTray_call_x_bool_val_flag_hasGap_x;
-    loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[2]=prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit;
-    loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[4]=prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x;
-    int loc_proofLiveTray_call_x_int_val_res_frameGate_x=external_liveTray_workerThread_x_int_function_result_beginFrame_x(
-        prm_proofLiveTray_call_x_int_val_stat_frame_x,
-        prm_proofLiveTray_call_x_bool_val_flag_isTracked_x,
-        prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit,
-        prm_proofLiveTray_call_x_uint_val_in_matchMask_bit,
-        prm_proofLiveTray_call_x_bool_val_flag_hasMismatch_x);
-    if (loc_proofLiveTray_call_x_int_val_res_frameGate_x==1 && prm_proofLiveTray_call_x_bool_val_flag_isTracked_x) {
-        assert(prm_proofLiveTray_call_x_bool_val_flag_isLocked_x);
-        assert(!prm_proofLiveTray_call_x_bool_val_flag_hasMismatch_x);
-        assert(prm_proofLiveTray_call_x_int_val_stat_frame_x==1);
-        assert(prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit &
-               prm_proofLiveTray_call_x_uint_val_in_matchMask_bit);
+void proofLiveTray_validate_transition(_Bool isLocked, _Bool hasGap, _Bool isTracked, _Bool hasMismatch,
+                                       int frame, unsigned scannedMask_bit, unsigned matchMask_bit,
+                                       _Bool isPriorAccepted, _Bool hasPriorConflict, _Bool hasMultipleCode,
+                                       _Bool hasDisagreement, _Bool isAccepted) {
+    double *bor_session = liveTray_wrk_get_session_bor();
+    bor_session[0] = isLocked;
+    bor_session[1] = hasGap;
+    bor_session[2] = scannedMask_bit;
+    bor_session[4] = isPriorAccepted;
+    int frameGate = liveTray_wrk_begin_frame(frame, isTracked, scannedMask_bit, matchMask_bit, hasMismatch);
+    if (frameGate == 1 && isTracked) {
+        assert(isLocked);
+        assert(!hasMismatch);
+        assert(frame == 1);
+        assert(scannedMask_bit & matchMask_bit);
     }
-    if (prm_proofLiveTray_call_x_int_val_stat_frame_x==-1) {
-        assert(loc_proofLiveTray_call_x_int_val_res_frameGate_x==0);
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[0]==prm_proofLiveTray_call_x_bool_val_flag_isLocked_x);
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[1]==
-               !(prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit &
-                 prm_proofLiveTray_call_x_uint_val_in_matchMask_bit));
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[2]==prm_proofLiveTray_call_x_uint_val_in_scannedMask_bit);
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[4]==prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x);
+    if (frame == -1) {
+        assert(frameGate == 0);
+        assert(bor_session[0] == isLocked);
+        assert(bor_session[1] == !(scannedMask_bit & matchMask_bit));
+        assert(bor_session[2] == scannedMask_bit);
+        assert(bor_session[4] == isPriorAccepted);
     }
-    if (prm_proofLiveTray_call_x_int_val_stat_frame_x==1 && prm_proofLiveTray_call_x_bool_val_flag_hasMismatch_x) {
-        assert(loc_proofLiveTray_call_x_int_val_res_frameGate_x==-2);
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[2]==0);
-        assert(loc_proofLiveTray_call_bor_dbl_ptr_stat_session_x[4]==0);
+    if (frame == 1 && hasMismatch) {
+        assert(frameGate == -2);
+        assert(bor_session[2] == 0);
+        assert(bor_session[4] == 0);
     }
-    double loc_proofLiveTray_call_own_dbl_arr5_stat_slot_x[5]={0};
-    double loc_proofLiveTray_call_own_dbl_arr12_in_observationRow_x[12]={0};
-    loc_proofLiveTray_call_own_dbl_arr5_stat_slot_x[0]=prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x?1:2;
-    loc_proofLiveTray_call_own_dbl_arr5_stat_slot_x[1]=prm_proofLiveTray_call_x_bool_val_flag_hasPriorConflict_x;
-    loc_proofLiveTray_call_own_dbl_arr12_in_observationRow_x[0]=prm_proofLiveTray_call_x_bool_val_flag_hasMultipleCode_x?2:1;
-    loc_proofLiveTray_call_own_dbl_arr12_in_observationRow_x[1]=prm_proofLiveTray_call_x_bool_val_flag_hasMultipleCode_x;
-    loc_proofLiveTray_call_own_dbl_arr12_in_observationRow_x[7]=prm_proofLiveTray_call_x_bool_val_flag_hasDisagreement_x;
-    int loc_proofLiveTray_call_x_int_val_res_mergeDecision_x=int_liveTray_wrk_merge_observation_x_x_int_x(
-        loc_proofLiveTray_call_own_dbl_arr5_stat_slot_x,
-        loc_proofLiveTray_call_own_dbl_arr12_in_observationRow_x,
-        prm_proofLiveTray_call_x_bool_val_flag_isAccepted_x,
-        prm_proofLiveTray_call_x_bool_val_flag_isTracked_x);
-    if (prm_proofLiveTray_call_x_bool_val_flag_hasPriorConflict_x ||
-        prm_proofLiveTray_call_x_bool_val_flag_hasMultipleCode_x ||
-        (prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x &&
-         prm_proofLiveTray_call_x_bool_val_flag_hasDisagreement_x)) {
-        assert(loc_proofLiveTray_call_own_dbl_arr5_stat_slot_x[1]==1);
-        assert(loc_proofLiveTray_call_x_int_val_res_mergeDecision_x<=0);
+    double own_slot[5] = {0};
+    double own_observationRow[12] = {0};
+    own_slot[0] = isPriorAccepted ? 1 : 2;
+    own_slot[1] = hasPriorConflict;
+    own_observationRow[0] = hasMultipleCode ? 2 : 1;
+    own_observationRow[1] = hasMultipleCode;
+    own_observationRow[7] = hasDisagreement;
+    int mergeDecision = wrk_merge_observation(own_slot, own_observationRow, isAccepted, isTracked);
+    if (hasPriorConflict || hasMultipleCode || (isPriorAccepted && hasDisagreement)) {
+        assert(own_slot[1] == 1);
+        assert(mergeDecision <= 0);
     }
-    if (prm_proofLiveTray_call_x_bool_val_flag_isPriorAccepted_x &&
-        prm_proofLiveTray_call_x_bool_val_flag_isTracked_x)
-        assert(loc_proofLiveTray_call_x_int_val_res_mergeDecision_x<=0);
+    if (isPriorAccepted && isTracked)
+        assert(mergeDecision <= 0);
 }

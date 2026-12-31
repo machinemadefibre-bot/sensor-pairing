@@ -7,27 +7,27 @@ async function detector(apk){
     e._initialize()
     const spec=defaults.t_mold_spec[0]
     Object.values(spec.corner_tags_json).forEach(({tag,x,y},i)=>{
-        Buffer.from(e.memory.buffer).write(tag+'\0',e.input())
-        assert(e.set_marker(i,x,y))
+        Buffer.from(e.memory.buffer).write(tag+'\0',e.pairing_get_inputBuffer_bor_byte())
+        assert(e.tray_wrk_set_marker(i,x,y))
     })
     return async function probe(input,slots=false){
         const {data,info}=await sharp(input).autoOrient().ensureAlpha().raw().toBuffer({resolveWithObject:true})
         const {width:w,height:h}=info
         assert.equal(info.channels,4)
-        const p=e.photo(w,h);assert(p)
+        const p=e.vision_wrk_prepare_photoStripe_bor_px(w,h);assert(p)
         for(let y=0;y<h;y+=128){
             const n=Math.min(h-y,128),bytes=n*w*4
             new Uint8Array(e.memory.buffer,p,bytes).set(data.subarray(y*w*4,y*w*4+bytes))
-            assert(e.push_rows(n))
+            assert(e.vision_wrk_append_photoRow(n))
         }
-        const score=e.focus(),rc=e.locate(),mask=e.corner_mask?.(),issue=e.corner_issue?.()
+        const score=e.vision_wrk_calculate_focusScore(),rc=e.vision_wrk_locate_marker(),mask=e.vision_wrk_get_cornerMask_bit?.(),issue=e.vision_wrk_get_cornerIssue?.()
         const diff=[]
         if(slots && rc===1)Object.values(spec.slot_roi_json).forEach(({x,y,width,height},i)=>{
-            const p=e.read_slot(i,x,y,width,height),mem=Buffer.from(e.memory.buffer)
+            const p=e.vision_wrk_read_slot_bor_byte(i,x,y,width,height),mem=Buffer.from(e.memory.buffer)
             const raw=mem.toString('utf8',p,mem.indexOf(0,p))
-            if(raw!==expected[i]||e.multiple())diff.push([keys[i],raw,e.multiple()])
+            if(raw!==expected[i]||e.vision_wrk_get_ambiguityStatus())diff.push([keys[i],raw,e.vision_wrk_get_ambiguityStatus()])
         })
-        e.release_photo()
+        e.vision_wrk_release_photo()
         return {input:digest(input),wasm:digest(wasm),w,h,score,rc,mask,issue,diff:slots?diff:undefined}
     }
 }

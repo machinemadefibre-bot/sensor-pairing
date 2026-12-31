@@ -1,7 +1,6 @@
 param([string]$Python='python',[string]$Samples='../交付/制码工具/样张')
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
-$ErrorActionPreference='Stop'
 $dir='build/coverage-'+[guid]::NewGuid().ToString('N').Substring(0,6)
 New-Item -ItemType Directory -Path $dir | Out-Null
 Write-Output $dir
@@ -15,7 +14,7 @@ if ($LASTEXITCODE){throw "test failed $LASTEXITCODE"}
 gcov -b -c -o $dir src/encoder.c src/job.c
 
 Move-Item -LiteralPath encoder.c.gcov,job.c.gcov,job.h.gcov -Destination $dir
-& $Python verification/coverage.py $dir
+& $Python verification/coverage.py $dir --check
 if($LASTEXITCODE){throw 'core coverage'}
 $ErrorActionPreference='Stop'
 $dir='build/desktop-'+[guid]::NewGuid().ToString('N').Substring(0,6)
@@ -23,16 +22,13 @@ New-Item -ItemType Directory -Path $dir | Out-Null
 Write-Output $dir
 $env:GCOV_PREFIX='.'
 $env:GCOV_PREFIX_STRIP=($PWD.Path -split '[\\/]').Count
-$names=@('cli','engine','job','draw','png','output','svg','label')
+$names=@('cli','engine','job','draw','png','output','svg','label','factory')
 $all=@()
 foreach ($name in $names) {
     gcc -std=gnu17 -O0 --coverage -DUNICODE -D_UNICODE -fno-ident -Ivendor -Ivendor/wasm3 -Isrc -c "src/$name.c" -o "$dir/$name.o"
     if ($LASTEXITCODE) {throw $name}
     $all+="$dir/$name.o"
 }
-gcc -std=gnu17 -DUNICODE -D_UNICODE -Ivendor -Isrc -c src/factory.c -o "$dir/printing.o"
-if($LASTEXITCODE){throw 'factory'}
-$all+="$dir/printing.o"
 gcc --coverage -static verification/command.c @all build/runtime.a build/res.o -lz -lgdi32 -lwinspool -lshell32 -o "$dir/labels.exe"
 if ($LASTEXITCODE){throw 'link'}
 $bin="$dir/labels.exe"
@@ -82,6 +78,7 @@ $cases=@(
     @(3,'print','缺失文件','编号01',"$dir/report.json",'plate','12B',"$dir/missing.txt"),
     @(2,'print','缺少任务','编号02',"$dir/empty.json"),
     @(20,'print',("空队列_"+[guid]::NewGuid()),'编号03',"$dir/order.json",'plate','15-2',"$dir/one.txt",'Q'),
+    @(23,'print','空队列','重复回执',"$dir/order.json",'plate','15-2',"$dir/one.txt"),
     @(2,'print'),
     @(0,'plate','12A',$list,"$dir/12A.pdf"),
     @(0,'plate','3',"$dir/holes.txt","$dir/3.png"),
@@ -128,16 +125,23 @@ foreach($s in ('X'*3917),('X'*4096),('X'*2400),'-'){
 & $bin bad 1 2 3 | Out-Null
 & $Python verification/coverage.py $dir
 Copy-Item "$dir/directions.json" "$dir/cli.json"
-gcc -std=gnu17 -O0 -DUNICODE -D_UNICODE -Ivendor -Ivendor/wasm3 -Isrc -static verification/bridge.c @all build/runtime.a build/res.o '-Wl,--wrap=malloc,--wrap=calloc,--wrap=compress2,--wrap=m3_NewEnvironment,--wrap=m3_NewRuntime,--wrap=m3_LoadModule' -lgcov -lz -lgdi32 -lwinspool -lshell32 -o "$dir/bridge.exe"
+gcc -std=gnu17 -O0 -DUNICODE -D_UNICODE -Ivendor -Ivendor/wasm3 -Isrc -static verification/bridge.c verification/printing.c @all build/runtime.a build/res.o '-Wl,--wrap=malloc,--wrap=calloc,--wrap=compress2,--wrap=m3_NewEnvironment,--wrap=m3_NewRuntime,--wrap=m3_LoadModule,--wrap=OpenPrinterW,--wrap=DocumentPropertiesW,--wrap=ClosePrinter,--wrap=__imp_CreateDCW,--wrap=__imp_StartDocW,--wrap=__imp_StartPage,--wrap=__imp_EndPage,--wrap=__imp_EndDoc,--wrap=__imp_AbortDoc,--wrap=__imp_FlushFileBuffers,--wrap=__imp_WriteFile' -lgcov -lz -lgdi32 -lwinspool -lshell32 -o "$dir/bridge.exe"
 if($LASTEXITCODE){throw "bridge"}
 & "$dir/bridge.exe"
 if($LASTEXITCODE){throw 'bridge'}
 & $Python verification/coverage.py $dir
+Copy-Item "$dir/directions.json" "$dir/with-bridge.json"
+# Exercise the same desktop job object with the component fault cases.
+gcc -std=gnu17 -Ivendor -Isrc -static "$dir/job.o" src/encoder.c verification/check.c verification/native.c vendor/qrcodegen.c '-Wl,--wrap=malloc,--wrap=calloc,--wrap=__imp__strdup' -lgcov -o "$dir/component.exe"
+if ($LASTEXITCODE){throw 'component link'}
+& "$dir/component.exe"
+if ($LASTEXITCODE){throw 'component'}
+& $Python verification/coverage.py $dir --check
 if($LASTEXITCODE){throw 'coverage'}
 $envline='call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && cbmc verification/prove.c -I src -I vendor --unwind 2 --slice-formula'
-cmd.exe /d /c "$envline --function ext_proof_call_validate_module_x_x_void_x --arrays-uf-always --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/modules.log
+cmd.exe /d /c "$envline --function proof_validate_module --arrays-uf-always --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/modules.log
 if($LASTEXITCODE){throw 'module proof'}
-$envline+=' --function ext_proof_call_validate_layout_x_x_void_x'
+$envline+=' --function proof_validate_layout'
 cmd.exe /d /c "$envline --unwinding-assertions --bounds-check --pointer-check --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check" | Tee-Object -FilePath build/model.log
 if($LASTEXITCODE){throw 'model'}
 cmd.exe /d /c "$envline --cover location" | Tee-Object -FilePath build/locations.log

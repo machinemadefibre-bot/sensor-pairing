@@ -1,42 +1,55 @@
 #include "binding.h"
 
-int logical_slot(int prm_binding_call_x_int_val_idx_pass_elem, int prm_binding_call_x_int_val_idx_physicalSlot_elem) {
-    if ((unsigned)prm_binding_call_x_int_val_idx_physicalSlot_elem>12 || (unsigned)prm_binding_call_x_int_val_idx_pass_elem>1) return -1;
-    if (!prm_binding_call_x_int_val_idx_pass_elem) return prm_binding_call_x_int_val_idx_physicalSlot_elem;
-    return prm_binding_call_x_int_val_idx_physicalSlot_elem>=1 && prm_binding_call_x_int_val_idx_physicalSlot_elem<=6 ? prm_binding_call_x_int_val_idx_physicalSlot_elem+12 : -1;
+int binding_get_logicalSlot_elem(int passIndex_elem, int physicalSlotIndex_elem) {
+    if ((unsigned)physicalSlotIndex_elem > 12 || (unsigned)passIndex_elem > 1)
+        return -1;
+    if (!passIndex_elem)
+        return physicalSlotIndex_elem;
+    return physicalSlotIndex_elem >= 1 && physicalSlotIndex_elem <= 6 ? physicalSlotIndex_elem + 12 : -1;
 }
 
-int ext_binding_call_get_pairingDecision_x_x_int_x(int prm_binding_call_x_int_val_idx_slot_elem, int prm_binding_call_x_int_val_in_expectedDeviceType_x, int prm_binding_call_x_int_val_flag_isPresent_x, int prm_binding_call_x_int_val_flag_isValid_x, int prm_binding_call_x_int_val_in_actualDeviceType_x) {
-    if (prm_binding_call_x_int_val_in_expectedDeviceType_x<0) return file_binding_any_x_int_val_cnst_off_x;
-    if (!prm_binding_call_x_int_val_flag_isPresent_x) return prm_binding_call_x_int_val_idx_slot_elem ? file_binding_any_x_int_val_cnst_missing_x : file_binding_any_x_int_val_cnst_optional_x;
-    if (!prm_binding_call_x_int_val_flag_isValid_x) return file_binding_any_x_int_val_cnst_format_x;
-    if (!prm_binding_call_x_int_val_in_actualDeviceType_x) return file_binding_any_x_int_val_cnst_unverified_x;
-    return prm_binding_call_x_int_val_in_actualDeviceType_x==prm_binding_call_x_int_val_in_expectedDeviceType_x ? file_binding_any_x_int_val_cnst_accept_x : file_binding_any_x_int_val_cnst_mismatch_x;
+int binding_get_pairingDecision(int slotIndex_elem, int expectedDeviceType, int isPresent, int isValid,
+                                int actualDeviceType) {
+    if (expectedDeviceType < 0)
+        return binding_disabled;
+    if (!isPresent)
+        return slotIndex_elem ? binding_missingCode : binding_optional;
+    if (!isValid)
+        return binding_invalidFormat;
+    if (!actualDeviceType)
+        return binding_unverifiedType;
+    return actualDeviceType == expectedDeviceType ? binding_accepted : binding_typeMismatch;
 }
 
-int ext_binding_call_get_targetType_x_x_int_x(int prm_binding_call_x_int_val_idx_slot_elem, int prm_binding_call_x_int_val_in_configuredDeviceType_x) {
-    if (!prm_binding_call_x_int_val_idx_slot_elem) return 5;
-    if (prm_binding_call_x_int_val_idx_slot_elem<1 || prm_binding_call_x_int_val_idx_slot_elem>18 || prm_binding_call_x_int_val_in_configuredDeviceType_x<1 || prm_binding_call_x_int_val_in_configuredDeviceType_x>4) return file_binding_any_x_int_val_cnst_off_x;
-    return prm_binding_call_x_int_val_in_configuredDeviceType_x;
+int binding_get_targetType(int slotIndex_elem, int configuredDeviceType) {
+    if (!slotIndex_elem)
+        return 5;
+    if (slotIndex_elem < 1 || slotIndex_elem > 18 || configuredDeviceType < 1 || configuredDeviceType > 4)
+        return binding_disabled;
+    return configuredDeviceType;
 }
 
 #include <limits.h>
 
-int ext_binding_call_is_validPhoto_x_x_int_x(unsigned prm_binding_call_x_uint_val_dim_width_px,unsigned prm_binding_call_x_uint_val_dim_height_px) {
-    return prm_binding_call_x_uint_val_dim_width_px && prm_binding_call_x_uint_val_dim_height_px && prm_binding_call_x_uint_val_dim_width_px <= INT_MAX/prm_binding_call_x_uint_val_dim_height_px && prm_binding_call_x_uint_val_dim_width_px <= UINT_MAX/(4*file_binding_any_x_int_val_cnst_lineBatch_row);
+int binding_is_validPhoto(unsigned width_px, unsigned height_px) {
+    return width_px && height_px && width_px <= INT_MAX / height_px &&
+           width_px <= UINT_MAX / (4 * binding_lineBatch_row);
 }
-int ext_binding_call_is_validStripe_x_x_int_x(unsigned prm_binding_call_x_uint_val_dim_height_px,unsigned prm_binding_call_x_uint_val_cnt_loadedRow_row,unsigned prm_binding_call_x_uint_val_cnt_stripeRow_row) {
-    return prm_binding_call_x_uint_val_cnt_stripeRow_row<=file_binding_any_x_int_val_cnst_lineBatch_row && prm_binding_call_x_uint_val_cnt_loadedRow_row<=prm_binding_call_x_uint_val_dim_height_px && prm_binding_call_x_uint_val_cnt_stripeRow_row<=prm_binding_call_x_uint_val_dim_height_px-prm_binding_call_x_uint_val_cnt_loadedRow_row;
+int binding_is_validStripe(unsigned height_px, unsigned loadedRowCount_row, unsigned stripeRowCount_row) {
+    return stripeRowCount_row <= binding_lineBatch_row && loadedRowCount_row <= height_px &&
+           stripeRowCount_row <= height_px - loadedRowCount_row;
 }
-int ext_binding_call_is_validRegion_x_x_int_x(int prm_binding_call_x_int_val_dim_width_px,int prm_binding_call_x_int_val_dim_height_px) {
-    return prm_binding_call_x_int_val_dim_width_px>=2 && prm_binding_call_x_int_val_dim_height_px>=2 && prm_binding_call_x_int_val_dim_width_px<=file_binding_any_x_int_val_cnst_maximumSamplingSide_px && prm_binding_call_x_int_val_dim_height_px<=file_binding_any_x_int_val_cnst_maximumSamplingSide_px;
+int binding_is_validRegion(int width_px, int height_px) {
+    return width_px >= 2 && height_px >= 2 && width_px <= binding_maximumSamplingSide_px &&
+           height_px <= binding_maximumSamplingSide_px;
 }
 
 /* Repeated decoding of one label may agree. A second physical label may not. */
-int ext_binding_call_is_distinctObservation_x_x_int_x(int prm_binding_call_x_int_val_flag_hasPriorObservation_x, int prm_binding_call_x_int_val_flag_isSamePass_x, int prm_binding_call_x_int_val_flag_isSameCode_x, int prm_binding_call_x_int_val_flag_isSamePosition_x) {
-    return prm_binding_call_x_int_val_flag_hasPriorObservation_x && (prm_binding_call_x_int_val_flag_isSamePass_x || !prm_binding_call_x_int_val_flag_isSameCode_x || !prm_binding_call_x_int_val_flag_isSamePosition_x);
+int binding_is_distinctObservation(int hasPriorObservation, int isSamePass, int isSameCode,
+                                   int isSamePosition) {
+    return hasPriorObservation && (isSamePass || !isSameCode || !isSamePosition);
 }
 
-unsigned ext_binding_call_get_cornerBit_x_x_uint_bit(int prm_binding_call_x_int_val_idx_corner_elem) {
-    return (unsigned)prm_binding_call_x_int_val_idx_corner_elem<4 ? 1u<<(unsigned)prm_binding_call_x_int_val_idx_corner_elem : 0u;
+unsigned binding_get_cornerBit_bit(int cornerIndex_elem) {
+    return (unsigned)cornerIndex_elem < 4 ? 1u << (unsigned)cornerIndex_elem : 0u;
 }

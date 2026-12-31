@@ -110,6 +110,14 @@ def label_pose(slot,code):
         mid=origin+Vector((0,4.4*direction,.15))
         offsets=[size*direction*Vector((u-.5,v-.5,0)) for u,v in uv]
         return mid,offsets,Vector((0,0,1)),0 if direction==1 else math.pi
+    if code.get("side_clip"):
+        # QR centre (cm) and tilt from the seated clip model, hooks facing inwards.
+        spin=math.atan2(origin.x,-origin.y)
+        turn=Matrix.Rotation(spin,3,'Z')
+        pose=turn @ Matrix.Rotation(-math.radians(13.77),3,'X')
+        mid=origin+turn @ Vector((0,-.58166,1.75941))
+        offsets=[pose @ Vector((size*(u-.5),size*(v-.5),0)) for u,v in uv]
+        return mid,offsets,pose @ Vector((0,0,1)),spin
     # Uniform solid angle. Keep this normal through all fit retries.
     z=1-rng.random()
     az=rng.uniform(0,math.tau)

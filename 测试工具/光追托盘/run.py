@@ -125,9 +125,13 @@ def prepare(args):
     rows = (ROOT / '交付/制码工具/样张' / (face['mold_code']+'.tsv')).read_text('utf-8-sig').splitlines()
     codes = []
     for slot, row in zip(face['slots'], rows, strict=True):
-        text, _, shape = row.partition('\t')
-        size = dict(ink_mm=7, quiet_mm=1.5, outer_mm=10) if shape.strip()=='卡扣' else dims['device_qr']
-        codes.append(sticker(slot['code'], text, size))
+        text, _, fields = row.partition('\t')
+        clip = fields.partition('\t')[0].strip() == '卡扣'
+        size = dict(ink_mm=5.56, quiet_mm=0.5, outer_mm=6.56) if clip else dims['device_qr']
+        code = sticker(slot['code'], text, size)
+        if clip:
+            code['side_clip'] = True
+        codes.append(code)
     anchors = [sticker(key, face['corner_tags'][key]['payload'], dims['anchor_qr'], version=1)
                for key in ('TL','TR','BR','BL')]
     views = camera_views(args.seed, args.frames, args.sampling, args.batch_seed, args.round_index)

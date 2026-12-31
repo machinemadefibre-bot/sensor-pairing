@@ -11,7 +11,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args.Length != 0)
-            return Core.label_command();
+            return Core.label_process_command();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(_ =>

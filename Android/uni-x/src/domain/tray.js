@@ -24,7 +24,7 @@ export function liveTray(C,targets,first,identify,accept){
     active|=1<<j
     if(i===0)optional|=1<<j
   }
-  const address=C.external_liveTray_workerThread_borrowed_double_functionPtr_result_acquireSession_x()
+  const address=C.liveTray_wrk_get_session_bor()
   let data=new Float64Array(C.memory.buffer,address,506)
   let basis,identity,lock
   reset()
@@ -43,7 +43,7 @@ export function liveTray(C,targets,first,identify,accept){
     data.set(session)
     const mismatch=basis&&(face!==basis.face||cabinetId!==basis.cabinetId||cabinetVersion!==basis.cabinetVersion)
     const weak=basis&&(rc===-2&&frame.issue===-3||rc===-3)
-    const gate=C.external_liveTray_workerThread_x_int_function_result_beginFrame_x(weak?-1:rc,+!!tracked,session[2],visible,+!!mismatch)
+    const gate=C.liveTray_wrk_begin_frame(weak?-1:rc,+!!tracked,session[2],visible,+!!mismatch)
     session[0]=data[0];session[1]=data[1]
     if(gate===0||gate===-1&&session[0]){
       // Keep verified payloads and their tray coordinates. Screen tracks and
@@ -90,12 +90,12 @@ export function liveTray(C,targets,first,identify,accept){
     }
     // Validation can mutate the pairing state. Call it only for decoded
     // observations whose inverse projection has a finite positive radius.
-    const candidates=C.external_liveTray_workerThread_x_unsignedInt_function_result_projectFrame_x()
+    const candidates=C.liveTray_wrk_project_frame_bit()
     let accepted=0
     for(const {i,j} of targets)
       if((candidates&(1<<j))&&accept(i,observed[j].raw))accepted|=1<<j
     if(data.buffer!==C.memory.buffer)data=new Float64Array(C.memory.buffer,address,506)
-    const action=C.external_liveTray_workerThread_x_int_function_result_mergeFrame_x(active,optional,accepted,different,+!!tracked,width,height)
+    const action=C.liveTray_wrk_merge_frame(active,optional,accepted,different,+!!tracked,width,height)
     session.set(data.subarray(0,149))
     const scanned=session[2]
     for(let j=25;j<29;j++)if(scanned&(1<<j))corners.add(j)

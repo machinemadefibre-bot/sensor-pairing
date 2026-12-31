@@ -1,101 +1,62 @@
 #include <assert.h>
 #include <limits.h>
 #include "../engine/binding.h"
-void ext_proofPairing_call_validate_binding_x_x_void_x(int prm_proofPairing_call_x_int_val_idx_trayPass_elem,
-    int prm_proofPairing_call_x_int_val_idx_physicalSlot_elem,
-    int prm_proofPairing_call_x_int_val_in_template_x,
-    int prm_proofPairing_call_x_int_val_idx_targetSlot_elem,
-    int prm_proofPairing_call_x_int_val_in_expectedType_x,
-    int prm_proofPairing_call_x_int_val_flag_isPresent_x,
-    int prm_proofPairing_call_x_int_val_flag_isValid_x,
-    int prm_proofPairing_call_x_int_val_in_actualType_x,
-    int prm_proofPairing_call_x_int_val_flag_isSamePosition_x) {
-    unsigned loc_proofPairing_call_x_uint_val_res_cornerMask_bit =
-        ext_binding_call_get_cornerBit_x_x_uint_bit(prm_proofPairing_call_x_int_val_idx_physicalSlot_elem);
-    assert(
-        loc_proofPairing_call_x_uint_val_res_cornerMask_bit == (prm_proofPairing_call_x_int_val_idx_physicalSlot_elem == 0      ? 1u
-                                                                   : prm_proofPairing_call_x_int_val_idx_physicalSlot_elem == 1 ? 2u
-                                                                   : prm_proofPairing_call_x_int_val_idx_physicalSlot_elem == 2 ? 4u
-                                                                   : prm_proofPairing_call_x_int_val_idx_physicalSlot_elem == 3 ? 8u
-                                                                                                                                : 0u));
-    assert(
-        (loc_proofPairing_call_x_uint_val_res_cornerMask_bit & ~15u) == 0 &&
-        (!loc_proofPairing_call_x_uint_val_res_cornerMask_bit ||
-            (loc_proofPairing_call_x_uint_val_res_cornerMask_bit & (loc_proofPairing_call_x_uint_val_res_cornerMask_bit - 1u)) == 0));
-    assert((loc_proofPairing_call_x_uint_val_res_cornerMask_bit != 0) ==
-           (prm_proofPairing_call_x_int_val_idx_physicalSlot_elem >= 0 && prm_proofPairing_call_x_int_val_idx_physicalSlot_elem < 4));
-    int loc_proofPairing_call_x_int_val_idx_logicalSlot_elem =
-        logical_slot(prm_proofPairing_call_x_int_val_idx_trayPass_elem, prm_proofPairing_call_x_int_val_idx_physicalSlot_elem);
-    if (prm_proofPairing_call_x_int_val_idx_trayPass_elem == 0 && prm_proofPairing_call_x_int_val_idx_physicalSlot_elem >= 0 &&
-        prm_proofPairing_call_x_int_val_idx_physicalSlot_elem <= 12)
-        assert(loc_proofPairing_call_x_int_val_idx_logicalSlot_elem == prm_proofPairing_call_x_int_val_idx_physicalSlot_elem);
-    else if (prm_proofPairing_call_x_int_val_idx_trayPass_elem == 1 && prm_proofPairing_call_x_int_val_idx_physicalSlot_elem >= 1 &&
-             prm_proofPairing_call_x_int_val_idx_physicalSlot_elem <= 6) {
-        assert(loc_proofPairing_call_x_int_val_idx_logicalSlot_elem>12 && loc_proofPairing_call_x_int_val_idx_logicalSlot_elem<=18);
-        assert((loc_proofPairing_call_x_int_val_idx_logicalSlot_elem-1)%3==(prm_proofPairing_call_x_int_val_idx_physicalSlot_elem-1)%3);
-        assert((loc_proofPairing_call_x_int_val_idx_logicalSlot_elem - 1) / 3 ==
-               (prm_proofPairing_call_x_int_val_idx_physicalSlot_elem - 1) / 3 + 4);
+void proofPairing_validate_binding(int trayPassIndex_elem, int physicalSlotIndex_elem, int template,
+                                   int targetSlotIndex_elem, int expectedType, int isPresent, int isValid,
+                                   int actualType, int isSamePosition) {
+    unsigned cornerMask_bit = binding_get_cornerBit_bit(physicalSlotIndex_elem);
+    assert(cornerMask_bit == (physicalSlotIndex_elem == 0   ? 1u
+                              : physicalSlotIndex_elem == 1 ? 2u
+                              : physicalSlotIndex_elem == 2 ? 4u
+                              : physicalSlotIndex_elem == 3 ? 8u
+                                                            : 0u));
+    assert((cornerMask_bit & ~15u) == 0 &&
+           (!cornerMask_bit || (cornerMask_bit & (cornerMask_bit - 1u)) == 0));
+    assert((cornerMask_bit != 0) == (physicalSlotIndex_elem >= 0 && physicalSlotIndex_elem < 4));
+    int logicalSlotIndex_elem = binding_get_logicalSlot_elem(trayPassIndex_elem, physicalSlotIndex_elem);
+    if (trayPassIndex_elem == 0 && physicalSlotIndex_elem >= 0 && physicalSlotIndex_elem <= 12)
+        assert(logicalSlotIndex_elem == physicalSlotIndex_elem);
+    else if (trayPassIndex_elem == 1 && physicalSlotIndex_elem >= 1 && physicalSlotIndex_elem <= 6) {
+        assert(logicalSlotIndex_elem > 12 && logicalSlotIndex_elem <= 18);
+        assert((logicalSlotIndex_elem - 1) % 3 == (physicalSlotIndex_elem - 1) % 3);
+        assert((logicalSlotIndex_elem - 1) / 3 == (physicalSlotIndex_elem - 1) / 3 + 4);
     } else
-        assert(loc_proofPairing_call_x_int_val_idx_logicalSlot_elem == -1);
-    int loc_proofPairing_call_x_int_val_res_targetType_x = ext_binding_call_get_targetType_x_x_int_x(
-        prm_proofPairing_call_x_int_val_idx_targetSlot_elem, prm_proofPairing_call_x_int_val_in_template_x);
-    if(!prm_proofPairing_call_x_int_val_idx_targetSlot_elem) assert(loc_proofPairing_call_x_int_val_res_targetType_x==5);
-    else if (prm_proofPairing_call_x_int_val_idx_targetSlot_elem < 1 || prm_proofPairing_call_x_int_val_idx_targetSlot_elem > 18 ||
-             prm_proofPairing_call_x_int_val_in_template_x < 1 || prm_proofPairing_call_x_int_val_in_template_x > 4)
-        assert(loc_proofPairing_call_x_int_val_res_targetType_x == file_binding_any_x_int_val_cnst_off_x);
-    else assert(loc_proofPairing_call_x_int_val_res_targetType_x==prm_proofPairing_call_x_int_val_in_template_x);
-    if (ext_binding_call_is_validRegion_x_x_int_x(
-            prm_proofPairing_call_x_int_val_in_template_x, prm_proofPairing_call_x_int_val_idx_targetSlot_elem)) {
-        assert(prm_proofPairing_call_x_int_val_in_template_x >= 2 && prm_proofPairing_call_x_int_val_idx_targetSlot_elem >= 2 &&
-               prm_proofPairing_call_x_int_val_in_template_x <= 4096 && prm_proofPairing_call_x_int_val_idx_targetSlot_elem <= 4096);
-        assert(prm_proofPairing_call_x_int_val_in_template_x - 1 < file_binding_any_x_int_val_cnst_maximumSamplingSide_px &&
-               prm_proofPairing_call_x_int_val_idx_targetSlot_elem - 1 < file_binding_any_x_int_val_cnst_maximumSamplingSide_px);
+        assert(logicalSlotIndex_elem == -1);
+    int targetType = binding_get_targetType(targetSlotIndex_elem, template);
+    if (!targetSlotIndex_elem)
+        assert(targetType == 5);
+    else if (targetSlotIndex_elem < 1 || targetSlotIndex_elem > 18 || template < 1 || template > 4)
+        assert(targetType == binding_disabled);
+    else
+        assert(targetType == template);
+    if (binding_is_validRegion(template, targetSlotIndex_elem)) {
+        assert(template >= 2 && targetSlotIndex_elem >= 2 && template <= 4096 &&
+               targetSlotIndex_elem <= 4096);
+        assert(template - 1 < binding_maximumSamplingSide_px &&
+               targetSlotIndex_elem - 1 < binding_maximumSamplingSide_px);
     }
-    if (ext_binding_call_is_validStripe_x_x_int_x((unsigned)prm_proofPairing_call_x_int_val_in_actualType_x,
-            (unsigned)prm_proofPairing_call_x_int_val_flag_isPresent_x,
-            (unsigned)prm_proofPairing_call_x_int_val_flag_isValid_x)) {
-        assert((unsigned)prm_proofPairing_call_x_int_val_flag_isPresent_x + (unsigned)prm_proofPairing_call_x_int_val_flag_isValid_x <=
-               (unsigned)prm_proofPairing_call_x_int_val_in_actualType_x);
-        assert((unsigned)prm_proofPairing_call_x_int_val_flag_isValid_x<=file_binding_any_x_int_val_cnst_lineBatch_row);
+    if (binding_is_validStripe((unsigned)actualType, (unsigned)isPresent, (unsigned)isValid)) {
+        assert((unsigned)isPresent + (unsigned)isValid <= (unsigned)actualType);
+        assert((unsigned)isValid <= binding_lineBatch_row);
     }
-    if (ext_binding_call_is_validPhoto_x_x_int_x(
-            (unsigned)prm_proofPairing_call_x_int_val_in_template_x, (unsigned)prm_proofPairing_call_x_int_val_idx_targetSlot_elem)) {
-        assert((unsigned)prm_proofPairing_call_x_int_val_in_template_x > 0 &&
-               (unsigned)prm_proofPairing_call_x_int_val_idx_targetSlot_elem > 0);
-        assert((unsigned)prm_proofPairing_call_x_int_val_in_template_x*4*file_binding_any_x_int_val_cnst_lineBatch_row<=UINT_MAX);
-        assert((unsigned)prm_proofPairing_call_x_int_val_in_template_x<=UINT_MAX/(4*file_binding_any_x_int_val_cnst_lineBatch_row));
+    if (binding_is_validPhoto((unsigned)template, (unsigned)targetSlotIndex_elem)) {
+        assert((unsigned)template > 0 && (unsigned)targetSlotIndex_elem > 0);
+        assert((unsigned)template * 4 * binding_lineBatch_row <= UINT_MAX);
+        assert((unsigned)template <= UINT_MAX / (4 * binding_lineBatch_row));
     }
-    int loc_proofPairing_call_x_int_val_flag_isAmbiguous_x =
-        ext_binding_call_is_distinctObservation_x_x_int_x(prm_proofPairing_call_x_int_val_flag_isPresent_x,
-            prm_proofPairing_call_x_int_val_flag_isValid_x,
-            prm_proofPairing_call_x_int_val_in_actualType_x,
-            prm_proofPairing_call_x_int_val_flag_isSamePosition_x);
-    assert(!loc_proofPairing_call_x_int_val_flag_isAmbiguous_x ==
-           (!prm_proofPairing_call_x_int_val_flag_isPresent_x ||
-               (!prm_proofPairing_call_x_int_val_flag_isValid_x && prm_proofPairing_call_x_int_val_in_actualType_x &&
-                   prm_proofPairing_call_x_int_val_flag_isSamePosition_x)));
-    if (prm_proofPairing_call_x_int_val_flag_isPresent_x && prm_proofPairing_call_x_int_val_flag_isValid_x)
-        assert(loc_proofPairing_call_x_int_val_flag_isAmbiguous_x);
-    int loc_proofPairing_call_x_int_val_stat_pairingDecision_x =
-        ext_binding_call_get_pairingDecision_x_x_int_x(prm_proofPairing_call_x_int_val_idx_targetSlot_elem,
-            prm_proofPairing_call_x_int_val_in_expectedType_x,
-            prm_proofPairing_call_x_int_val_flag_isPresent_x,
-            prm_proofPairing_call_x_int_val_flag_isValid_x,
-            prm_proofPairing_call_x_int_val_in_actualType_x);
-    assert((loc_proofPairing_call_x_int_val_stat_pairingDecision_x == file_binding_any_x_int_val_cnst_accept_x) ==
-           (prm_proofPairing_call_x_int_val_in_expectedType_x >= 0 && prm_proofPairing_call_x_int_val_flag_isPresent_x &&
-               prm_proofPairing_call_x_int_val_flag_isValid_x && prm_proofPairing_call_x_int_val_in_actualType_x &&
-               prm_proofPairing_call_x_int_val_in_actualType_x == prm_proofPairing_call_x_int_val_in_expectedType_x));
-    assert((loc_proofPairing_call_x_int_val_stat_pairingDecision_x == file_binding_any_x_int_val_cnst_optional_x) ==
-           (prm_proofPairing_call_x_int_val_idx_targetSlot_elem == 0 && prm_proofPairing_call_x_int_val_in_expectedType_x >= 0 &&
-               !prm_proofPairing_call_x_int_val_flag_isPresent_x));
-    assert((loc_proofPairing_call_x_int_val_stat_pairingDecision_x == file_binding_any_x_int_val_cnst_off_x) ==
-           (prm_proofPairing_call_x_int_val_in_expectedType_x < 0));
-    assert((loc_proofPairing_call_x_int_val_stat_pairingDecision_x == file_binding_any_x_int_val_cnst_mismatch_x) ==
-           (prm_proofPairing_call_x_int_val_in_expectedType_x >= 0 && prm_proofPairing_call_x_int_val_flag_isPresent_x &&
-               prm_proofPairing_call_x_int_val_flag_isValid_x && prm_proofPairing_call_x_int_val_in_actualType_x &&
-               prm_proofPairing_call_x_int_val_in_actualType_x != prm_proofPairing_call_x_int_val_in_expectedType_x));
-    assert((loc_proofPairing_call_x_int_val_stat_pairingDecision_x == file_binding_any_x_int_val_cnst_unverified_x) ==
-           (prm_proofPairing_call_x_int_val_in_expectedType_x >= 0 && prm_proofPairing_call_x_int_val_flag_isPresent_x &&
-               prm_proofPairing_call_x_int_val_flag_isValid_x && !prm_proofPairing_call_x_int_val_in_actualType_x));
+    int isAmbiguous = binding_is_distinctObservation(isPresent, isValid, actualType, isSamePosition);
+    assert(!isAmbiguous == (!isPresent || (!isValid && actualType && isSamePosition)));
+    if (isPresent && isValid)
+        assert(isAmbiguous);
+    int pairingDecision =
+        binding_get_pairingDecision(targetSlotIndex_elem, expectedType, isPresent, isValid, actualType);
+    assert((pairingDecision == binding_accepted) ==
+           (expectedType >= 0 && isPresent && isValid && actualType && actualType == expectedType));
+    assert((pairingDecision == binding_optional) ==
+           (targetSlotIndex_elem == 0 && expectedType >= 0 && !isPresent));
+    assert((pairingDecision == binding_disabled) == (expectedType < 0));
+    assert((pairingDecision == binding_typeMismatch) ==
+           (expectedType >= 0 && isPresent && isValid && actualType && actualType != expectedType));
+    assert((pairingDecision == binding_unverifiedType) ==
+           (expectedType >= 0 && isPresent && isValid && !actualType));
 }

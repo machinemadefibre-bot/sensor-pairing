@@ -13,34 +13,33 @@ internal enum Format { PDF, PNG, SVG }
 internal static class Core
 {
     private const string Dll = "LabelCore.dll";
-    [DllImport(Dll)] internal static extern int label_command();
-    [DllImport(Dll)] internal static extern int label_start();
-    [DllImport(Dll)] internal static extern void label_end();
-    [DllImport(Dll)] internal static extern int label_slots(int pattern);
-    [DllImport(Dll)] internal static extern int label_count();
-    [DllImport(Dll)] internal static extern int label_device_sizes();
-    [DllImport(Dll)] internal static extern int label_dimensions(int anchor, out int margin, out int cut);
-    [DllImport(Dll)] internal static extern int label_sticker_count();
-    [DllImport(Dll)] internal static extern int label_pages();
-    [DllImport(Dll)] internal static extern int label_page_size();
-    [DllImport(Dll)] private static extern nint label_text(int index);
-    [DllImport(Dll)] private static extern nint label_build_payload(Mode mode, int pattern, int type, int gw, int quality, byte[] data, [MarshalAs(UnmanagedType.LPUTF8Str)] string trayModel, [MarshalAs(UnmanagedType.LPUTF8Str)] string payload);
-    [DllImport(Dll)] private static extern nint label_preview(int page, out int width, out int height);
-    [DllImport(Dll)] private static extern nint label_stickers(int page, out int width, out int height);
+    [DllImport(Dll)] internal static extern int label_process_command();
+    [DllImport(Dll)] internal static extern int label_initialize_session();
+    [DllImport(Dll)] internal static extern void label_deinitialize_session();
+    [DllImport(Dll)] internal static extern int label_get_slotCount_elem(int pattern);
+    [DllImport(Dll)] internal static extern int label_get_codeCount_elem();
+    [DllImport(Dll)] internal static extern int label_get_symbolWidth_mm(int anchor, out int margin, out int cut);
+    [DllImport(Dll)] internal static extern int label_get_stickerCount_elem();
+    [DllImport(Dll)] internal static extern int label_get_pageCount_page();
+    [DllImport(Dll)] internal static extern int label_get_pageCapacity_elem();
+    [DllImport(Dll)] private static extern nint label_get_codeText_bor_byte(int index);
+    [DllImport(Dll)] private static extern nint label_create_payloadJob_bor_elem(Mode mode, int pattern, int type, int gw, int quality, byte[] data, [MarshalAs(UnmanagedType.LPUTF8Str)] string trayModel, [MarshalAs(UnmanagedType.LPUTF8Str)] string payload);
+    [DllImport(Dll)] private static extern nint label_get_preview_bor_byte(int page, out int width, out int height);
+    [DllImport(Dll)] private static extern nint label_get_stickerPreview_bor_byte(int page, out int width, out int height);
     [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
-    internal static extern int label_save(string path, Format format, int index);
+    internal static extern int label_write_image(string path, Format format, int index);
     [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
-    private static extern nint label_read(string path);
+    private static extern nint label_read_manifest_give_byte(string path);
     [DllImport(Dll, CharSet=CharSet.Unicode, ExactSpelling=true)]
-    internal static extern int label_save_list(string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string utf8);
-    [DllImport(Dll)] private static extern void label_free(nint text);
+    internal static extern int label_write_manifest(string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string utf8);
+    [DllImport(Dll)] private static extern void label_free_text(nint text);
 
     internal static string? Read(string path)
     {
-        nint data = label_read(path);
+        nint data = label_read_manifest_give_byte(path);
         if (data == 0) return null;
         string text = Marshal.PtrToStringUTF8(data)!;
-        label_free(data);
+        label_free_text(data);
         return text.TrimStart('\uFEFF');
     }
 
@@ -73,18 +72,18 @@ internal static class Core
         catch (Microsoft.VisualBasic.FileIO.MalformedLineException) { return ""; }
     }
 
-    internal static string Text(int index) => Marshal.PtrToStringUTF8(label_text(index))!;
+    internal static string Text(int index) => Marshal.PtrToStringUTF8(label_get_codeText_bor_byte(index))!;
 
     internal static string? Build(Mode mode, int pattern, int type, bool gateway, bool quality, string input, string trayModel, string payload)
     {
         byte[] data = Encoding.UTF8.GetBytes(input.ReplaceLineEndings("\n") + '\0');
-        return Marshal.PtrToStringUni(label_build_payload(mode, pattern, type, gateway ? 1 : 0, quality ? 1 : 0, data, trayModel, payload));
+        return Marshal.PtrToStringUni(label_create_payloadJob_bor_elem(mode, pattern, type, gateway ? 1 : 0, quality ? 1 : 0, data, trayModel, payload));
     }
 
     internal static unsafe WriteableBitmap? Preview(int page, bool stickers)
     {
-        nint data = stickers ? label_stickers(page, out int width, out int height) :
-            label_preview(page, out width, out height);
+        nint data = stickers ? label_get_stickerPreview_bor_byte(page, out int width, out int height) :
+            label_get_preview_bor_byte(page, out width, out height);
         if (data == 0) return null;
         var bitmap = new WriteableBitmap(width, height);
         using var target = bitmap.PixelBuffer.AsStream();

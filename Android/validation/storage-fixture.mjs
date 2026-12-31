@@ -43,3 +43,24 @@ export function patched(old, encoded) {
     delta.copy(out,delta.readUInt32BE(i)*n,i+4,i+4+n)
   return out
 }
+
+// Load the 12B samples through a cabinet ledger with their original template.
+export async function cabinetLedger(cabinet = "", mode = 5) {
+  await import("./bind.mjs")
+  const {default:init} = await import("../uni-x/src/static/sql-wasm.js")
+  const {default:seed} = await import("../uni-x/src/domain/defaults.json", {with:{type:"json"}})
+  const {openStore} = await import("../uni-x/src/storage/index.js")
+  await init({useOldExtensionFunctions:false})
+  globalThis.initSqlJs = init
+  const state = fixture(0)
+  const scope = {project:"东厂区", room:"1号配电室", mode}
+  Object.assign(state.draft,scope,{cabinet})
+  state.queue = ["AH01","AH02"].map(cabinet => ({...scope,cabinet}))
+  let image
+  const store = await openStore({
+    readDatabase:()=>"",
+    writeDatabase:bytes=>{image=bytes;return true}
+  },state,seed)
+  store.close()
+  return image
+}

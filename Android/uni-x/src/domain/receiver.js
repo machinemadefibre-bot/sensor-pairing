@@ -9,10 +9,10 @@ export function sensorReading(bridge,catalog,raw,manual,many){
   const [text,kind]=catalog.decode(raw)
   if(!bridge.put(text))return null
   pairing.assignPoint(1,manual,kind,many)
-  const actual=core.actual(1)
+  const actual=core.pairing_get_actualType(1)
   pairing.configurePoint(1,false,0,actual>=1&&actual<=4?actual:1)
-  return {actual,id:bridge.read(core.identity(1)),status:pairing.scanStatus(1),
-    warn:core.warn_value(1),alarm:core.alarm_value(1)}
+  return {actual,id:bridge.read(core.pairing_get_deviceIdentifier_bor_byte(1)),status:pairing.scanStatus(1),
+    warn:core.pairing_get_warningTemperature_degC(1),alarm:core.pairing_get_alarmTemperature_degC(1)}
 }
 
 export function receiverReview(d,records,bridge,catalog,correcting){

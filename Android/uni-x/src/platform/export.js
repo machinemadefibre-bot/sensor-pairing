@@ -37,22 +37,22 @@ function withCells(C, values, use) {
 
 function render(C, data, format) {
   const {t_cabinet:cabinets,t_project_room:rooms,t_pairing_point:points} = data
-  const meta = C.external_serialization_callerThread_borrowed_char_functionPtrConst_result_acquirePlan_byte(format,cabinets.length)
+  const meta = C.serialization_get_plan_bor_byte(format,cabinets.length)
   if (!meta) throw Error("内存不足")
   const plan = JSON.parse(readText(C,meta))
   const output = (split = 0) => {
-    const ptr = C.external_serialization_callerThread_borrowed_char_functionPtrConst_result_acquireOutput_byte() >>> 0
-    const size = C.external_serialization_callerThread_x_uint32T_function_length_acquireOutput_byte() >>> 0
+    const ptr = C.serialization_get_output_bor_byte() >>> 0
+    const size = C.serialization_get_outputLength_byte() >>> 0
     return decodeText(C,ptr+split,size-split) + (split ? decodeText(C,ptr,split) : "")
   }
   const parts = [rooms[0].project_name,rooms[0].room_name,cabinets[0].cabinet_no]
-  if (!withCells(C,parts,p => C.external_serialization_callerThread_x_int_function_result_encodeFileName_x(format,cabinets.length,p)))
+  if (!withCells(C,parts,p => C.serialization_encode_fileName(format,cabinets.length,p)))
     throw Error("内存不足")
   const name = output()
   if (plan.json) return [name,plan.mime,JSON.stringify(data)]
 
   function sheet(index, values) {
-    const split = withCells(C,values,p => C.external_serialization_callerThread_x_uint32T_function_offset_encodeSheet_byte(
+    const split = withCells(C,values,p => C.serialization_encode_sheet_byte(
       index,format,p,values.length)) >>> 0
     if (split === 0xffffffff) throw Error("内存不足")
     return output(split)
@@ -95,7 +95,7 @@ function render(C, data, format) {
   for (const e of data.t_operation_log)
     values.push(e.operator,e.operated_at,...location.get(e.cabinet_id),e.action,"","","","")
   for (const p of points) {
-    if (C.external_serialization_callerThread_x_int_function_result_includePoint_x(!!p.note,p.verify_mode === "整盘")){
+    if (C.serialization_should_includePoint(!!p.note,p.verify_mode === "整盘")){
       const [project,room,cabinet]=location.get(p.cabinet_id)
       values.push(p.operator,p.paired_at,project,room,p.cabinet_no??cabinet,plan.lock,p.slot_code,p.verify_mode,p.note,p.raw_code)
     }
@@ -112,7 +112,7 @@ export function exportFiles(store, records, format, host = globalThis.Host) {
   try {
     file = render(C,data,format)
   } finally {
-    C.external_serialization_callerThread_x_void_function_x_releaseWorkbook_x()
+    C.serialization_release_workbook()
   }
   host.save(...file)
   return true

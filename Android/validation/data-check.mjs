@@ -40,11 +40,11 @@ for (let n=512; n<=65536; n*=2) {
     before.copy(after)
     after[n-1]=1
     after[after.length-1]=2
-    const offset=before.length+C.external_storage_callerThread_x_uint32T_function_offset_acquireImage_byte(after.length)
+    const offset=before.length+C.storage_get_imageOffset_byte(after.length)
     withBuffer(C,offset+after.length,(ptr,bytes)=>{
       bytes.set(before)
       bytes.set(after,offset)
-      const size=C.external_storage_callerThread_x_uint32T_function_length_encodePageDelta_byte(ptr,before.length,after.length)
+      const size=C.storage_encode_pageDelta_byte(ptr,before.length,after.length)
       const packet=Buffer.from(bytes.subarray(before.length,before.length+size))
       assert.equal(size,28+2*(n+4))
       assert.equal(packet.readUInt32BE(24),0)

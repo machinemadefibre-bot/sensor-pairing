@@ -20,7 +20,7 @@ export function pairingSnapshot(store, cabinetIds) {
   }
   const C = pairingCore()
   const data = {schema_version:schemaVersion}
-  for (const table of readText(C,C.external_storage_callerThread_borrowed_char_functionPtrConst_result_acquireSnapshotField_x()).split(" "))
+  for (const table of readText(C,C.storage_get_snapshotField_bor_byte()).split(" "))
     data[table] = snapshot[table]
   return data
 }
@@ -30,7 +30,7 @@ export function pairingEventId(cabinet_id, revision) {
 }
 
 function accepted(ack, {event_id,cabinet_id,revision}) {
-  return pairingCore().external_storage_callerThread_x_int_function_result_acceptReceipt_x(
+  return pairingCore().storage_accept_receipt(
     ack?.accepted === true,ack?.event_id === event_id,
     ack?.cabinet_id === cabinet_id,ack?.revision === revision)
 }

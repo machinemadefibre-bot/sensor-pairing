@@ -19,26 +19,26 @@ function one(unit,{data,info:{width,height,channels}}){
   }}}).exports
   c._initialize()
   Object.values(layout.corner_tags_json).forEach(({tag,x,y},i)=>{
-    Buffer.from(c.memory.buffer).write(tag+'\0',c.input())
-    assert(c.set_marker(i,x,y))
+    Buffer.from(c.memory.buffer).write(tag+'\0',c.pairing_get_inputBuffer_bor_byte())
+    assert(c.tray_wrk_set_marker(i,x,y))
   })
   const start=performance.now()
-  const p=c.photo(width,height)
+  const p=c.vision_wrk_prepare_photoStripe_bor_px(width,height)
   assert(p)
   for(let y=0;y<height;y+=128){
     const n=Math.min(128,height-y)
     new Uint8Array(c.memory.buffer,p,n*width*4).set(data.subarray(y*width*4,(y+n)*width*4))
-    assert(c.push_rows(n))
+    assert(c.vision_wrk_append_photoRow(n))
   }
   const pixels=performance.now()
-  const focus=c.focus(),rc=c.locate(),mask=c.corner_mask(),issue=c.corner_issue()
+  const focus=c.vision_wrk_calculate_focusScore(),rc=c.vision_wrk_locate_marker(),mask=c.vision_wrk_get_cornerMask_bit(),issue=c.vision_wrk_get_cornerIssue()
   const located=performance.now()
   const batch=rc!==1?[]:slots.map(({x,y,width:w,height:h},i)=>{
-    const ptr=c.read_slot(i,x,y,w,h),mem=Buffer.from(c.memory.buffer)
+    const ptr=c.vision_wrk_read_slot_bor_byte(i,x,y,w,h),mem=Buffer.from(c.memory.buffer)
     assert(ptr)
-    return {raw:mem.toString('utf8',ptr,mem.indexOf(0,ptr)),multi:c.multiple()}
+    return {raw:mem.toString('utf8',ptr,mem.indexOf(0,ptr)),multi:c.vision_wrk_get_ambiguityStatus()}
   })
-  c.release_photo()
+  c.vision_wrk_release_photo()
   const end=performance.now()
   const answer={rc,mask,issue,focus,batch}
   const summary={rc,mask,issue,focus,hits:batch.filter(p=>p.raw).length,multiple:batch.filter(p=>p.multi).length,

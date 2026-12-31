@@ -8,11 +8,11 @@ import {frame, attach, applyFrame, readState} from "./projection.js"
 import {snapshot} from "./snapshot.js"
 
 function pageDelta(C, previous, image, encode) {
-  const offset = previous.length + C.external_storage_callerThread_x_uint32T_function_offset_acquireImage_byte(image.length)
+  const offset = previous.length + C.storage_get_imageOffset_byte(image.length)
   return withBuffer(C,offset+image.length,(ptr,bytes) => {
     bytes.set(previous)
     bytes.set(image,offset)
-    const length = C.external_storage_callerThread_x_uint32T_function_length_encodePageDelta_byte(ptr,previous.length,image.length) >>> 0
+    const length = C.storage_encode_pageDelta_byte(ptr,previous.length,image.length) >>> 0
     if (!length) throw Error("台账保存失败")
     return encode(bytes.subarray(previous.length,previous.length+length))
   })
@@ -20,11 +20,11 @@ function pageDelta(C, previous, image, encode) {
 
 function checkState(state) {
   const C = pairingCore()
-  if (!C.external_storage_callerThread_x_int_function_result_validateLedger_x(
+  if (!C.storage_validate_ledger(
     Array.isArray(state.records),Array.isArray(state.queue),Array.isArray(state.paused),!!state.draft))
     throw Error("台账结构不完整")
   for (const group of [[state.draft],state.paused,state.records]) for (const r of group) {
-    if (!C.external_storage_callerThread_x_int_function_result_validateCabinet_x(
+    if (!C.storage_validate_cabinet(
       typeof r.project === "string",typeof r.room === "string",typeof r.cabinet === "string",
       Array.isArray(r.points),Array.isArray(r.events),Array.isArray(r.photos),r.mode != null))
       throw Error("柜体数据不完整")
@@ -52,7 +52,7 @@ function openImage(SQL, bytes) {
 export async function openStore(host, initialState, seed, {sqlite,encode,decode} = database) {
   const SQL = await sqlite()
   const C = pairingCore()
-  const policy = C.external_storage_callerThread_x_int_function_result_selectCommit_x
+  const policy = C.storage_select_commit
   const source = host.readDatabase()
   if (source == null) throw Error("台账读取失败")
   let bytes = source === "" ? undefined : decode(source)
@@ -144,7 +144,7 @@ export async function openStore(host, initialState, seed, {sqlite,encode,decode}
 
   try {
     if (bytes !== undefined) {
-      if (!C.external_storage_callerThread_x_int_function_result_validateImage_x(
+      if (!C.storage_validate_image(
         scalar(db,"PRAGMA application_id") === applicationId, scalar(db,"PRAGMA user_version") === schemaVersion,
         scalar(db,"PRAGMA integrity_check") === "ok", !db.exec("PRAGMA foreign_key_check").length))
         throw Error("台账损坏或数据库版本不兼容")

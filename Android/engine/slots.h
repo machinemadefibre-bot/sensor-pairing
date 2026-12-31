@@ -1,137 +1,114 @@
-#ifndef mac_slot_any_x_x_x_flag_isHeaderIncluded_x
-#define mac_slot_any_x_x_x_flag_isHeaderIncluded_x
+#ifndef slot_isHeaderIncluded
+#define slot_isHeaderIncluded
 
-uint8_t *slot_source(void) { return int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px; }
-double *slot_matrix(void) { return int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0]; }
-unsigned slot_width(void) { return int_vision_wrk_x_uint_val_dim_width_px; }
+uint8_t *slot_wrk_get_source_bor_px(void) {
+    return vision_wrk_own_grayscaleImage_px;
+}
+double *slot_wrk_get_projectionMatrix_bor(void) {
+    return vision_wrk_projectionMatrix[0];
+}
+unsigned slot_wrk_get_width_px(void) {
+    return vision_wrk_width_px;
+}
 
-/* Enclose every scale using the exact raster radii from read_slot.
+/* Enclose every scale using the exact raster radii from vision_wrk_read_slot_bor_byte.
    Bound each numerator and the denominator separately using the same
    binary64 operations as rectify(). Keep singular projections local. */
-const unsigned *slot_band(double prm_slot_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,
-    double prm_slot_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,
-    double prm_slot_wrk_x_dbl_val_in_regionWidth_mm,
-    double prm_slot_wrk_x_dbl_val_in_regionHeight_mm) {
-    static unsigned loc_slot_wrk_own_uint_arr4_stat_band_px[4];
-    double loc_slot_wrk_x_dbl_val_stat_horizontalDifference_mm=0,loc_slot_wrk_x_dbl_val_stat_verticalDifference_mm=0;
-    int_volume_wrk_get_extent_x_x_void_x(prm_slot_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,
-        prm_slot_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,
-        &prm_slot_wrk_x_dbl_val_in_regionWidth_mm,
-        &prm_slot_wrk_x_dbl_val_in_regionHeight_mm);
-    for (size_t loc_slot_wrk_x_size_val_idx_pitchIndex_elem = 0;
-        loc_slot_wrk_x_size_val_idx_pitchIndex_elem < sizeof int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm /
-                                                          sizeof *int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm;
-        loc_slot_wrk_x_size_val_idx_pitchIndex_elem++) {
-        double loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm =
-            fmin(int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[loc_slot_wrk_x_size_val_idx_pitchIndex_elem],
-                file_binding_any_x_int_val_cnst_maximumSamplingSide_px /
-                    fmax(prm_slot_wrk_x_dbl_val_in_regionWidth_mm, prm_slot_wrk_x_dbl_val_in_regionHeight_mm));
-        if (!(loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm>0)) return NULL;
-        loc_slot_wrk_x_dbl_val_stat_horizontalDifference_mm = fmax(loc_slot_wrk_x_dbl_val_stat_horizontalDifference_mm,
-            lround(prm_slot_wrk_x_dbl_val_in_regionWidth_mm * loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm) * 0.5 /
-                loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm);
-        loc_slot_wrk_x_dbl_val_stat_verticalDifference_mm = fmax(loc_slot_wrk_x_dbl_val_stat_verticalDifference_mm,
-            lround(prm_slot_wrk_x_dbl_val_in_regionHeight_mm * loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm) * 0.5 /
-                loc_slot_wrk_x_dbl_val_rate_samplingDensity_pxPerMm);
+const unsigned *slot_wrk_get_band_bor_px(double centerHorizontalCoordinate_mm,
+                                         double centerVerticalCoordinate_mm, double regionWidth_mm,
+                                         double regionHeight_mm) {
+    static unsigned own_band_px[4];
+    double horizontalDifference_mm = 0, verticalDifference_mm = 0;
+    volume_wrk_get_extent(centerHorizontalCoordinate_mm, centerVerticalCoordinate_mm, &regionWidth_mm,
+                          &regionHeight_mm);
+    for (size_t pitchIndex_elem = 0; pitchIndex_elem < sizeof vision_wrk_own_samplingPitch_pxPerMm /
+                                                           sizeof *vision_wrk_own_samplingPitch_pxPerMm;
+         pitchIndex_elem++) {
+        double samplingDensity_pxPerMm =
+            fmin(vision_wrk_own_samplingPitch_pxPerMm[pitchIndex_elem],
+                 binding_maximumSamplingSide_px / fmax(regionWidth_mm, regionHeight_mm));
+        if (!(samplingDensity_pxPerMm > 0))
+            return NULL;
+        horizontalDifference_mm =
+            fmax(horizontalDifference_mm,
+                 lround(regionWidth_mm * samplingDensity_pxPerMm) * 0.5 / samplingDensity_pxPerMm);
+        verticalDifference_mm =
+            fmax(verticalDifference_mm,
+                 lround(regionHeight_mm * samplingDensity_pxPerMm) * 0.5 / samplingDensity_pxPerMm);
     }
-    double loc_slot_wrk_own_dbl_arr3_stat_low_x[3]={INFINITY,INFINITY,INFINITY};
-    double loc_slot_wrk_own_dbl_arr3_stat_high_x[3]={-INFINITY,-INFINITY,-INFINITY};
-    for (int loc_slot_wrk_x_int_val_idx_cornerIndex_elem = 0; loc_slot_wrk_x_int_val_idx_cornerIndex_elem < 4;
-        loc_slot_wrk_x_int_val_idx_cornerIndex_elem++) {
-        double loc_slot_wrk_x_dbl_val_stat_horizontalCoordinate_mm =
-                   (loc_slot_wrk_x_int_val_idx_cornerIndex_elem & 1)
-                       ? prm_slot_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm + loc_slot_wrk_x_dbl_val_stat_horizontalDifference_mm
-                       : prm_slot_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm - loc_slot_wrk_x_dbl_val_stat_horizontalDifference_mm,
-               loc_slot_wrk_x_dbl_val_stat_verticalCoordinate_mm =
-                   (loc_slot_wrk_x_int_val_idx_cornerIndex_elem & 2)
-                       ? prm_slot_wrk_x_dbl_val_in_centerVerticalCoordinate_mm + loc_slot_wrk_x_dbl_val_stat_verticalDifference_mm
-                       : prm_slot_wrk_x_dbl_val_in_centerVerticalCoordinate_mm - loc_slot_wrk_x_dbl_val_stat_verticalDifference_mm;
-        for (int loc_slot_wrk_x_int_val_idx_axisIndex_elem = 0; loc_slot_wrk_x_int_val_idx_axisIndex_elem < 3;
-            loc_slot_wrk_x_int_val_idx_axisIndex_elem++) {
-            double loc_slot_wrk_x_dbl_val_stat_value_x = int_vision_wrk_apply_affineTransform_x_x_dbl_x(
-                int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem],
-                loc_slot_wrk_x_dbl_val_stat_horizontalCoordinate_mm,
-                loc_slot_wrk_x_dbl_val_stat_verticalCoordinate_mm);
-            if (!isfinite(loc_slot_wrk_x_dbl_val_stat_value_x)) return NULL;
-            loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] = fmin(
-                loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem], loc_slot_wrk_x_dbl_val_stat_value_x);
-            loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] = fmax(
-                loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem], loc_slot_wrk_x_dbl_val_stat_value_x);
+    double own_low[3] = {INFINITY, INFINITY, INFINITY};
+    double own_high[3] = {-INFINITY, -INFINITY, -INFINITY};
+    for (int cornerIndex_elem = 0; cornerIndex_elem < 4; cornerIndex_elem++) {
+        double horizontalCoordinate_mm = (cornerIndex_elem & 1)
+                                             ? centerHorizontalCoordinate_mm + horizontalDifference_mm
+                                             : centerHorizontalCoordinate_mm - horizontalDifference_mm,
+               verticalCoordinate_mm = (cornerIndex_elem & 2)
+                                           ? centerVerticalCoordinate_mm + verticalDifference_mm
+                                           : centerVerticalCoordinate_mm - verticalDifference_mm;
+        for (int axisIndex_elem = 0; axisIndex_elem < 3; axisIndex_elem++) {
+            double value = vision_wrk_apply_affineTransform(vision_wrk_projectionMatrix[axisIndex_elem],
+                                                            horizontalCoordinate_mm, verticalCoordinate_mm);
+            if (!isfinite(value))
+                return NULL;
+            own_low[axisIndex_elem] = fmin(own_low[axisIndex_elem], value);
+            own_high[axisIndex_elem] = fmax(own_high[axisIndex_elem], value);
         }
     }
-    double loc_slot_wrk_x_dbl_val_stat_minimumDepth_x = loc_slot_wrk_own_dbl_arr3_stat_low_x[2],
-           loc_slot_wrk_x_dbl_val_stat_maximumDepth_x = loc_slot_wrk_own_dbl_arr3_stat_high_x[2];
-    if (loc_slot_wrk_x_dbl_val_stat_minimumDepth_x<=0 && loc_slot_wrk_x_dbl_val_stat_maximumDepth_x>=0) return NULL;
-    unsigned loc_slot_wrk_own_uint_arr2_stat_size_px[2]={int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px};
-    for (int loc_slot_wrk_x_int_val_idx_axisIndex_elem = 0; loc_slot_wrk_x_int_val_idx_axisIndex_elem < 2;
-        loc_slot_wrk_x_int_val_idx_axisIndex_elem++) {
-        double loc_slot_wrk_x_dbl_val_stat_minimum_px =
-            fmin(fmin(loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                          loc_slot_wrk_x_dbl_val_stat_minimumDepth_x,
-                     loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                         loc_slot_wrk_x_dbl_val_stat_maximumDepth_x),
-                fmin(loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                         loc_slot_wrk_x_dbl_val_stat_minimumDepth_x,
-                    loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                        loc_slot_wrk_x_dbl_val_stat_maximumDepth_x));
-        double loc_slot_wrk_x_dbl_val_stat_maximum_px =
-            fmax(fmax(loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                          loc_slot_wrk_x_dbl_val_stat_minimumDepth_x,
-                     loc_slot_wrk_own_dbl_arr3_stat_low_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                         loc_slot_wrk_x_dbl_val_stat_maximumDepth_x),
-                fmax(loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                         loc_slot_wrk_x_dbl_val_stat_minimumDepth_x,
-                    loc_slot_wrk_own_dbl_arr3_stat_high_x[loc_slot_wrk_x_int_val_idx_axisIndex_elem] /
-                        loc_slot_wrk_x_dbl_val_stat_maximumDepth_x));
-        /* One extra sensor pixel on each side for the Laplacian. */
-        loc_slot_wrk_own_uint_arr4_stat_band_px[loc_slot_wrk_x_int_val_idx_axisIndex_elem] = (unsigned)fmax(0,
-            fmin(loc_slot_wrk_own_uint_arr2_stat_size_px[loc_slot_wrk_x_int_val_idx_axisIndex_elem] - 1,
-                loc_slot_wrk_x_dbl_val_stat_minimum_px - 1));
-        loc_slot_wrk_own_uint_arr4_stat_band_px[loc_slot_wrk_x_int_val_idx_axisIndex_elem + 2] = (unsigned)fmax(1,
-            fmin(loc_slot_wrk_own_uint_arr2_stat_size_px[loc_slot_wrk_x_int_val_idx_axisIndex_elem],
-                loc_slot_wrk_x_dbl_val_stat_maximum_px + 3));
-    }
-    if ((loc_slot_wrk_own_uint_arr4_stat_band_px[2] - loc_slot_wrk_own_uint_arr4_stat_band_px[0]) *
-            (loc_slot_wrk_own_uint_arr4_stat_band_px[3] - loc_slot_wrk_own_uint_arr4_stat_band_px[1]) ==
-        int_vision_wrk_x_uint_val_dim_width_px * int_vision_wrk_x_uint_val_dim_height_px)
+    double minimumDepth = own_low[2], maximumDepth = own_high[2];
+    if (minimumDepth <= 0 && maximumDepth >= 0)
         return NULL;
-    return loc_slot_wrk_own_uint_arr4_stat_band_px;
+    unsigned own_size_px[2] = {vision_wrk_width_px, vision_wrk_height_px};
+    for (int axisIndex_elem = 0; axisIndex_elem < 2; axisIndex_elem++) {
+        double minimum_px =
+            fmin(fmin(own_low[axisIndex_elem] / minimumDepth, own_low[axisIndex_elem] / maximumDepth),
+                 fmin(own_high[axisIndex_elem] / minimumDepth, own_high[axisIndex_elem] / maximumDepth));
+        double maximum_px =
+            fmax(fmax(own_low[axisIndex_elem] / minimumDepth, own_low[axisIndex_elem] / maximumDepth),
+                 fmax(own_high[axisIndex_elem] / minimumDepth, own_high[axisIndex_elem] / maximumDepth));
+        /* One extra sensor pixel on each side for the Laplacian. */
+        own_band_px[axisIndex_elem] =
+            (unsigned)fmax(0, fmin(own_size_px[axisIndex_elem] - 1, minimum_px - 1));
+        own_band_px[axisIndex_elem + 2] =
+            (unsigned)fmax(1, fmin(own_size_px[axisIndex_elem], maximum_px + 3));
+    }
+    if ((own_band_px[2] - own_band_px[0]) * (own_band_px[3] - own_band_px[1]) ==
+        vision_wrk_width_px * vision_wrk_height_px)
+        return NULL;
+    return own_band_px;
 }
 
-uint8_t *slot_begin(unsigned prm_slot_wrk_x_uint_val_dim_width_px,
-    unsigned prm_slot_wrk_x_uint_val_dim_height_px,
-    unsigned prm_slot_wrk_x_uint_val_off_horizontalOrigin_px,
-    unsigned prm_slot_wrk_x_uint_val_off_verticalOrigin_px) {
-    if (!frame(prm_slot_wrk_x_uint_val_dim_width_px,prm_slot_wrk_x_uint_val_dim_height_px)) return NULL;
-    int_vision_wrk_x_uint_val_off_sourceHorizontalCoordinate_px=prm_slot_wrk_x_uint_val_off_horizontalOrigin_px;
-    int_vision_wrk_x_uint_val_off_sourceVerticalCoordinate_px=prm_slot_wrk_x_uint_val_off_verticalOrigin_px;
-    int_vision_wrk_x_int_val_flag_isCalibrated_x=1;
-    return int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px;
+uint8_t *slot_wrk_prepare_region_bor_px(unsigned width_px, unsigned height_px, unsigned horizontalOrigin_px,
+                                        unsigned verticalOrigin_px) {
+    if (!vision_wrk_prepare_frame_bor_px(width_px, height_px))
+        return NULL;
+    vision_wrk_sourceHorizontalCoordinate_px = horizontalOrigin_px;
+    vision_wrk_sourceVerticalCoordinate_px = verticalOrigin_px;
+    vision_wrk_isCalibrated = 1;
+    return vision_wrk_own_grayscaleImage_px;
 }
 
-/* On an independent frame, slot_volume holds the four measured x,y
+/* On an independent frame, volume_wrk_get_slotLayout_bor holds the four measured x,y
    pairs and input holds the cabinet identity. With every corner already
    observed, these passes can only reject a conflicting observation.
    Passes 8..11 include each filter's source, also on the short schedule. */
-int external_tray_workerThread_x_int_function_result_verifyProjection_x(int prm_tray_wrk_x_int_val_in_version_x) {
-    memset(int_tray_wrk_own_dbl_arr4_len_displacement_px,0,sizeof int_tray_wrk_own_dbl_arr4_len_displacement_px);
-    int_vision_wrk_x_uint_val_mask_cornerPresence_bit=15;
-    int_vision_wrk_x_int_val_err_fatalError_x=0;
-    int_vision_wrk_x_int_val_stat_issue_x=-1;
-    int_tray_wrk_x_int_val_version_protocol_x=prm_tray_wrk_x_int_val_in_version_x;
-    memcpy(int_tray_wrk_own_char_arr8897_identity_door_byte,input(),sizeof int_tray_wrk_own_char_arr8897_identity_door_byte);
-    for (unsigned loc_tray_wrk_x_uint_val_idx_marker_elem=0;
-         loc_tray_wrk_x_uint_val_idx_marker_elem<4;
-         ++loc_tray_wrk_x_uint_val_idx_marker_elem) {
-        int_vision_wrk_own_point_arr4_stat_corner_px[loc_tray_wrk_x_uint_val_idx_marker_elem] =
-            (file_vision_any_x_recPoint_val_als_point_x){slot_volume()[2 * loc_tray_wrk_x_uint_val_idx_marker_elem],
-                slot_volume()[2 * loc_tray_wrk_x_uint_val_idx_marker_elem + 1]};
+int tray_wrk_validate_projection(int version) {
+    memset(tray_wrk_own_displacement_px, 0, sizeof tray_wrk_own_displacement_px);
+    vision_wrk_cornerPresenceMask_bit = 15;
+    vision_wrk_fatalError = 0;
+    vision_wrk_cornerIssue = -1;
+    tray_wrk_protocolVersion = version;
+    memcpy(tray_wrk_own_doorIdentifier_byte, pairing_get_inputBuffer_bor_byte(),
+           sizeof tray_wrk_own_doorIdentifier_byte);
+    for (unsigned markerIndex_elem = 0; markerIndex_elem < 4; ++markerIndex_elem) {
+        vision_wrk_own_corner_px[markerIndex_elem] =
+            (vision_point){volume_wrk_get_slotLayout_bor()[2 * markerIndex_elem],
+                           volume_wrk_get_slotLayout_bor()[2 * markerIndex_elem + 1]};
     }
-    for (unsigned loc_tray_wrk_x_uint_val_idx_pass_elem=8;
-         loc_tray_wrk_x_uint_val_idx_pass_elem<12;
-         ++loc_tray_wrk_x_uint_val_idx_pass_elem)
-        if (locate_step(loc_tray_wrk_x_uint_val_idx_pass_elem)) return 0;
-    memcpy(slot_volume()+8,int_tray_wrk_own_dbl_arr4_len_displacement_px,sizeof int_tray_wrk_own_dbl_arr4_len_displacement_px);
+    for (unsigned passIndex_elem = 8; passIndex_elem < 12; ++passIndex_elem)
+        if (vision_wrk_process_markerPass(passIndex_elem))
+            return 0;
+    memcpy(volume_wrk_get_slotLayout_bor() + 8, tray_wrk_own_displacement_px,
+           sizeof tray_wrk_own_displacement_px);
     return 1;
 }
 
@@ -139,18 +116,15 @@ int external_tray_workerThread_x_int_function_result_verifyProjection_x(int prm_
    worker. Accept only when that entire disk lies inside the original
    conflict threshold. Leave a margin for rounded distances and sums.
    The caller separately verifies identity and protocol. */
-int external_tray_workerThread_x_int_function_result_acceptObservation_x(int prm_tray_wrk_x_int_val_idx_marker_elem,double prm_tray_wrk_x_dbl_val_in_horizontal_px,double prm_tray_wrk_x_dbl_val_in_vertical_px,double prm_tray_wrk_x_dbl_val_len_displacement_px) {
-    if (int_vision_wrk_x_uint_val_mask_cornerPresence_bit!=15 || (unsigned)prm_tray_wrk_x_int_val_idx_marker_elem>=4 || !(prm_tray_wrk_x_dbl_val_len_displacement_px>=0)) return 0;
-    double loc_tray_wrk_x_dbl_val_len_tolerance_px =
-        fmax(int_vision_wrk_x_uint_val_dim_width_px, int_vision_wrk_x_uint_val_dim_height_px) * .01;
-    return hypot(int_vision_wrk_own_point_arr4_stat_corner_px[prm_tray_wrk_x_int_val_idx_marker_elem]
-                         .fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
-                     prm_tray_wrk_x_dbl_val_in_horizontal_px,
-               int_vision_wrk_own_point_arr4_stat_corner_px[prm_tray_wrk_x_int_val_idx_marker_elem]
-                       .fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
-                   prm_tray_wrk_x_dbl_val_in_vertical_px) +
-               prm_tray_wrk_x_dbl_val_len_displacement_px <
-           loc_tray_wrk_x_dbl_val_len_tolerance_px * (1. - 16. * 0x1p-52);
+int tray_wrk_accept_observation(int markerIndex_elem, double horizontal_px, double vertical_px,
+                                double displacement_px) {
+    if (vision_wrk_cornerPresenceMask_bit != 15 || (unsigned)markerIndex_elem >= 4 || !(displacement_px >= 0))
+        return 0;
+    double tolerance_px = fmax(vision_wrk_width_px, vision_wrk_height_px) * .01;
+    return hypot(vision_wrk_own_corner_px[markerIndex_elem].horizontalCoordinate - horizontal_px,
+                 vision_wrk_own_corner_px[markerIndex_elem].verticalCoordinate - vertical_px) +
+               displacement_px <
+           tolerance_px * (1. - 16. * 0x1p-52);
 }
 
 #endif

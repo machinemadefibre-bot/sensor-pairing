@@ -11,7 +11,7 @@ if ($UseBuiltModule) {
     if($LASTEXITCODE){throw 'encoder.c'}
     & $Zig @flags -c vendor/qrcodegen.c -o build/qr.o
     if($LASTEXITCODE){throw 'qrcodegen.c'}
-    & $Zig wasm-ld --no-entry --strip-all --export=encode --export=input build/encoder.o build/qr.o -o build/labels.wasm
+    & $Zig wasm-ld --no-entry --strip-all --export=encoding_encode_symbol_bor_byte --export=encoding_get_inputBuffer_bor_byte build/encoder.o build/qr.o -o build/labels.wasm
     if($LASTEXITCODE){throw 'WASM link'}
 }
 $m3=@('bind','code','compile','core','emit','env','exec','function','info','module','parse') | ForEach-Object { "m3_$_" }

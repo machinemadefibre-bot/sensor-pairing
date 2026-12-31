@@ -160,7 +160,7 @@ static const char *const error_table[] = {
 	[QUIRC_ERROR_UNKNOWN_DATA_TYPE] = "Unknown data type",
 	[QUIRC_ERROR_DATA_OVERFLOW] = "Data overflow",
 	[QUIRC_ERROR_DATA_UNDERFLOW] = "Data underflow",
-	[QUIRC_ERROR_INVALID_DATA] = "Invalid data"
+	[quickResponseCode_invalidData] = "Invalid data"
 };
 
 const char *quirc_strerror(quirc_decode_error_t err)

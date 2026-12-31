@@ -4,111 +4,58 @@
 #include <limits.h>
 #include "pixels.h"
 
-void ext_proofVector_call_validate_pixelArithmetic_x_x_void_x(uint8_t prm_proofVector_call_x_u8_val_in_red_x,
-    uint8_t prm_proofVector_call_x_u8_val_in_green_x,
-    uint8_t prm_proofVector_call_x_u8_val_in_blue_x,
-    uint8_t prm_proofVector_call_x_u8_val_in_alpha_x,
-    uint32_t prm_proofVector_call_x_u32_val_in_significand_x,
-    uint16_t prm_proofVector_call_x_u16_val_in_previousColumnSum_x,
-    uint8_t prm_proofVector_call_x_u8_val_in_enteringIntensity_x,
-    uint8_t prm_proofVector_call_x_u8_val_in_departingIntensity_x,
-    int prm_proofVector_call_x_int_val_in_windowSum_x,
-    int prm_proofVector_call_x_int_val_in_differenceLane0_x,
-    int prm_proofVector_call_x_int_val_in_differenceLane1_x,
-    int prm_proofVector_call_x_int_val_in_differenceLane2_x,
-    int prm_proofVector_call_x_int_val_in_differenceLane3_x,
-    unsigned prm_proofVector_call_x_uint_val_cnt_pixel_px,
-    unsigned prm_proofVector_call_x_uint_val_idx_pixel_px,
-    int prm_proofVector_call_x_int_val_dim_width_px,
-    int prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px,
-    int prm_proofVector_call_x_int_val_dim_radius_px) {
-    uint8_t loc_proofVector_call_own_u8_arr4_in_colorChannel_byte[4] = {prm_proofVector_call_x_u8_val_in_red_x,
-        prm_proofVector_call_x_u8_val_in_green_x,
-        prm_proofVector_call_x_u8_val_in_blue_x,
-        prm_proofVector_call_x_u8_val_in_alpha_x},
-            loc_proofVector_call_x_u8_val_res_referenceLuminance_x;
-    int_pixel_wrk_convert_colorToGrayscale_x_x_void_x(
-        &loc_proofVector_call_x_u8_val_res_referenceLuminance_x, loc_proofVector_call_own_u8_arr4_in_colorChannel_byte, 1);
-    uint16_t loc_proofVector_call_x_u16_val_res_redBluePair_x =
-                 prm_proofVector_call_x_u8_val_in_red_x + 256 * prm_proofVector_call_x_u8_val_in_blue_x,
-             loc_proofVector_call_x_u16_val_res_greenAlphaPair_x =
-                 prm_proofVector_call_x_u8_val_in_green_x + 256 * prm_proofVector_call_x_u8_val_in_alpha_x;
-    int loc_proofVector_call_x_int_val_res_weightedIntensity_x = 77 * (loc_proofVector_call_x_u16_val_res_redBluePair_x & 255) +
-                                                                 150 * (loc_proofVector_call_x_u16_val_res_greenAlphaPair_x & 255) +
-                                                                 29 * (loc_proofVector_call_x_u16_val_res_redBluePair_x >> 8) + 128;
-    assert(loc_proofVector_call_x_int_val_res_weightedIntensity_x <= UINT16_MAX &&
-           (loc_proofVector_call_x_int_val_res_weightedIntensity_x >> 8) == loc_proofVector_call_x_u8_val_res_referenceLuminance_x);
+void proofVector_validate_pixelArithmetic(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha,
+                                          uint32_t significand, uint16_t previousColumnSum,
+                                          uint8_t enteringIntensity, uint8_t departingIntensity,
+                                          int windowSum, int differenceLane0, int differenceLane1,
+                                          int differenceLane2, int differenceLane3, unsigned pixelCount_px,
+                                          unsigned pixel_px, int width_px, int horizontalCoordinate_px,
+                                          int radius_px) {
+    uint8_t own_colorChannel_byte[4] = {red, green, blue, alpha}, referenceLuminance;
+    pixel_convert_colorToGrayscale(&referenceLuminance, own_colorChannel_byte, 1);
+    uint16_t redBluePair = red + 256 * blue, greenAlphaPair = green + 256 * alpha;
+    int weightedIntensity =
+        77 * (redBluePair & 255) + 150 * (greenAlphaPair & 255) + 29 * (redBluePair >> 8) + 128;
+    assert(weightedIntensity <= UINT16_MAX && (weightedIntensity >> 8) == referenceLuminance);
 
     /* Low bits of the IEEE-754 binary64 significand. */
-    double loc_proofVector_call_x_dbl_val_res_packedValue_x=(double)prm_proofVector_call_x_u32_val_in_significand_x+4503599627370496.0;
-    uint64_t loc_proofVector_call_x_u64_val_res_binaryRepresentation_bit;
-    memcpy(&loc_proofVector_call_x_u64_val_res_binaryRepresentation_bit,
-        &loc_proofVector_call_x_dbl_val_res_packedValue_x,
-        sizeof loc_proofVector_call_x_u64_val_res_binaryRepresentation_bit);
-    assert((uint32_t)loc_proofVector_call_x_u64_val_res_binaryRepresentation_bit==prm_proofVector_call_x_u32_val_in_significand_x);
+    double packedValue = (double)significand + 4503599627370496.0;
+    uint64_t binaryRepresentation_bit;
+    memcpy(&binaryRepresentation_bit, &packedValue, sizeof binaryRepresentation_bit);
+    assert((uint32_t)binaryRepresentation_bit == significand);
 
     /* One complete vertical transition, including the transient extra row. */
-    __CPROVER_assume(prm_proofVector_call_x_u16_val_in_previousColumnSum_x <= 41 * 255 &&
-                     prm_proofVector_call_x_u16_val_in_previousColumnSum_x >= prm_proofVector_call_x_u8_val_in_departingIntensity_x);
-    uint16_t loc_proofVector_call_x_u16_val_res_columnSum_x=prm_proofVector_call_x_u16_val_in_previousColumnSum_x;
-    int_pixel_wrk_update_columnSum_x_x_void_x(
-        &loc_proofVector_call_x_u16_val_res_columnSum_x, &prm_proofVector_call_x_u8_val_in_enteringIntensity_x, 1, 1);
-    assert(loc_proofVector_call_x_u16_val_res_columnSum_x ==
-               prm_proofVector_call_x_u16_val_in_previousColumnSum_x + prm_proofVector_call_x_u8_val_in_enteringIntensity_x &&
-           loc_proofVector_call_x_u16_val_res_columnSum_x <= 42 * 255);
-    int_pixel_wrk_update_columnSum_x_x_void_x(
-        &loc_proofVector_call_x_u16_val_res_columnSum_x, &prm_proofVector_call_x_u8_val_in_departingIntensity_x, 1, 0);
-    assert(loc_proofVector_call_x_u16_val_res_columnSum_x == prm_proofVector_call_x_u16_val_in_previousColumnSum_x +
-                                                                 prm_proofVector_call_x_u8_val_in_enteringIntensity_x -
-                                                                 prm_proofVector_call_x_u8_val_in_departingIntensity_x);
-    __CPROVER_assume(prm_proofVector_call_x_int_val_in_windowSum_x>=0 && prm_proofVector_call_x_int_val_in_windowSum_x<=41*41*255);
-    __CPROVER_assume(
-        prm_proofVector_call_x_int_val_in_differenceLane0_x >= -10455 && prm_proofVector_call_x_int_val_in_differenceLane0_x <= 10455 &&
-        prm_proofVector_call_x_int_val_in_differenceLane1_x >= -10455 && prm_proofVector_call_x_int_val_in_differenceLane1_x <= 10455);
-    __CPROVER_assume(
-        prm_proofVector_call_x_int_val_in_differenceLane2_x >= -10455 && prm_proofVector_call_x_int_val_in_differenceLane2_x <= 10455 &&
-        prm_proofVector_call_x_int_val_in_differenceLane3_x >= -10455 && prm_proofVector_call_x_int_val_in_differenceLane3_x <= 10455);
-    int loc_proofVector_call_x_int_val_res_sumLane0_x = prm_proofVector_call_x_int_val_in_differenceLane0_x,
-        loc_proofVector_call_x_int_val_res_sumLane1_x =
-            prm_proofVector_call_x_int_val_in_differenceLane1_x + prm_proofVector_call_x_int_val_in_differenceLane0_x,
-        loc_proofVector_call_x_int_val_res_sumLane2_x =
-            prm_proofVector_call_x_int_val_in_differenceLane2_x + prm_proofVector_call_x_int_val_in_differenceLane1_x,
-        loc_proofVector_call_x_int_val_res_sumLane3_x =
-            prm_proofVector_call_x_int_val_in_differenceLane3_x + prm_proofVector_call_x_int_val_in_differenceLane2_x;
-    assert(prm_proofVector_call_x_int_val_in_windowSum_x + loc_proofVector_call_x_int_val_res_sumLane0_x ==
-           prm_proofVector_call_x_int_val_in_windowSum_x + prm_proofVector_call_x_int_val_in_differenceLane0_x);
-    assert(prm_proofVector_call_x_int_val_in_windowSum_x + loc_proofVector_call_x_int_val_res_sumLane1_x ==
-           prm_proofVector_call_x_int_val_in_windowSum_x + prm_proofVector_call_x_int_val_in_differenceLane0_x +
-               prm_proofVector_call_x_int_val_in_differenceLane1_x);
-    assert(prm_proofVector_call_x_int_val_in_windowSum_x +
-               (loc_proofVector_call_x_int_val_res_sumLane2_x + loc_proofVector_call_x_int_val_res_sumLane0_x) ==
-           prm_proofVector_call_x_int_val_in_windowSum_x + prm_proofVector_call_x_int_val_in_differenceLane0_x +
-               prm_proofVector_call_x_int_val_in_differenceLane1_x + prm_proofVector_call_x_int_val_in_differenceLane2_x);
-    assert(prm_proofVector_call_x_int_val_in_windowSum_x +
-               (loc_proofVector_call_x_int_val_res_sumLane3_x + loc_proofVector_call_x_int_val_res_sumLane1_x) ==
-           prm_proofVector_call_x_int_val_in_windowSum_x + prm_proofVector_call_x_int_val_in_differenceLane0_x +
-               prm_proofVector_call_x_int_val_in_differenceLane1_x + prm_proofVector_call_x_int_val_in_differenceLane2_x +
-               prm_proofVector_call_x_int_val_in_differenceLane3_x);
+    __CPROVER_assume(previousColumnSum <= 41 * 255 && previousColumnSum >= departingIntensity);
+    uint16_t columnSum = previousColumnSum;
+    pixel_update_columnSum(&columnSum, &enteringIntensity, 1, 1);
+    assert(columnSum == previousColumnSum + enteringIntensity && columnSum <= 42 * 255);
+    pixel_update_columnSum(&columnSum, &departingIntensity, 1, 0);
+    assert(columnSum == previousColumnSum + enteringIntensity - departingIntensity);
+    __CPROVER_assume(windowSum >= 0 && windowSum <= 41 * 41 * 255);
+    __CPROVER_assume(differenceLane0 >= -10455 && differenceLane0 <= 10455 && differenceLane1 >= -10455 &&
+                     differenceLane1 <= 10455);
+    __CPROVER_assume(differenceLane2 >= -10455 && differenceLane2 <= 10455 && differenceLane3 >= -10455 &&
+                     differenceLane3 <= 10455);
+    int sumLane0 = differenceLane0, sumLane1 = differenceLane1 + differenceLane0,
+        sumLane2 = differenceLane2 + differenceLane1, sumLane3 = differenceLane3 + differenceLane2;
+    assert(windowSum + sumLane0 == windowSum + differenceLane0);
+    assert(windowSum + sumLane1 == windowSum + differenceLane0 + differenceLane1);
+    assert(windowSum + (sumLane2 + sumLane0) ==
+           windowSum + differenceLane0 + differenceLane1 + differenceLane2);
+    assert(windowSum + (sumLane3 + sumLane1) ==
+           windowSum + differenceLane0 + differenceLane1 + differenceLane2 + differenceLane3);
 
-    __CPROVER_assume(prm_proofVector_call_x_uint_val_cnt_pixel_px <= UINT_MAX / 4 &&
-                     prm_proofVector_call_x_uint_val_idx_pixel_px <= prm_proofVector_call_x_uint_val_cnt_pixel_px);
-    if (prm_proofVector_call_x_uint_val_idx_pixel_px + 16 <= prm_proofVector_call_x_uint_val_cnt_pixel_px)
-        assert(4 * prm_proofVector_call_x_uint_val_idx_pixel_px + 63 < 4 * prm_proofVector_call_x_uint_val_cnt_pixel_px);
-    __CPROVER_assume(prm_proofVector_call_x_int_val_dim_width_px >= 2 &&
-                     prm_proofVector_call_x_int_val_dim_width_px <= file_binding_any_x_int_val_cnst_maximumSamplingSide_px &&
-                     prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px >= 0 &&
-                     prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px < prm_proofVector_call_x_int_val_dim_width_px);
-    __CPROVER_assume(prm_proofVector_call_x_int_val_dim_radius_px>=0 && prm_proofVector_call_x_int_val_dim_radius_px<=20);
-    if (prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px >= 1 &&
-        prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px + 8 <= prm_proofVector_call_x_int_val_dim_width_px - 1)
-        assert(prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px - 1 >= 0 &&
-               prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px + 8 < prm_proofVector_call_x_int_val_dim_width_px);
-    if (prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px > prm_proofVector_call_x_int_val_dim_radius_px &&
-        prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px + 4 <=
-            prm_proofVector_call_x_int_val_dim_width_px - prm_proofVector_call_x_int_val_dim_radius_px) {
-        assert(prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px - prm_proofVector_call_x_int_val_dim_radius_px - 1 >= 0 &&
-               prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px + prm_proofVector_call_x_int_val_dim_radius_px + 3 <
-                   prm_proofVector_call_x_int_val_dim_width_px);
-        assert(prm_proofVector_call_x_int_val_idx_horizontalCoordinate_px+3<prm_proofVector_call_x_int_val_dim_width_px);
+    __CPROVER_assume(pixelCount_px <= UINT_MAX / 4 && pixel_px <= pixelCount_px);
+    if (pixel_px + 16 <= pixelCount_px)
+        assert(4 * pixel_px + 63 < 4 * pixelCount_px);
+    __CPROVER_assume(width_px >= 2 && width_px <= binding_maximumSamplingSide_px &&
+                     horizontalCoordinate_px >= 0 && horizontalCoordinate_px < width_px);
+    __CPROVER_assume(radius_px >= 0 && radius_px <= 20);
+    if (horizontalCoordinate_px >= 1 && horizontalCoordinate_px + 8 <= width_px - 1)
+        assert(horizontalCoordinate_px - 1 >= 0 && horizontalCoordinate_px + 8 < width_px);
+    if (horizontalCoordinate_px > radius_px && horizontalCoordinate_px + 4 <= width_px - radius_px) {
+        assert(horizontalCoordinate_px - radius_px - 1 >= 0 &&
+               horizontalCoordinate_px + radius_px + 3 < width_px);
+        assert(horizontalCoordinate_px + 3 < width_px);
     }
 }

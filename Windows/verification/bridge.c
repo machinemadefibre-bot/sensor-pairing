@@ -5,213 +5,152 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <zlib.h>
-static int int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem,
-    int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem, int_testBridge_call_x_int_val_flag_shouldFailCompression_x;
-static int int_testBridge_call_x_int_val_res_setupFailureStage_x;
+static int allocationFailureIndex, zeroedAllocationFailureIndex, shouldFailCompression;
+static int setupFailureStage;
 IM3Environment __real_m3_NewEnvironment(void);
-IM3Runtime __real_m3_NewRuntime(IM3Environment,uint32_t,void *);
-M3Result __real_m3_LoadModule(IM3Runtime,IM3Module);
-IM3Environment __wrap_m3_NewEnvironment(void){
-    return int_testBridge_call_x_int_val_res_setupFailureStage_x==1?NULL:__real_m3_NewEnvironment();
+IM3Runtime __real_m3_NewRuntime(IM3Environment, uint32_t, void *);
+M3Result __real_m3_LoadModule(IM3Runtime, IM3Module);
+IM3Environment __wrap_m3_NewEnvironment(void) {
+    return setupFailureStage == 1 ? NULL : __real_m3_NewEnvironment();
 }
-IM3Runtime __wrap_m3_NewRuntime(IM3Environment prm_testBridge_call_bor_im3Environment_val_hdl_environment_x,
-    uint32_t prm_testBridge_call_x_u32_val_size_stackSize_byte,
-    void *prm_testBridge_call_bor_void_ptr_io_userContext_x) {
-    return int_testBridge_call_x_int_val_res_setupFailureStage_x == 2
-               ? NULL
-               : __real_m3_NewRuntime(prm_testBridge_call_bor_im3Environment_val_hdl_environment_x,
-                     prm_testBridge_call_x_u32_val_size_stackSize_byte,
-                     prm_testBridge_call_bor_void_ptr_io_userContext_x);
+IM3Runtime __wrap_m3_NewRuntime(IM3Environment bor_environment, uint32_t stackSize_byte,
+                                void *bor_userContext) {
+    return setupFailureStage == 2 ? NULL
+                                  : __real_m3_NewRuntime(bor_environment, stackSize_byte, bor_userContext);
 }
-M3Result __wrap_m3_LoadModule(
-    IM3Runtime prm_testBridge_call_bor_im3Runtime_val_hdl_runtime_x, IM3Module prm_testBridge_call_bor_im3Module_val_hdl_module_x) {
-    return int_testBridge_call_x_int_val_res_setupFailureStage_x == 3
-               ? "test load failure"
-               : __real_m3_LoadModule(
-                     prm_testBridge_call_bor_im3Runtime_val_hdl_runtime_x, prm_testBridge_call_bor_im3Module_val_hdl_module_x);
+M3Result __wrap_m3_LoadModule(IM3Runtime bor_runtime, IM3Module bor_module) {
+    return setupFailureStage == 3 ? "test load failure" : __real_m3_LoadModule(bor_runtime, bor_module);
 }
 void *__real_malloc(size_t);
-void *__real_calloc(size_t,size_t);
-int __real_compress2(Bytef*,uLongf*,const Bytef*,uLong,int);
-void *__wrap_malloc(size_t prm_testJob_call_x_size_val_len_length_byte) {
-    if(int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem &&
-        !--int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem)
+void *__real_calloc(size_t, size_t);
+int __real_compress2(Bytef *, uLongf *, const Bytef *, uLong, int);
+void *__wrap_malloc(size_t length_byte) {
+    if (allocationFailureIndex && !--allocationFailureIndex)
         return NULL;
-    return __real_malloc(prm_testJob_call_x_size_val_len_length_byte);
+    return __real_malloc(length_byte);
 }
-void *__wrap_calloc(
-    size_t prm_testJob_call_x_size_val_cnt_elementCount_elem, size_t prm_testJob_call_x_size_val_size_elementSize_byte) {
-    if(int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem &&
-        !--int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem)
+void *__wrap_calloc(size_t elementCount, size_t elementSize_byte) {
+    if (zeroedAllocationFailureIndex && !--zeroedAllocationFailureIndex)
         return NULL;
-    return __real_calloc(prm_testJob_call_x_size_val_cnt_elementCount_elem, prm_testJob_call_x_size_val_size_elementSize_byte);
+    return __real_calloc(elementCount, elementSize_byte);
 }
-int __wrap_compress2(Bytef *prm_testBridge_call_bor_bytef_ptr_io_destinationBuffer_byte,
-    uLongf *prm_testBridge_call_bor_uLongf_ptr_len_destinationLength_byte,
-    const Bytef *prm_testBridge_call_bor_bytef_ptrC_in_sourceBuffer_byte,
-    uLong prm_testBridge_call_x_uLong_val_len_sourceLength_byte,
-    int prm_testBridge_call_x_int_val_in_compressionLevel_x) {
-    return int_testBridge_call_x_int_val_flag_shouldFailCompression_x
+int __wrap_compress2(Bytef *bor_destinationBuffer_byte, uLongf *bor_destinationLength_byte,
+                     const Bytef *bor_sourceBuffer_byte, uLong sourceLength_byte, int compressionLevel) {
+    return shouldFailCompression
                ? Z_MEM_ERROR
-               : __real_compress2(prm_testBridge_call_bor_bytef_ptr_io_destinationBuffer_byte,
-                     prm_testBridge_call_bor_uLongf_ptr_len_destinationLength_byte,
-                     prm_testBridge_call_bor_bytef_ptrC_in_sourceBuffer_byte,
-                     prm_testBridge_call_x_uLong_val_len_sourceLength_byte,
-                     prm_testBridge_call_x_int_val_in_compressionLevel_x);
+               : __real_compress2(bor_destinationBuffer_byte, bor_destinationLength_byte,
+                                  bor_sourceBuffer_byte, sourceLength_byte, compressionLevel);
 }
-int main(void){
-    for(int_testBridge_call_x_int_val_res_setupFailureStage_x = 3; int_testBridge_call_x_int_val_res_setupFailureStage_x;
-        int_testBridge_call_x_int_val_res_setupFailureStage_x--)
-        assert(label_start() != 0);
-    assert(!label_start());
-    assert(label_slots(file_job_call_x_int_val_cnst_fifteenPointSecondPass_x) == -3 &&
-           label_slots(file_job_call_x_int_val_cnst_eighteenPointSecondPass_x) == -6 &&
-           label_slots(file_job_call_x_int_val_cnst_twelvePointCombined_x) == 12);
-    assert(!label_slots(-1) && label_page_size()==35);
-    int loc_testBridge_call_x_int_val_size_width_px, loc_testBridge_call_x_int_val_size_height_px;
-    char loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte[] = "",
-         loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte[] = "A";
-    extern int label_device_sizes(void);
-    char loc_testBridge_call_own_char_arr_buffer_dualManifest_byte[] = "YT|S1|123\t卡扣\n-\nYT|S2|234";
-    assert(!label_build(file_job_call_x_int_val_cnst_plateMode_x, file_job_call_x_int_val_cnst_frontLayout_x, 0, 0, 0, loc_testBridge_call_own_char_arr_buffer_dualManifest_byte));
-    assert(label_device_sizes()==3 && label_sticker_count()==2 && !strcmp(label_text(0),"MFTL"));
-    assert(label_preview(0,&loc_testBridge_call_x_int_val_size_width_px,&loc_testBridge_call_x_int_val_size_height_px));
-    assert(loc_testBridge_call_x_int_val_size_width_px==1380 && loc_testBridge_call_x_int_val_size_height_px==1536);
-    assert(label_dimensions(2, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) == 20 &&
-           loc_testBridge_call_x_int_val_size_width_px == 3 && loc_testBridge_call_x_int_val_size_height_px == 26);
-    assert(!label_build_cabinet(
-        file_job_call_x_int_val_cnst_markerMode_x, 0, 0, 0, 0, loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte, "柜:A"));
-    assert(!strcmp(label_text(0),"V3:TL:5:柜:A") && !strcmp(label_text(3),"V3:BL:5:柜:A"));
-    assert(!label_build(file_job_call_x_int_val_cnst_plateMode_x,
-        file_job_call_x_int_val_cnst_fifteenPointSecondPass_x,
-        0,
-        1,
-        0,
-        loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte));
-    assert(!label_text(4) && !strcmp(label_text(5),"YT|S2|A"));
-    assert(label_preview(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px == 1290 && loc_testBridge_call_x_int_val_size_height_px == 1536);
-    assert(label_sticker_count() == 13 &&
-           label_stickers(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px == 1470 && loc_testBridge_call_x_int_val_size_height_px == 2079);
-    char loc_testBridge_call_own_char_arr9_buffer_trayManifest_byte[]="GW\nA\n-\nB";
-    assert(!label_build(file_job_call_x_int_val_cnst_plateMode_x,
-        file_job_call_x_int_val_cnst_twelvePointCombined_x,
-        0,
-        1,
-        0,
-        loc_testBridge_call_own_char_arr9_buffer_trayManifest_byte));
-    assert(label_sticker_count() == 17 &&
-           label_stickers(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px == 1470 && loc_testBridge_call_x_int_val_size_height_px == 2079);
-    assert(label_save(L"build/bridge-plate.pdf",file_graphics_call_x_int_val_cnst_portableDocumentFormat_x,0));
-    assert(!label_build(file_job_call_x_int_val_cnst_plateMode_x,
-        file_job_call_x_int_val_cnst_threePointCable_x,
-        0,
-        0,
-        0,
-        loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte));
-    assert(label_sticker_count() == 11 &&
-           label_save(L"build/bridge-empty.pdf", file_graphics_call_x_int_val_cnst_portableDocumentFormat_x, 0));
-    assert(!label_save(L"bad.svg",file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x,0));
-    assert(label_build(
-               file_job_call_x_int_val_cnst_deviceMode_x, 0, 0, 0, 0, loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte) &&
-           !label_count());
-    assert(!label_sticker_count() && !label_save(L"empty.pdf",file_graphics_call_x_int_val_cnst_portableDocumentFormat_x,0));
-    assert(!label_preview(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           !loc_testBridge_call_x_int_val_size_width_px && !loc_testBridge_call_x_int_val_size_height_px && !label_pages());
-    assert(label_build(
-               file_job_call_x_int_val_cnst_deviceMode_x, 0, -1, 0, 0, loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte) &&
-           label_build(
-               file_job_call_x_int_val_cnst_plateMode_x, -1, 0, 0, 0, loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte));
-    assert(label_build(-1, 0, 0, 0, 0, loc_testBridge_call_own_char_arr2_buffer_slotIdentifier_byte) &&
-           label_build(file_job_call_x_int_val_cnst_markerMode_x, 0, 0, 0, 0, NULL));
-    char loc_testBridge_call_own_char_arr16_buffer_rawManifest_byte[]="YT|raw\noriginal";
-    assert(!label_build(
-               file_job_call_x_int_val_cnst_deviceMode_x, 0, 5, 0, 0, loc_testBridge_call_own_char_arr16_buffer_rawManifest_byte) &&
-           label_sticker_count() == 2);
-    assert(label_stickers(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px > loc_testBridge_call_x_int_val_size_height_px);
-    char loc_testBridge_call_own_char_arr73_buffer_multiplePageManifest_byte[2 * (file_job_call_x_int_val_cnst_labelCountPerPage_elem +
-                                                                                     1) +
-                                                                             1];
-    for(int loc_testBridge_call_x_int_val_idx_codeIndex_elem = 0;
-        loc_testBridge_call_x_int_val_idx_codeIndex_elem < file_job_call_x_int_val_cnst_labelCountPerPage_elem + 1;
-        loc_testBridge_call_x_int_val_idx_codeIndex_elem++)
-        memcpy(
-            loc_testBridge_call_own_char_arr73_buffer_multiplePageManifest_byte + 2 * loc_testBridge_call_x_int_val_idx_codeIndex_elem,
-            "A\n",
-            2);
-    loc_testBridge_call_own_char_arr73_buffer_multiplePageManifest_byte
-        [sizeof loc_testBridge_call_own_char_arr73_buffer_multiplePageManifest_byte - 1] = 0;
-    assert(!label_build(
-        file_job_call_x_int_val_cnst_deviceMode_x, 0, 0, 0, 1, loc_testBridge_call_own_char_arr73_buffer_multiplePageManifest_byte));
-    assert(label_pages()==2 && label_count()==36 && !label_text(-1));
-    assert(label_preview(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px < loc_testBridge_call_x_int_val_size_height_px);
-    const unsigned char *loc_testBridge_call_bor_uChr_ptrC_res_pixelBuffer_byte =
-        label_preview(1, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px);
-    assert(loc_testBridge_call_bor_uChr_ptrC_res_pixelBuffer_byte && loc_testBridge_call_x_int_val_size_width_px == 1560 &&
-           loc_testBridge_call_x_int_val_size_height_px == loc_testBridge_call_x_int_val_size_width_px &&
-           loc_testBridge_call_bor_uChr_ptrC_res_pixelBuffer_byte[3] == 255);
-    assert(!label_save(L"bad.svg", file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x, 36) &&
-           !label_save(L"bad.png", file_graphics_call_x_int_val_cnst_portableNetworkGraphic_x, 2));
-    assert(label_save(L"bad.svg",file_graphics_call_x_int_val_cnst_portableDocumentFormat_x,0)==-1 && label_save(L"bad.svg",-1,0)==-1);
-    assert(label_save(L"build/bridge-last.svg",file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x,35)==1);
-    int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem = 1;
-    assert(label_build(
-        file_job_call_x_int_val_cnst_markerMode_x, 0, 0, 0, 0, loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte));
-    int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem = 1;
-    assert(label_build(
-        file_job_call_x_int_val_cnst_markerMode_x, 0, 0, 0, 0, loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte));
-    assert(!label_build(file_job_call_x_int_val_cnst_markerMode_x,0,0,0,0,loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte));
-    assert(label_preview(0, &loc_testBridge_call_x_int_val_size_width_px, &loc_testBridge_call_x_int_val_size_height_px) &&
-           loc_testBridge_call_x_int_val_size_width_px == 1470 && loc_testBridge_call_x_int_val_size_height_px == 2079);
-    assert(label_sticker_count()==23);
-    int loc_testBridge_call_x_int_val_size_margin_mm,loc_testBridge_call_x_int_val_size_cutSize_mm;
-    assert(label_dimensions(0, &loc_testBridge_call_x_int_val_size_margin_mm, &loc_testBridge_call_x_int_val_size_cutSize_mm) == 10 &&
-           loc_testBridge_call_x_int_val_size_margin_mm == 2 && loc_testBridge_call_x_int_val_size_cutSize_mm == 14);
-    assert(label_dimensions(1, &loc_testBridge_call_x_int_val_size_margin_mm, &loc_testBridge_call_x_int_val_size_cutSize_mm) == 18 &&
-           loc_testBridge_call_x_int_val_size_margin_mm == 4 && loc_testBridge_call_x_int_val_size_cutSize_mm == 26);
-    file_job_call_x_recJob_val_als_job_x loc_testBridge_call_x_job_val_res_markerJob_x;
-    assert(!ext_job_call_create_job_x_bor_wChrPtrC_elem(&loc_testBridge_call_x_job_val_res_markerJob_x,
-        (file_job_call_x_recConfiguration_val_als_configuration_x){
-            .fld_job_call_x_int_val_setting_labelMode_x = file_job_call_x_int_val_cnst_markerMode_x},
-        loc_testBridge_call_own_char_arr1_buffer_emptyManifest_byte));
-    HDC loc_testBridge_call_own_hdc_val_hdl_deviceContext_x=CreateCompatibleDC(NULL);
-    HBITMAP loc_testBridge_call_own_hbitmap_val_hdl_bitmap_x=CreateBitmap(1500,2100,1,1,NULL);
-    HGDIOBJ loc_testBridge_call_bor_hgdiobj_val_hdl_previousBitmap_x =
-        SelectObject(loc_testBridge_call_own_hdc_val_hdl_deviceContext_x, loc_testBridge_call_own_hbitmap_val_hdl_bitmap_x);
-    assert(!ext_graphics_call_draw_stickerSheet_x_x_bool_x(NULL, &loc_testBridge_call_x_job_val_res_markerJob_x, 0) &&
-           ext_graphics_call_draw_stickerSheet_x_x_bool_x(
-               loc_testBridge_call_own_hdc_val_hdl_deviceContext_x, &loc_testBridge_call_x_job_val_res_markerJob_x, 0));
-    SelectObject(loc_testBridge_call_own_hdc_val_hdl_deviceContext_x,loc_testBridge_call_bor_hgdiobj_val_hdl_previousBitmap_x);
-    DeleteObject(loc_testBridge_call_own_hbitmap_val_hdl_bitmap_x);
-    DeleteDC(loc_testBridge_call_own_hdc_val_hdl_deviceContext_x);
-    ext_job_call_release_job_x_x_void_x(&loc_testBridge_call_x_job_val_res_markerJob_x);
-    FILE *loc_testBridge_call_own_file_ptr_hdl_outputFile_x = fopen("build/bridge-keep.pdf", "wb");
-    assert(loc_testBridge_call_own_file_ptr_hdl_outputFile_x);
-    fputs("keep", loc_testBridge_call_own_file_ptr_hdl_outputFile_x);
-    assert(!fclose(loc_testBridge_call_own_file_ptr_hdl_outputFile_x));
-    for(int loc_testBridge_call_x_int_val_idx_faultIndex_elem = 1; loc_testBridge_call_x_int_val_idx_faultIndex_elem <= 5;
-        loc_testBridge_call_x_int_val_idx_faultIndex_elem++) {
-        int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem =
-            loc_testBridge_call_x_int_val_idx_faultIndex_elem <= 2 ? loc_testBridge_call_x_int_val_idx_faultIndex_elem : 0;
-        int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem =
-            loc_testBridge_call_x_int_val_idx_faultIndex_elem >= 3 && loc_testBridge_call_x_int_val_idx_faultIndex_elem <= 4
-                ? loc_testBridge_call_x_int_val_idx_faultIndex_elem - 2
-                : 0;
-        int_testBridge_call_x_int_val_flag_shouldFailCompression_x = loc_testBridge_call_x_int_val_idx_faultIndex_elem == 5;
-        assert(!label_save(L"build/bridge-keep.pdf",file_graphics_call_x_int_val_cnst_portableDocumentFormat_x,0));
-        assert(!int_testBridge_call_x_int_val_idx_zeroedAllocationFailureIndex_elem &&
-               !int_testBridge_call_x_int_val_idx_allocationFailureIndex_elem);
+void test_validate_printReceipt(const job_printJob *bor_job);
+int main(void) {
+    for (setupFailureStage = 3; setupFailureStage; setupFailureStage--)
+        assert(label_initialize_session() != 0);
+    assert(!label_initialize_session());
+    assert(label_get_slotCount_elem(job_fifteenPointSecondPass) == -3 &&
+           label_get_slotCount_elem(job_eighteenPointSecondPass) == -6 &&
+           label_get_slotCount_elem(job_twelvePointCombined) == 12);
+    assert(!label_get_slotCount_elem(-1) && label_get_pageCapacity_elem() == 35);
+    int width_px, height_px;
+    char own_emptyManifest_byte[] = "", own_slotIdentifier_byte[] = "A";
+    char own_dualManifest_byte[] = "YT|S1|123\t卡扣\n-\nYT|S2|234";
+    assert(!label_create_job_bor_elem(job_plateMode, job_frontLayout, 0, 0, 0, own_dualManifest_byte));
+    assert(label_get_deviceSizeMask() == 3 && label_get_stickerCount_elem() == 2 &&
+           !strcmp(label_get_codeText_bor_byte(0), "MFTL"));
+    assert(label_get_preview_bor_byte(0, &width_px, &height_px));
+    assert(width_px == 1380 && height_px == 1536);
+    assert(label_get_symbolWidth_mm(2, &width_px, &height_px) == 20 && width_px == 3 && height_px == 26);
+    assert(!label_create_cabinetJob_bor_elem(job_markerMode, 0, 0, 0, 0, own_emptyManifest_byte, "柜:A"));
+    assert(!strcmp(label_get_codeText_bor_byte(0), "V3:TL:5:柜:A") &&
+           !strcmp(label_get_codeText_bor_byte(3), "V3:BL:5:柜:A"));
+    assert(!label_create_job_bor_elem(job_plateMode, job_fifteenPointSecondPass, 0, 1, 0,
+                                      own_slotIdentifier_byte));
+    assert(!label_get_codeText_bor_byte(4) && !strcmp(label_get_codeText_bor_byte(5), "YT|S2|A"));
+    assert(label_get_preview_bor_byte(0, &width_px, &height_px) && width_px == 1290 && height_px == 1536);
+    assert(label_get_stickerCount_elem() == 13 &&
+           label_get_stickerPreview_bor_byte(0, &width_px, &height_px) && width_px == 1470 &&
+           height_px == 2079);
+    char own_trayManifest_byte[] = "GW\nA\n-\nB";
+    assert(
+        !label_create_job_bor_elem(job_plateMode, job_twelvePointCombined, 0, 1, 0, own_trayManifest_byte));
+    assert(label_get_stickerCount_elem() == 17 &&
+           label_get_stickerPreview_bor_byte(0, &width_px, &height_px) && width_px == 1470 &&
+           height_px == 2079);
+    assert(label_write_image(L"build/bridge-plate.pdf", graphics_portableDocumentFormat, 0));
+    assert(!label_create_job_bor_elem(job_plateMode, job_threePointCable, 0, 0, 0, own_emptyManifest_byte));
+    assert(label_get_stickerCount_elem() == 11 &&
+           label_write_image(L"build/bridge-empty.pdf", graphics_portableDocumentFormat, 0));
+    assert(!label_write_image(L"bad.svg", graphics_scalableVectorGraphic, 0));
+    assert(label_create_job_bor_elem(job_deviceMode, 0, 0, 0, 0, own_emptyManifest_byte) &&
+           !label_get_codeCount_elem());
+    assert(!label_get_stickerCount_elem() &&
+           !label_write_image(L"empty.pdf", graphics_portableDocumentFormat, 0));
+    assert(!label_get_preview_bor_byte(0, &width_px, &height_px) && !width_px && !height_px &&
+           !label_get_pageCount_page());
+    assert(label_create_job_bor_elem(job_deviceMode, 0, -1, 0, 0, own_slotIdentifier_byte) &&
+           label_create_job_bor_elem(job_plateMode, -1, 0, 0, 0, own_slotIdentifier_byte));
+    assert(label_create_job_bor_elem(-1, 0, 0, 0, 0, own_slotIdentifier_byte) &&
+           label_create_job_bor_elem(job_markerMode, 0, 0, 0, 0, NULL));
+    char own_rawManifest_byte[] = "YT|raw\noriginal";
+    assert(!label_create_job_bor_elem(job_deviceMode, 0, 5, 0, 0, own_rawManifest_byte) &&
+           label_get_stickerCount_elem() == 2);
+    assert(label_get_stickerPreview_bor_byte(0, &width_px, &height_px) && width_px > height_px);
+    char own_multiplePageManifest_byte[2 * (job_labelCountPerPage_elem + 1) + 1];
+    for (int codeIndex = 0; codeIndex < job_labelCountPerPage_elem + 1; codeIndex++)
+        memcpy(own_multiplePageManifest_byte + 2 * codeIndex, "A\n", 2);
+    own_multiplePageManifest_byte[sizeof own_multiplePageManifest_byte - 1] = 0;
+    assert(!label_create_job_bor_elem(job_deviceMode, 0, 0, 0, 1, own_multiplePageManifest_byte));
+    assert(label_get_pageCount_page() == 2 && label_get_codeCount_elem() == 36 &&
+           !label_get_codeText_bor_byte(-1));
+    assert(label_get_preview_bor_byte(0, &width_px, &height_px) && width_px < height_px);
+    const unsigned char *bor_pixelBuffer_byte = label_get_preview_bor_byte(1, &width_px, &height_px);
+    assert(bor_pixelBuffer_byte && width_px == 1560 && height_px == width_px &&
+           bor_pixelBuffer_byte[3] == 255);
+    assert(!label_write_image(L"bad.svg", graphics_scalableVectorGraphic, 36) &&
+           !label_write_image(L"bad.png", graphics_portableNetworkGraphic, 2));
+    assert(label_write_image(L"bad.svg", graphics_portableDocumentFormat, 0) == -1 &&
+           label_write_image(L"bad.svg", -1, 0) == -1);
+    assert(label_write_image(L"build/bridge-last.svg", graphics_scalableVectorGraphic, 35) == 1);
+    zeroedAllocationFailureIndex = 1;
+    assert(label_create_job_bor_elem(job_markerMode, 0, 0, 0, 0, own_emptyManifest_byte));
+    allocationFailureIndex = 1;
+    assert(label_create_job_bor_elem(job_markerMode, 0, 0, 0, 0, own_emptyManifest_byte));
+    assert(!label_create_job_bor_elem(job_markerMode, 0, 0, 0, 0, own_emptyManifest_byte));
+    assert(label_get_preview_bor_byte(0, &width_px, &height_px) && width_px == 1470 && height_px == 2079);
+    assert(label_get_stickerCount_elem() == 23);
+    int margin_mm, cutSize_mm;
+    assert(label_get_symbolWidth_mm(0, &margin_mm, &cutSize_mm) == 10 && margin_mm == 2 && cutSize_mm == 14);
+    assert(label_get_symbolWidth_mm(1, &margin_mm, &cutSize_mm) == 18 && margin_mm == 4 && cutSize_mm == 26);
+    job_printJob markerJob;
+    assert(!job_create_printJob_bor_elem(&markerJob, (job_configuration){.labelMode = job_markerMode},
+                                         own_emptyManifest_byte));
+    HDC own_deviceContext = CreateCompatibleDC(NULL);
+    HBITMAP own_bitmap = CreateBitmap(1500, 2100, 1, 1, NULL);
+    HGDIOBJ bor_previousBitmap = SelectObject(own_deviceContext, own_bitmap);
+    assert(!graphics_render_stickerSheet(NULL, &markerJob, 0) &&
+           graphics_render_stickerSheet(own_deviceContext, &markerJob, 0));
+    SelectObject(own_deviceContext, bor_previousBitmap);
+    DeleteObject(own_bitmap);
+    DeleteDC(own_deviceContext);
+    test_validate_printReceipt(&markerJob);
+    job_release_printJob(&markerJob);
+    FILE *own_outputFile = fopen("build/bridge-keep.pdf", "wb");
+    assert(own_outputFile);
+    fputs("keep", own_outputFile);
+    assert(!fclose(own_outputFile));
+    for (int faultIndex = 1; faultIndex <= 5; faultIndex++) {
+        zeroedAllocationFailureIndex = faultIndex <= 2 ? faultIndex : 0;
+        allocationFailureIndex = faultIndex >= 3 && faultIndex <= 4 ? faultIndex - 2 : 0;
+        shouldFailCompression = faultIndex == 5;
+        assert(!label_write_image(L"build/bridge-keep.pdf", graphics_portableDocumentFormat, 0));
+        assert(!zeroedAllocationFailureIndex && !allocationFailureIndex);
     }
-    assert(!label_save(L"build/bridge-keep.png",file_graphics_call_x_int_val_cnst_portableNetworkGraphic_x,0));
-    int_testBridge_call_x_int_val_flag_shouldFailCompression_x=0;
-    char *loc_testBridge_call_own_char_ptr_res_storedContent_byte=label_read(L"build/bridge-keep.pdf");
-    assert(loc_testBridge_call_own_char_ptr_res_storedContent_byte &&
-           !strcmp(loc_testBridge_call_own_char_ptr_res_storedContent_byte, "keep"));
-    label_free(loc_testBridge_call_own_char_ptr_res_storedContent_byte);
-    label_end();label_end();
-    puts("Bridge OK");return 0;
+    assert(!label_write_image(L"build/bridge-keep.png", graphics_portableNetworkGraphic, 0));
+    shouldFailCompression = 0;
+    char *own_storedContent_byte = label_read_manifest_give_byte(L"build/bridge-keep.pdf");
+    assert(own_storedContent_byte && !strcmp(own_storedContent_byte, "keep"));
+    label_free_text(own_storedContent_byte);
+    label_deinitialize_session();
+    label_deinitialize_session();
+    puts("Bridge OK");
+    return 0;
 }

@@ -1,101 +1,66 @@
-#ifndef mac_grid_any_x_x_x_flag_isHeaderIncluded_x
-#define mac_grid_any_x_x_x_flag_isHeaderIncluded_x
+#ifndef grid_isHeaderIncluded
+#define grid_isHeaderIncluded
 
 #include "pixels.h"
 #include "quirc_internal.h"
 
 /* Work in modules, not image blocks. A flat patch may be all ink or all
    paper. Fall back to the range of the symbol in that case. */
-static inline int int_grid_wrk_is_blackModule_x_x_int_x(const uint8_t *prm_grid_wrk_bor_u8_ptrC_in_levelMap_x,
-    int prm_grid_wrk_x_int_val_in_size_module,
-    int prm_grid_wrk_x_int_val_in_horizontalCoordinate_module,
-    int prm_grid_wrk_x_int_val_in_verticalCoordinate_module,
-    int prm_grid_wrk_x_int_val_in_fallback_x) {
-    int loc_grid_wrk_x_int_val_stat_minimum_x=255,loc_grid_wrk_x_int_val_stat_maximum_x=0;
-    for (int loc_grid_wrk_x_int_val_idx_rowIndex_elem =
-             prm_grid_wrk_x_int_val_in_verticalCoordinate_module ? prm_grid_wrk_x_int_val_in_verticalCoordinate_module - 1 : 0;
-        loc_grid_wrk_x_int_val_idx_rowIndex_elem <= prm_grid_wrk_x_int_val_in_verticalCoordinate_module + 1 &&
-        loc_grid_wrk_x_int_val_idx_rowIndex_elem < prm_grid_wrk_x_int_val_in_size_module;
-        loc_grid_wrk_x_int_val_idx_rowIndex_elem++)
-        for (int loc_grid_wrk_x_int_val_idx_columnIndex_elem =
-                 prm_grid_wrk_x_int_val_in_horizontalCoordinate_module ? prm_grid_wrk_x_int_val_in_horizontalCoordinate_module - 1 : 0;
-            loc_grid_wrk_x_int_val_idx_columnIndex_elem <= prm_grid_wrk_x_int_val_in_horizontalCoordinate_module + 1 &&
-            loc_grid_wrk_x_int_val_idx_columnIndex_elem < prm_grid_wrk_x_int_val_in_size_module;
-            loc_grid_wrk_x_int_val_idx_columnIndex_elem++) {
-            int loc_grid_wrk_x_int_val_stat_intensity_x =
-                prm_grid_wrk_bor_u8_ptrC_in_levelMap_x[loc_grid_wrk_x_int_val_idx_rowIndex_elem *
-                                                           prm_grid_wrk_x_int_val_in_size_module +
-                                                       loc_grid_wrk_x_int_val_idx_columnIndex_elem];
-            if (loc_grid_wrk_x_int_val_stat_intensity_x < loc_grid_wrk_x_int_val_stat_minimum_x)
-                loc_grid_wrk_x_int_val_stat_minimum_x = loc_grid_wrk_x_int_val_stat_intensity_x;
-            if (loc_grid_wrk_x_int_val_stat_intensity_x > loc_grid_wrk_x_int_val_stat_maximum_x)
-                loc_grid_wrk_x_int_val_stat_maximum_x = loc_grid_wrk_x_int_val_stat_intensity_x;
+static inline int grid_is_blackModule(const uint8_t *bor_levelMap, int size_module,
+                                      int horizontalCoordinate_module, int verticalCoordinate_module,
+                                      int fallback) {
+    int minimum = 255, maximum = 0;
+    for (int rowIndex_elem = verticalCoordinate_module ? verticalCoordinate_module - 1 : 0;
+         rowIndex_elem <= verticalCoordinate_module + 1 && rowIndex_elem < size_module; rowIndex_elem++)
+        for (int columnIndex_elem = horizontalCoordinate_module ? horizontalCoordinate_module - 1 : 0;
+             columnIndex_elem <= horizontalCoordinate_module + 1 && columnIndex_elem < size_module;
+             columnIndex_elem++) {
+            int intensity = bor_levelMap[rowIndex_elem * size_module + columnIndex_elem];
+            if (intensity < minimum)
+                minimum = intensity;
+            if (intensity > maximum)
+                maximum = intensity;
         }
-    int loc_grid_wrk_x_int_val_stat_threshold_x = loc_grid_wrk_x_int_val_stat_maximum_x - loc_grid_wrk_x_int_val_stat_minimum_x > 24
-                                                      ? loc_grid_wrk_x_int_val_stat_maximum_x + loc_grid_wrk_x_int_val_stat_minimum_x
-                                                      : prm_grid_wrk_x_int_val_in_fallback_x;
-    return 2 * prm_grid_wrk_bor_u8_ptrC_in_levelMap_x[prm_grid_wrk_x_int_val_in_verticalCoordinate_module *
-                                                          prm_grid_wrk_x_int_val_in_size_module +
-                                                      prm_grid_wrk_x_int_val_in_horizontalCoordinate_module] <
-           loc_grid_wrk_x_int_val_stat_threshold_x;
+    int threshold = maximum - minimum > 24 ? maximum + minimum : fallback;
+    return 2 * bor_levelMap[verticalCoordinate_module * size_module + horizontalCoordinate_module] <
+           threshold;
 }
 
 /* The affine finder fit still describes this same candidate. Sample its
    module centres in gray before binarizing, leaving the corners intact. */
-static void int_grid_wrk_sample_grayscaleGrid_x_x_void_x(struct quirc_code *prm_grid_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x,
-    const quirc_float_t *prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x,
-    const uint8_t *prm_grid_wrk_bor_u8_ptrC_in_source_px,
-    int prm_grid_wrk_x_int_val_dim_width_px,
-    int prm_grid_wrk_x_int_val_dim_height_px) {
-    uint8_t loc_grid_wrk_own_u8_arr31329_stat_levelMap_x[QUIRC_MAX_GRID_SIZE*QUIRC_MAX_GRID_SIZE];
-    int loc_grid_wrk_x_int_val_stat_size_module = prm_grid_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x->size,
-        loc_grid_wrk_x_int_val_stat_dark_x = 255, loc_grid_wrk_x_int_val_stat_light_x = 0;
-    for (int loc_grid_wrk_x_int_val_stat_verticalCoordinate_module = 0;
-        loc_grid_wrk_x_int_val_stat_verticalCoordinate_module < loc_grid_wrk_x_int_val_stat_size_module;
-        loc_grid_wrk_x_int_val_stat_verticalCoordinate_module++)
-        for (int loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module = 0;
-            loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module < loc_grid_wrk_x_int_val_stat_size_module;
-            loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module++) {
-            double loc_grid_wrk_x_dbl_val_stat_horizontalAxis_module = loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module + 0.5,
-                   loc_grid_wrk_x_dbl_val_stat_verticalAxis_module = loc_grid_wrk_x_int_val_stat_verticalCoordinate_module + 0.5;
-            int loc_grid_wrk_x_int_val_stat_intensity_x =
-                int_pixel_wrk_sample_grayscalePixel_x_x_u8_x(prm_grid_wrk_bor_u8_ptrC_in_source_px,
-                    prm_grid_wrk_x_int_val_dim_width_px,
-                    prm_grid_wrk_x_int_val_dim_height_px,
-                    prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[0] * loc_grid_wrk_x_dbl_val_stat_horizontalAxis_module +
-                        prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[1] * loc_grid_wrk_x_dbl_val_stat_verticalAxis_module +
-                        prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[2],
-                    prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[3] * loc_grid_wrk_x_dbl_val_stat_horizontalAxis_module +
-                        prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[4] * loc_grid_wrk_x_dbl_val_stat_verticalAxis_module +
-                        prm_grid_wrk_bor_quircFloatT_ptrC_in_transform_x[5]);
-            loc_grid_wrk_own_u8_arr31329_stat_levelMap_x[loc_grid_wrk_x_int_val_stat_verticalCoordinate_module *
-                                                             loc_grid_wrk_x_int_val_stat_size_module +
-                                                         loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module] =
-                loc_grid_wrk_x_int_val_stat_intensity_x;
-            if (loc_grid_wrk_x_int_val_stat_intensity_x < loc_grid_wrk_x_int_val_stat_dark_x)
-                loc_grid_wrk_x_int_val_stat_dark_x = loc_grid_wrk_x_int_val_stat_intensity_x;
-            if (loc_grid_wrk_x_int_val_stat_intensity_x > loc_grid_wrk_x_int_val_stat_light_x)
-                loc_grid_wrk_x_int_val_stat_light_x = loc_grid_wrk_x_int_val_stat_intensity_x;
+static void grid_sample_grayscaleGrid(struct quirc_code *bor_encodedSymbol,
+                                      const quirc_float_t *bor_transform, const uint8_t *bor_source_px,
+                                      int width_px, int height_px) {
+    uint8_t own_levelMap[QUIRC_MAX_GRID_SIZE * QUIRC_MAX_GRID_SIZE];
+    int size_module = bor_encodedSymbol->size, dark = 255, light = 0;
+    for (int verticalCoordinate_module = 0; verticalCoordinate_module < size_module;
+         verticalCoordinate_module++)
+        for (int horizontalCoordinate_module = 0; horizontalCoordinate_module < size_module;
+             horizontalCoordinate_module++) {
+            double horizontalAxis_module = horizontalCoordinate_module + 0.5,
+                   verticalAxis_module = verticalCoordinate_module + 0.5;
+            int intensity =
+                pixel_sample_grayscalePixel(bor_source_px, width_px, height_px,
+                                            bor_transform[0] * horizontalAxis_module +
+                                                bor_transform[1] * verticalAxis_module + bor_transform[2],
+                                            bor_transform[3] * horizontalAxis_module +
+                                                bor_transform[4] * verticalAxis_module + bor_transform[5]);
+            own_levelMap[verticalCoordinate_module * size_module + horizontalCoordinate_module] = intensity;
+            if (intensity < dark)
+                dark = intensity;
+            if (intensity > light)
+                light = intensity;
         }
-    memset(prm_grid_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x->cell_bitmap,
-        0,
-        (loc_grid_wrk_x_int_val_stat_size_module * loc_grid_wrk_x_int_val_stat_size_module + 7) / 8);
-    for (int loc_grid_wrk_x_int_val_stat_verticalCoordinate_module = 0;
-        loc_grid_wrk_x_int_val_stat_verticalCoordinate_module < loc_grid_wrk_x_int_val_stat_size_module;
-        loc_grid_wrk_x_int_val_stat_verticalCoordinate_module++)
-        for (int loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module = 0;
-            loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module < loc_grid_wrk_x_int_val_stat_size_module;
-            loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module++) {
-            int loc_grid_wrk_x_int_val_idx_cellIndex_elem =
-                loc_grid_wrk_x_int_val_stat_verticalCoordinate_module * loc_grid_wrk_x_int_val_stat_size_module +
-                loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module;
-            prm_grid_wrk_bor_recQuircCode_ptr_io_encodedSymbol_x->cell_bitmap[loc_grid_wrk_x_int_val_idx_cellIndex_elem >> 3] |=
-                int_grid_wrk_is_blackModule_x_x_int_x(loc_grid_wrk_own_u8_arr31329_stat_levelMap_x,
-                    loc_grid_wrk_x_int_val_stat_size_module,
-                    loc_grid_wrk_x_int_val_stat_horizontalCoordinate_module,
-                    loc_grid_wrk_x_int_val_stat_verticalCoordinate_module,
-                    loc_grid_wrk_x_int_val_stat_dark_x + loc_grid_wrk_x_int_val_stat_light_x)
-                << (loc_grid_wrk_x_int_val_idx_cellIndex_elem & 7);
+    memset(bor_encodedSymbol->cell_bitmap, 0, (size_module * size_module + 7) / 8);
+    for (int verticalCoordinate_module = 0; verticalCoordinate_module < size_module;
+         verticalCoordinate_module++)
+        for (int horizontalCoordinate_module = 0; horizontalCoordinate_module < size_module;
+             horizontalCoordinate_module++) {
+            int cellIndex_elem = verticalCoordinate_module * size_module + horizontalCoordinate_module;
+            bor_encodedSymbol->cell_bitmap[cellIndex_elem >> 3] |=
+                grid_is_blackModule(own_levelMap, size_module, horizontalCoordinate_module,
+                                    verticalCoordinate_module, dark + light)
+                << (cellIndex_elem & 7);
         }
 }
 

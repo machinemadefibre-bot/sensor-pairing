@@ -77,7 +77,7 @@ def literal(x):
 
 def constants(module, name, data):
     count = len(data)
-    symbol = f'internal_{module}_anyThread_owned_float_array{count}Const_input_{name}_x'
+    symbol = f'{module}_own_{name}'
     values = ''.join('    ' + ', '.join(map(literal, data[i:i+8])) + ',\n'
                      for i in range(0, count, 8))
     return f'static const float {symbol}[{count}] = {{\n{values}}};\n'
@@ -105,8 +105,8 @@ def super_resolution():
     text = '/* ' + NOTICE + '*/\n#pragma once\n'
     for layer, name in layers:
         weight, bias = model.pop(layer)
-        text += constants('wechatSuperResolution', name + 'Weight', transpose(weight, len(bias)))
-        text += constants('wechatSuperResolution', name + 'Bias', bias)
+        text += constants('weChatSuperResolution', name + 'Weight', transpose(weight, len(bias)))
+        text += constants('weChatSuperResolution', name + 'Bias', bias)
     if model:
         raise ValueError(model.keys())
     (ROOT / 'engine/wechat_sr_weights.h').write_bytes(text.encode('ascii'))
@@ -154,8 +154,8 @@ def detection():
     if model:
         raise ValueError(model.keys())
     text = '/* ' + NOTICE + '*/\n#pragma once\n'
-    text += constants('wechatDetection','network',packed)
-    text += constants('wechatDetection','head',heads)
+    text += constants('weChatDetection','network',packed)
+    text += constants('weChatDetection','head',heads)
     (ROOT / 'engine/wechat_detector_weights.h').write_bytes(text.encode('ascii'))
 
 

@@ -2,12 +2,12 @@ import {pairingCodecs} from "../domain/pairing.js"
 
 // Ownership is synchronous. No JS view survives a Wasm allocation or host callback.
 export function withBuffer(C, size, use) {
-  const ptr = size <= 0xffffffff && C.external_storage_callerThread_transferred_void_functionPtr_result_allocateBuffer_byte(size) >>> 0
+  const ptr = size <= 0xffffffff && C.storage_allocate_buffer_give_byte(size) >>> 0
   if (!ptr) throw Error("内存不足")
   try {
     return use(ptr, new Uint8Array(C.memory.buffer,ptr,size))
   } finally {
-    C.external_storage_callerThread_x_void_function_x_deallocateBuffer_x(ptr)
+    C.storage_free_buffer(ptr)
   }
 }
 

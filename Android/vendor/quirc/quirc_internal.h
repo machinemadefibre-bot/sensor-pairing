@@ -61,7 +61,7 @@ typedef double quirc_float_t;
 #endif
 
 /* Local extension for images already thresholded by the caller. */
-void quirc_end_binary(struct quirc *q);
+void grid_identify_binaryImage(struct quirc *bor_decoder);
 
 struct quirc_region {
 	struct quirc_point	seed;
@@ -104,7 +104,7 @@ struct quirc_flood_fill_vars {
 };
 
 struct quirc {
-    unsigned int finder_span; /* physical fiducial prior in modules, zero for unrestricted QR */
+    unsigned int finderSpan_module; /* physical fiducial prior in modules, zero for unrestricted QR */
 	uint8_t			*image;
 	quirc_pixel_t		*pixels;
 	int			w;

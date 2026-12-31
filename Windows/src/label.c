@@ -2,190 +2,142 @@
 #include "draw.h"
 #include <stdlib.h>
 
-static file_job_call_x_recJob_val_als_job_x int_label_call_x_job_val_res_job_x;
-static file_graphics_call_x_recPage_val_als_page_x int_label_call_x_page_val_res_previewPage_x;
+static job_printJob activeJob;
+static graphics_page previewPage;
 
-void label_end(void){
-    ext_graphics_call_release_page_x_x_void_x(&int_label_call_x_page_val_res_previewPage_x);
-    ext_job_call_release_job_x_x_void_x(&int_label_call_x_job_val_res_job_x);
-    ext_encoding_call_deinitialize_encoder_x_x_void_x();
+void label_deinitialize_session(void) {
+    graphics_release_page(&previewPage);
+    job_release_printJob(&activeJob);
+    encoding_deinitialize_encoder();
 }
 
-int label_start(void){
-    label_end();
-    int loc_label_call_x_int_val_stat_resultCode_x=ext_encoding_call_initialize_encoder_x_x_int_x();
-    if(!loc_label_call_x_int_val_stat_resultCode_x)return 0;
-    ext_encoding_call_deinitialize_encoder_x_x_void_x();
-    return loc_label_call_x_int_val_stat_resultCode_x+10;
+int label_initialize_session(void) {
+    label_deinitialize_session();
+    int resultCode = encoding_initialize_encoder();
+    if (!resultCode)
+        return 0;
+    encoding_deinitialize_encoder();
+    return resultCode + 10;
 }
 
-void label_free(char *prm_label_call_take_char_ptr_in_codeText_byte){free(prm_label_call_take_char_ptr_in_codeText_byte);}
-int label_slots(int prm_label_call_x_int_val_idx_templateIndex_elem){
-    if((unsigned)prm_label_call_x_int_val_idx_templateIndex_elem>=file_job_call_x_int_val_cnst_layoutCount_elem)return 0;
-    return int_job_call_is_secondPass_x_x_bool_x(prm_label_call_x_int_val_idx_templateIndex_elem)
-               ? -ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[prm_label_call_x_int_val_idx_templateIndex_elem]
-               : ext_job_any_x_int_arr9C_cnt_templateSlotCount_elem[prm_label_call_x_int_val_idx_templateIndex_elem];
+void label_free_text(char *take_codeText_byte) {
+    free(take_codeText_byte);
+}
+int label_get_slotCount_elem(int templateIndex) {
+    if ((unsigned)templateIndex >= job_layoutCount_elem)
+        return 0;
+    return job_is_secondPass(templateIndex) ? -job_templateSlotCount[templateIndex]
+                                            : job_templateSlotCount[templateIndex];
 }
 
-const wchar_t *label_build(int prm_label_call_x_int_val_in_labelMode_x,
-    int prm_label_call_x_int_val_idx_templateIndex_elem,
-    int prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-    int prm_label_call_x_int_val_flag_hasCollector_x,
-    int prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-    char *prm_label_call_bor_char_ptr_io_manifestText_byte) {
-    return label_build_cabinet(prm_label_call_x_int_val_in_labelMode_x,
-        prm_label_call_x_int_val_idx_templateIndex_elem,
-        prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-        prm_label_call_x_int_val_flag_hasCollector_x,
-        prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-        prm_label_call_bor_char_ptr_io_manifestText_byte,
-        NULL);
+const wchar_t *label_create_job_bor_elem(int labelMode, int templateIndex, int deviceTypeIndex,
+                                         int hasCollector, int hasEnhancedCorrection,
+                                         char *bor_manifestText_byte) {
+    return label_create_cabinetJob_bor_elem(labelMode, templateIndex, deviceTypeIndex, hasCollector,
+                                            hasEnhancedCorrection, bor_manifestText_byte, NULL);
 }
 
-const wchar_t *label_build_cabinet(int prm_label_call_x_int_val_in_labelMode_x,
-    int prm_label_call_x_int_val_idx_templateIndex_elem,
-    int prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-    int prm_label_call_x_int_val_flag_hasCollector_x,
-    int prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-    char *prm_label_call_bor_char_ptr_io_manifestText_byte,
-    const char *prm_label_call_bor_char_ptrC_in_cabinetModel_byte) {
-    return label_build_payload(prm_label_call_x_int_val_in_labelMode_x,
-        prm_label_call_x_int_val_idx_templateIndex_elem,
-        prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-        prm_label_call_x_int_val_flag_hasCollector_x,
-        prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-        prm_label_call_bor_char_ptr_io_manifestText_byte,
-        prm_label_call_bor_char_ptrC_in_cabinetModel_byte,
-        NULL);
+const wchar_t *label_create_cabinetJob_bor_elem(int labelMode, int templateIndex, int deviceTypeIndex,
+                                                int hasCollector, int hasEnhancedCorrection,
+                                                char *bor_manifestText_byte,
+                                                const char *bor_cabinetModel_byte) {
+    return label_create_payloadJob_bor_elem(labelMode, templateIndex, deviceTypeIndex, hasCollector,
+                                            hasEnhancedCorrection, bor_manifestText_byte,
+                                            bor_cabinetModel_byte, NULL);
 }
 
-const wchar_t *label_build_payload(int prm_label_call_x_int_val_in_labelMode_x,
-    int prm_label_call_x_int_val_idx_templateIndex_elem,
-    int prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-    int prm_label_call_x_int_val_flag_hasCollector_x,
-    int prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-    char *prm_label_call_bor_char_ptr_io_manifestText_byte,
-    const char *prm_label_call_bor_char_ptrC_in_cabinetModel_byte,
-    const char *prm_label_call_bor_char_ptrC_in_extraPayload_byte) {
-    ext_graphics_call_release_page_x_x_void_x(&int_label_call_x_page_val_res_previewPage_x);
-    ext_job_call_release_job_x_x_void_x(&int_label_call_x_job_val_res_job_x);
-    if(!prm_label_call_bor_char_ptr_io_manifestText_byte ||
-        (unsigned)prm_label_call_x_int_val_in_labelMode_x > file_job_call_x_int_val_cnst_markerMode_x ||
-        (prm_label_call_x_int_val_in_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x &&
-            (unsigned)prm_label_call_x_int_val_idx_templateIndex_elem >= file_job_call_x_int_val_cnst_layoutCount_elem) ||
-        (prm_label_call_x_int_val_in_labelMode_x == file_job_call_x_int_val_cnst_deviceMode_x &&
-            (unsigned)prm_label_call_x_int_val_idx_deviceTypeIndex_elem >= 6))
+const wchar_t *label_create_payloadJob_bor_elem(int labelMode, int templateIndex, int deviceTypeIndex,
+                                                int hasCollector, int hasEnhancedCorrection,
+                                                char *bor_manifestText_byte,
+                                                const char *bor_cabinetModel_byte,
+                                                const char *bor_extraPayload_byte) {
+    graphics_release_page(&previewPage);
+    job_release_printJob(&activeJob);
+    if (!bor_manifestText_byte || (unsigned)labelMode > job_markerMode ||
+        (labelMode == job_plateMode && (unsigned)templateIndex >= job_layoutCount_elem) ||
+        (labelMode == job_deviceMode && (unsigned)deviceTypeIndex >= 6))
         return L"请检查制码参数";
-    file_job_call_x_recConfiguration_val_als_configuration_x loc_label_call_x_configuration_val_cfg_configuration_x = {
-        prm_label_call_x_int_val_in_labelMode_x,
-        prm_label_call_x_int_val_idx_templateIndex_elem,
-        prm_label_call_x_int_val_idx_deviceTypeIndex_elem,
-        prm_label_call_x_int_val_flag_hasCollector_x &&
-            !int_job_call_is_secondPass_x_x_bool_x(prm_label_call_x_int_val_idx_templateIndex_elem),
-        prm_label_call_x_int_val_flag_hasEnhancedCorrection_x,
-        prm_label_call_bor_char_ptrC_in_cabinetModel_byte,
-        prm_label_call_bor_char_ptrC_in_extraPayload_byte};
-    const wchar_t *loc_label_call_bor_wChr_ptrC_err_errorMessage_elem =
-        ext_job_call_create_job_x_bor_wChrPtrC_elem(&int_label_call_x_job_val_res_job_x,
-            loc_label_call_x_configuration_val_cfg_configuration_x,
-            prm_label_call_bor_char_ptr_io_manifestText_byte);
-    if(loc_label_call_bor_wChr_ptrC_err_errorMessage_elem)ext_job_call_release_job_x_x_void_x(&int_label_call_x_job_val_res_job_x);
-    return loc_label_call_bor_wChr_ptrC_err_errorMessage_elem;
+    job_configuration configuration = {labelMode,
+                                       templateIndex,
+                                       deviceTypeIndex,
+                                       hasCollector && !job_is_secondPass(templateIndex),
+                                       hasEnhancedCorrection,
+                                       bor_cabinetModel_byte,
+                                       bor_extraPayload_byte};
+    const wchar_t *bor_errorMessage_elem =
+        job_create_printJob_bor_elem(&activeJob, configuration, bor_manifestText_byte);
+    if (bor_errorMessage_elem)
+        job_release_printJob(&activeJob);
+    return bor_errorMessage_elem;
 }
 
-int label_count(void){return (int)int_label_call_x_job_val_res_job_x.fld_job_call_x_size_val_cnt_codeCount_elem;}
-int label_dimensions(int prm_label_call_x_int_val_in_anchorMode_x,
-    int *prm_label_call_bor_int_ptr_out_margin_mm,
-    int *prm_label_call_bor_int_ptr_out_cutSize_mm) {
-    file_job_call_x_recLabelSize_val_als_labelSize_x loc_label_call_x_labelSize_val_size_labelSize_x =
-        prm_label_call_x_int_val_in_anchorMode_x == 2
-            ? (file_job_call_x_recLabelSize_val_als_labelSize_x){20, 3}
-            : int_job_call_get_labelSize_x_x_labelSize_x(prm_label_call_x_int_val_in_anchorMode_x != 0);
-    *prm_label_call_bor_int_ptr_out_margin_mm=loc_label_call_x_labelSize_val_size_labelSize_x.fld_job_call_x_int_val_size_margin_mm;
-    *prm_label_call_bor_int_ptr_out_cutSize_mm =
-        int_job_call_calculate_cutSize_x_x_int_mm(loc_label_call_x_labelSize_val_size_labelSize_x);
-    return loc_label_call_x_labelSize_val_size_labelSize_x.fld_job_call_x_int_val_size_symbolSide_mm;
+int label_get_codeCount_elem(void) {
+    return (int)activeJob.codeCount;
 }
-int label_sticker_count(void){return (int)int_job_call_calculate_stickerCount_x_x_size_elem(&int_label_call_x_job_val_res_job_x);}
-int label_pages(void){return (int)ext_graphics_call_calculate_pageCount_x_x_size_page(&int_label_call_x_job_val_res_job_x);}
-int label_page_size(void){return file_job_call_x_int_val_cnst_labelCountPerPage_elem;}
-
-const char *label_text(int prm_label_call_x_int_val_idx_codeIndex_elem){
-    return (size_t)prm_label_call_x_int_val_idx_codeIndex_elem <
-                   int_label_call_x_job_val_res_job_x.fld_job_call_x_size_val_cnt_codeCount_elem
-               ? int_label_call_x_job_val_res_job_x
-                     .fld_job_call_own_matrixCode_ptr_job_codeArray_elem[prm_label_call_x_int_val_idx_codeIndex_elem]
-                     .fld_job_call_own_char_ptr_encoding_codeText_byte
-               : NULL;
+int label_get_symbolWidth_mm(int anchorMode, int *bor_margin_mm, int *bor_cutSize_mm) {
+    job_labelSize labelSize = anchorMode == 2 ? (job_labelSize){20, 3} : job_get_labelSize(anchorMode != 0);
+    *bor_margin_mm = labelSize.margin_mm;
+    *bor_cutSize_mm = job_calculate_cutSize_mm(labelSize);
+    return labelSize.symbolSide_mm;
+}
+int label_get_stickerCount_elem(void) {
+    return (int)job_calculate_stickerCount_elem(&activeJob);
+}
+int label_get_pageCount_page(void) {
+    return (int)graphics_calculate_pageCount_page(&activeJob);
+}
+int label_get_pageCapacity_elem(void) {
+    return job_labelCountPerPage_elem;
 }
 
-static const unsigned char *int_label_call_get_preview_x_bor_uChrPtrC_byte(int prm_label_call_x_int_val_idx_pageIndex_page,
-    int *prm_label_call_bor_int_ptr_out_width_px,
-    int *prm_label_call_bor_int_ptr_out_height_px,
-    bool prm_label_call_x_bool_val_flag_shouldDrawSticker_x) {
-    ext_graphics_call_release_page_x_x_void_x(&int_label_call_x_page_val_res_previewPage_x);
-    *prm_label_call_bor_int_ptr_out_width_px=*prm_label_call_bor_int_ptr_out_height_px=0;
-    if((size_t)prm_label_call_x_int_val_idx_pageIndex_page >=
-            ext_graphics_call_calculate_pageCount_x_x_size_page(&int_label_call_x_job_val_res_job_x) ||
-        !ext_graphics_call_draw_preview_x_x_bool_x(&int_label_call_x_page_val_res_previewPage_x,
-            &int_label_call_x_job_val_res_job_x,
-            prm_label_call_x_int_val_idx_pageIndex_page,
-            prm_label_call_x_bool_val_flag_shouldDrawSticker_x))
+const char *label_get_codeText_bor_byte(int codeIndex) {
+    return (size_t)codeIndex < activeJob.codeCount ? activeJob.own_codeArray_elem[codeIndex].own_codeText_byte
+                                                   : NULL;
+}
+
+static const unsigned char *get_preview_bor_byte(int pageIndex_page, int *bor_width_px, int *bor_height_px,
+                                                 bool shouldDrawSticker) {
+    graphics_release_page(&previewPage);
+    *bor_width_px = *bor_height_px = 0;
+    if ((size_t)pageIndex_page >= graphics_calculate_pageCount_page(&activeJob) ||
+        !graphics_render_preview(&previewPage, &activeJob, pageIndex_page, shouldDrawSticker))
         return NULL;
-    *prm_label_call_bor_int_ptr_out_width_px=int_label_call_x_page_val_res_previewPage_x.fld_graphics_call_x_int_val_size_width_px;
-    *prm_label_call_bor_int_ptr_out_height_px=int_label_call_x_page_val_res_previewPage_x.fld_graphics_call_x_int_val_size_height_px;
-    return int_label_call_x_page_val_res_previewPage_x.fld_graphics_call_bor_uChr_ptr_graphics_pixelBuffer_byte;
+    *bor_width_px = previewPage.width_px;
+    *bor_height_px = previewPage.height_px;
+    return previewPage.bor_pixelBuffer_byte;
 }
 
-const unsigned char *label_preview(int prm_label_call_x_int_val_idx_pageIndex_page,
-    int *prm_label_call_bor_int_ptr_out_width_px,
-    int *prm_label_call_bor_int_ptr_out_height_px) {
-    return int_label_call_get_preview_x_bor_uChrPtrC_byte(prm_label_call_x_int_val_idx_pageIndex_page,
-        prm_label_call_bor_int_ptr_out_width_px,
-        prm_label_call_bor_int_ptr_out_height_px,
-        false);
+const unsigned char *label_get_preview_bor_byte(int pageIndex_page, int *bor_width_px, int *bor_height_px) {
+    return get_preview_bor_byte(pageIndex_page, bor_width_px, bor_height_px, false);
 }
-const unsigned char *label_stickers(int prm_label_call_x_int_val_idx_pageIndex_page,
-    int *prm_label_call_bor_int_ptr_out_width_px,
-    int *prm_label_call_bor_int_ptr_out_height_px) {
-    return int_label_call_get_preview_x_bor_uChrPtrC_byte(prm_label_call_x_int_val_idx_pageIndex_page,
-        prm_label_call_bor_int_ptr_out_width_px,
-        prm_label_call_bor_int_ptr_out_height_px,
-        true);
+const unsigned char *label_get_stickerPreview_bor_byte(int pageIndex_page, int *bor_width_px,
+                                                       int *bor_height_px) {
+    return get_preview_bor_byte(pageIndex_page, bor_width_px, bor_height_px, true);
 }
 
-int label_save(const wchar_t *prm_label_call_bor_wChr_ptrC_in_filePath_elem,
-    int prm_label_call_x_int_val_in_imageFormat_x,
-    int prm_label_call_x_int_val_idx_outputIndex_elem) {
-    if((unsigned)prm_label_call_x_int_val_in_imageFormat_x > file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x ||
-        ext_output_call_get_fileFormat_x_x_int_x(wcsrchr(prm_label_call_bor_wChr_ptrC_in_filePath_elem, L'.')) !=
-            prm_label_call_x_int_val_in_imageFormat_x)
+int label_write_image(const wchar_t *bor_filePath_elem, int imageFormat, int outputIndex) {
+    if ((unsigned)imageFormat > graphics_scalableVectorGraphic ||
+        output_get_fileFormat(wcsrchr(bor_filePath_elem, L'.')) != imageFormat)
         return -1;
-    if(prm_label_call_x_int_val_in_imageFormat_x == file_graphics_call_x_int_val_cnst_portableDocumentFormat_x &&
-        !int_job_call_calculate_stickerCount_x_x_size_elem(&int_label_call_x_job_val_res_job_x))
+    if (imageFormat == graphics_portableDocumentFormat && !job_calculate_stickerCount_elem(&activeJob))
         return 0;
-    if(prm_label_call_x_int_val_in_imageFormat_x==file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x){
-        if(int_label_call_x_job_val_res_job_x.fld_job_call_x_configuration_val_cfg_configuration_x
-                    .fld_job_call_x_int_val_setting_labelMode_x == file_job_call_x_int_val_cnst_plateMode_x ||
-            !label_text(prm_label_call_x_int_val_idx_outputIndex_elem))
+    if (imageFormat == graphics_scalableVectorGraphic) {
+        if (activeJob.configuration.labelMode == job_plateMode || !label_get_codeText_bor_byte(outputIndex))
             return 0;
-    } else if((size_t)prm_label_call_x_int_val_idx_outputIndex_elem >=
-              ext_graphics_call_calculate_pageCount_x_x_size_page(&int_label_call_x_job_val_res_job_x))
+    } else if ((size_t)outputIndex >= graphics_calculate_pageCount_page(&activeJob))
         return 0;
-    return ext_output_call_write_image_x_x_bool_x(&int_label_call_x_job_val_res_job_x,
-        prm_label_call_bor_wChr_ptrC_in_filePath_elem,
-        prm_label_call_x_int_val_in_imageFormat_x,
-        prm_label_call_x_int_val_idx_outputIndex_elem);
+    return output_write_image(&activeJob, bor_filePath_elem, imageFormat, outputIndex);
 }
 
-__declspec(dllexport) int label_device_sizes(void) {
-    const file_job_call_x_recJob_val_als_job_x *job = &int_label_call_x_job_val_res_job_x;
-    int sizes = 0;
-    size_t start = job->fld_job_call_x_configuration_val_cfg_configuration_x.fld_job_call_x_int_val_setting_labelMode_x ==
-                   file_job_call_x_int_val_cnst_deviceMode_x ? 0 : file_job_call_x_int_val_cnst_cornerCount_elem;
-    for(size_t i=start; i<job->fld_job_call_x_size_val_cnt_codeCount_elem; ++i) {
-        const file_job_call_x_recMatrixCode_val_als_matrixCode_x *code = job->fld_job_call_own_matrixCode_ptr_job_codeArray_elem+i;
-        if(code->fld_job_call_own_char_ptr_encoding_codeText_byte) sizes |= code->clip ? 2 : 1;
+int label_get_deviceSizeMask(void) {
+    const job_printJob *bor_job = &activeJob;
+    int deviceSizeMask = 0;
+    size_t firstCodeIndex_elem =
+        bor_job->configuration.labelMode == job_deviceMode ? 0 : job_cornerCount_elem;
+    for (size_t codeIndex_elem = firstCodeIndex_elem; codeIndex_elem < bor_job->codeCount; ++codeIndex_elem) {
+        const job_matrixCode *bor_code = bor_job->own_codeArray_elem + codeIndex_elem;
+        if (bor_code->own_codeText_byte)
+            deviceSizeMask |= bor_code->isClip ? 2 : 1;
     }
-    return sizes;
+    return deviceSizeMask;
 }

@@ -7,7 +7,7 @@ The detector folds frozen batch normalization and scale into the first convoluti
 The super-resolution nearest-neighbor path uses the four original unit weights implicitly.
 */
 #pragma once
-static const float internal_wechatDetection_anyThread_owned_float_array212336Const_input_network_x[212336] = {
+static const float weChatDetection_own_network[212336] = {
     -1.52000341f, 5.86217696f, 2.84312523f, 1.49387555f, 2.78385342f, -0.532112701f, 2.48033026e-10f, -0.0461594959f,
     0.85742951f, 0.363428732f, 2.21640399f, -0.995763928f, -0.295354584f, -0.776726154f, -7.21445255e-10f, -0.537873956f,
     -0.508565275f, -0.349838993f, -0.782178563f, 0.368188927f, -0.20147706f, -2.95234227f, -1.00370881e-10f, -2.96241877f,
@@ -26551,7 +26551,7 @@ static const float internal_wechatDetection_anyThread_owned_float_array212336Con
     0.318591923f, -0.0671821088f, 0.218510792f, 0.0589537024f, 0.422779351f, 0.168974429f, 0.207983628f, 0.0171613414f,
     0.180929437f, 0.0132606095f, 0.292431056f, -0.0106042223f, -0.0148545727f, -0.0217465553f, 0.000914985896f, 0.15919286f,
 };
-static const float internal_wechatDetection_anyThread_owned_float_array23220Const_input_head_x[23220] = {
+static const float weChatDetection_own_head[23220] = {
     0.168051302f, -0.138694867f, -0.000741226249f, 0.0508369692f, 0.0217959266f, -0.0356655009f, -0.0510896742f, 0.077773504f,
     -0.0123676388f, 0.0529824905f, 0.0410805047f, -0.165834412f, 0.210550725f, -0.0096262265f, 0.299002677f, -0.0611011609f,
     0.406943351f, -0.0403677598f, 0.200610638f, -0.00406120578f, 0.441496879f, 0.00261346041f, 0.358213454f, -0.104160875f,

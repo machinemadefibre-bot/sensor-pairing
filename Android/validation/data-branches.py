@@ -6,133 +6,121 @@ root = Path(__file__).resolve().parents[1]
 dest = root/"out/data"
 dest.mkdir(exist_ok=True,parents=True)
 run = Path(tempfile.mkdtemp(prefix="branches-",dir=dest))
-for name in ("storage.c","workbook.c","storage.exports","workbook.exports"):
+for name in ("storage.c","workbook.c"):
     shutil.copyfile(root/"engine"/name,run/name)
 os.chdir(run)
-exports = {name.split("_")[7]:name for unit in ("storage","workbook")
-           for name in Path(unit+".exports").read_text().split()}
-exports["readOutput"] = next(n for n in Path("workbook.exports").read_text().split() if "functionPtr" in n and "Output" in n)
-exports["size"] = next(n for n in Path("workbook.exports").read_text().split() if "function_length" in n)
 driver = r"""
 #include <assert.h>
 #include "storage.c"
 #include "workbook.c"
-static int int_testStorage_call_x_int_val_flag_shouldFail_x;
+static int shouldFail;
 void *__real_realloc(void *,size_t);
-void *__wrap_realloc(void *prm_testStorage_call_take_void_ptr_in_buffer_byte,
-                     size_t prm_testStorage_call_x_size_val_len_buffer_byte) {
-    if (int_testStorage_call_x_int_val_flag_shouldFail_x) return NULL;
-    return __real_realloc(prm_testStorage_call_take_void_ptr_in_buffer_byte,
-                          prm_testStorage_call_x_size_val_len_buffer_byte);
+void *__wrap_realloc(void *take_buffer_byte,
+                     size_t bufferLength_byte) {
+    if (shouldFail) return NULL;
+    return __real_realloc(take_buffer_byte,
+                          bufferLength_byte);
 }
-int main(int prm_testStorage_call_x_int_val_cnt_argument_elem,
-         char **prm_testStorage_call_bor_char_ptrPtr_in_argument_byte) {
- (void)prm_testStorage_call_bor_char_ptrPtr_in_argument_byte;
- struct tag_serialization_any_x_recCell_val_type_cell_x $cells[2211] = {0};
- if (prm_testStorage_call_x_int_val_cnt_argument_elem==1) {
+int main(int argumentCount_elem,
+         char **bor_argument_byte) {
+ (void)bor_argument_byte;
+ struct sheetCell own_cellList[2211] = {0};
+ if (argumentCount_elem==1) {
 """
-for function,args in (("validateLedger",4),("validateCabinet",7),("validateImage",4),("selectCommit",4),
-                      ("selectCabinet",6),("validateRecord",3),("acceptReceipt",4),("includePoint",2)):
+for function,args in (("storage_validate_ledger",4),("storage_validate_cabinet",7),("storage_validate_image",4),("storage_select_commit",4),
+                      ("storage_select_cabinet",6),("storage_validate_record",3),("storage_accept_receipt",4),("serialization_should_includePoint",2)):
     for mask in range(1<<args):
         flags=[(mask>>i)&1 for i in range(args)]
         a,b,*rest=flags
-        if function=="selectCommit":
+        if function=="storage_select_commit":
             prior,pages=rest
             result=prior-2 if a else b*(1+prior*pages)
-        elif function=="selectCabinet":
+        elif function=="storage_select_cabinet":
             voltage,locked,moved,installed=rest
             result=locked*moved if a*b*voltage else 2+locked*installed
-        elif function=="validateRecord":
+        elif function=="storage_validate_record":
             result=a*(2*rest[0] if b else 1)
-        elif function=="includePoint":
+        elif function=="serialization_should_includePoint":
             result=int(a or not b)
         else:
             result=int(all(flags))
-        driver+=f" assert({exports[function]}({','.join(map(str,flags))}) == {result});\n"
+        driver+=f" assert({function}({','.join(map(str,flags))}) == {result});\n"
 driver+=r"""
- unsigned char *$buffer=@allocateBuffer(132000);
- memset($buffer,0,132000);
- assert(!@encodePageDelta($buffer,512,0));
- assert(!@encodePageDelta($buffer,UINT32_MAX,512));
- unsigned char *$image=$buffer+512+@acquireImage(1024);
- assert(!@encodePageDelta($buffer,512,1024));
- $image[16]=2;
- $image[17]=2;
- assert(!@encodePageDelta($buffer,512,1024));
- $image[17]=0;
- assert(@encodePageDelta($buffer,512,1024)==1060);
- memset($image,0,1024);
- $image[16]=2;
- memcpy($buffer,$image,512);
- assert(@encodePageDelta($buffer,512,1024)==544);
- $image[16]=4;
- assert(!@encodePageDelta($buffer,512,1024));
- assert(!@encodePageDelta($buffer,512,1025));
- memset($buffer,0,132000);
- $buffer[65536+@acquireImage(65536)+17]=1;
- assert(@encodePageDelta($buffer,65536,65536)==65568);
- @deallocateBuffer($buffer);
+ unsigned char *own_buffer_byte=storage_allocate_buffer_give_byte(132000);
+ memset(own_buffer_byte,0,132000);
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,512,0));
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,UINT32_MAX,512));
+ unsigned char *bor_image_byte=own_buffer_byte+512+storage_get_imageOffset_byte(1024);
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,512,1024));
+ bor_image_byte[16]=2;
+ bor_image_byte[17]=2;
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,512,1024));
+ bor_image_byte[17]=0;
+ assert(storage_encode_pageDelta_byte(own_buffer_byte,512,1024)==1060);
+ memset(bor_image_byte,0,1024);
+ bor_image_byte[16]=2;
+ memcpy(own_buffer_byte,bor_image_byte,512);
+ assert(storage_encode_pageDelta_byte(own_buffer_byte,512,1024)==544);
+ bor_image_byte[16]=4;
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,512,1024));
+ assert(!storage_encode_pageDelta_byte(own_buffer_byte,512,1025));
+ memset(own_buffer_byte,0,132000);
+ own_buffer_byte[65536+storage_get_imageOffset_byte(65536)+17]=1;
+ assert(storage_encode_pageDelta_byte(own_buffer_byte,65536,65536)==65568);
+ storage_free_buffer(own_buffer_byte);
 
- for (int $i=0;$i<2211;++$i) $cells[$i]=@literal("柜号");
- $cells[0]=@literal("=x:?/*<>|\t\r\n");
- $cells[1]=@literal("\"&<>'\x01");
- $cells[2]=@literal("");
- $cells[3]=@literal("A😀¢éĀ大于六十六列宽度的测试一二三四五六七八九十一二三四五六七八九十");
- $cells[4]=@literal("A");
- $cells[5]=@literal("0010000");
- $cells[7]=@literal("");
- $cells[7].fld_serialization_call_x_u32_val_in_kind_x=2;
- $cells[8]=@literal("-123");
- $cells[8].fld_serialization_call_x_u32_val_in_kind_x=1;
- $cells[9]=$cells[7];
- $cells[10]=$cells[7];
- $cells[11]=@literal("");
- $cells[12]=@literal("+1");
- $cells[22]=(struct tag_serialization_any_x_recCell_val_type_cell_x){"\0a",2,0};
- $cells[23]=@literal("");
- $cells[15]=@literal("Z");
- $cells[17]=@literal("");
- $cells[17].fld_serialization_call_x_u32_val_in_kind_x=3;
- $cells[20]=$cells[7];
- $cells[26]=@literal("0");
- assert(@includePoint(1,0));
- for(int $i=0;$i<3;++$i) {
-    assert(@acquirePlan($i,1));
-    assert(@acquirePlan($i,2));
-    assert(@encodeFileName($i,1,$cells));
-    assert(@encodeFileName($i,2,$cells));
-    assert(@encodeSheet($i,0,$cells,$i==2?20:2211)!=UINT32_MAX);
-    assert(@size()>0 && @readOutput());
+ for (int fieldIndex_elem=0;fieldIndex_elem<2211;++fieldIndex_elem) own_cellList[fieldIndex_elem]=create_textCell("柜号");
+ own_cellList[0]=create_textCell("=x:?/*<>|\t\r\n");
+ own_cellList[1]=create_textCell("\"&<>'\x01");
+ own_cellList[2]=create_textCell("");
+ own_cellList[3]=create_textCell("A😀¢éĀ大于六十六列宽度的测试一二三四五六七八九十一二三四五六七八九十");
+ own_cellList[4]=create_textCell("A");
+ own_cellList[5]=create_textCell("0010000");
+ own_cellList[7]=create_textCell("");
+ own_cellList[7].kind=2;
+ own_cellList[8]=create_textCell("-123");
+ own_cellList[8].kind=1;
+ own_cellList[9]=own_cellList[7];
+ own_cellList[10]=own_cellList[7];
+ own_cellList[11]=create_textCell("");
+ own_cellList[12]=create_textCell("+1");
+ own_cellList[22]=(struct sheetCell){"\0a",2,0};
+ own_cellList[23]=create_textCell("");
+ own_cellList[15]=create_textCell("Z");
+ own_cellList[17]=create_textCell("");
+ own_cellList[17].kind=3;
+ own_cellList[20]=own_cellList[7];
+ own_cellList[26]=create_textCell("0");
+ assert(serialization_should_includePoint(1,0));
+ for(int fieldIndex_elem=0;fieldIndex_elem<3;++fieldIndex_elem) {
+    assert(serialization_get_plan_bor_byte(fieldIndex_elem,1));
+    assert(serialization_get_plan_bor_byte(fieldIndex_elem,2));
+    assert(serialization_encode_fileName(fieldIndex_elem,1,own_cellList));
+    assert(serialization_encode_fileName(fieldIndex_elem,2,own_cellList));
+    assert(serialization_encode_sheet_byte(fieldIndex_elem,0,own_cellList,fieldIndex_elem==2?20:2211)!=UINT32_MAX);
+    assert(serialization_get_outputLength_byte()>0 && serialization_get_output_bor_byte());
  }
- assert(!@encodeSheet(0,1,$cells,2211));
- assert(@encodeSheet(3,0,$cells,0)==UINT32_MAX);
- assert(@encodeSheet(1,0,$cells,1)==UINT32_MAX);
- assert(@encodeFileName(0,1,$cells+22));
- @releaseWorkbook();
+ assert(!serialization_encode_sheet_byte(0,1,own_cellList,2211));
+ assert(serialization_encode_sheet_byte(3,0,own_cellList,0)==UINT32_MAX);
+ assert(serialization_encode_sheet_byte(1,0,own_cellList,1)==UINT32_MAX);
+ assert(serialization_encode_fileName(0,1,own_cellList+22));
+ serialization_release_workbook();
  return 0;
  }
  /* One written byte plus UINT32_MAX is unrepresentable. The size check
     must fail before touching the absent source or asking for allocation. */
- @append(&@output,"x",1);
- @append(&@output,NULL,UINT32_MAX);
- assert(@output.fld_serialization_call_x_int_val_flag_isFailed_x);
- @releaseWorkbook();
- int_testStorage_call_x_int_val_flag_shouldFail_x=1;
- assert(!@acquirePlan(0,1));
- @releaseWorkbook();
- assert(@encodeSheet(0,1,$cells,11)==UINT32_MAX);
- @releaseWorkbook();
+ append_byte(&output,"x",1);
+ append_byte(&output,NULL,UINT32_MAX);
+ assert(output.isFailed);
+ serialization_release_workbook();
+ shouldFail=1;
+ assert(!serialization_get_plan_bor_byte(0,1));
+ serialization_release_workbook();
+ assert(serialization_encode_sheet_byte(0,1,own_cellList,11)==UINT32_MAX);
+ serialization_release_workbook();
  return 0;
 }
 """
-exports["append"]="int_serialization_call_append_byte_x_x_void_x"
-exports["output"]="int_serialization_call_x_recWriter_val_stat_output_x"
-exports["literal"]="int_serialization_call_create_textCell_x_x_recCell_x"
-for key in sorted(exports,key=len,reverse=True):
-    driver=driver.replace("@"+key,exports[key])
-for short,long in {"buffer":"own_uChr_ptr_stat_buffer_byte","image":"bor_uChr_ptr_stat_image_byte",
-                   "i":"x_int_val_idx_field_elem","cells":"own_recCell_arr2211_in_cell_x"}.items():
-    driver=driver.replace("$"+short,"loc_testStorage_call_"+long)
 Path("component.c").write_text(driver,encoding="utf8")
 flags = ["gcc","-std=c11","-Wall","-Wextra","-Werror","-O0","--coverage","-c","component.c"]
 subprocess.run(flags,check=True)

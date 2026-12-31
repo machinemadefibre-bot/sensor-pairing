@@ -1,179 +1,170 @@
 /* Camera centre in tray coordinates. A ray through a measured tray-plane
    point P crosses height z at P+(C-P)*z/H. The same z must satisfy both
    slot axes. The reference rectangles are the physical mold ROIs. */
-static double int_volume_wrk_own_dbl_arr103_stat_layout_x[103];
-double *slot_volume(void) { return int_volume_wrk_own_dbl_arr103_stat_layout_x; }
-static file_vision_any_x_recPoint_val_als_point_x int_volume_wrk_x_point_val_stat_camera_mm, int_volume_wrk_x_point_val_stat_origin_mm;
-static double int_volume_wrk_x_dbl_val_stat_ratio_x;
+static double volume_wrk_own_layout[103];
+double *volume_wrk_get_slotLayout_bor(void) {
+    return volume_wrk_own_layout;
+}
+static vision_point volume_wrk_camera_mm, volume_wrk_origin_mm;
+static double volume_wrk_ratio;
 
 /* Pinhole model, centred principal point and square pixels. If the
    camera supplies no focal length, minimize the equal-length and
    orthogonality residuals of the first two columns of K^-1 H.
    One pixel across the image regularizes the front-facing degeneracy. */
-static void int_volume_wrk_calculate_pose_x_x_void_x(double prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm) {
-    int_volume_wrk_x_point_val_stat_origin_mm = (file_vision_any_x_recPoint_val_als_point_x){
-        prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm, prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm};
-    int_volume_wrk_x_dbl_val_stat_ratio_x=0;
-    double loc_volume_wrk_x_dbl_val_stat_imageWidth_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[0],loc_volume_wrk_x_dbl_val_stat_imageHeight_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[1],loc_volume_wrk_x_dbl_val_stat_focalLength_px=int_volume_wrk_own_dbl_arr103_stat_layout_x[2];
-    if (!(loc_volume_wrk_x_dbl_val_stat_imageWidth_px>0 && loc_volume_wrk_x_dbl_val_stat_imageHeight_px>0)) return;
-    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_horizontalAxis_x = {
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][0] -
-            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0],
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][0] -
-            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0]};
-    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_verticalAxis_x = {
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][1] -
-            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1],
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][1] -
-            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1]};
-    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_translation_x = {
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[0][2] -
-            loc_volume_wrk_x_dbl_val_stat_imageWidth_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2],
-        int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[1][2] -
-            loc_volume_wrk_x_dbl_val_stat_imageHeight_px * .5 * int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2]};
-    double loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][0],
-           loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][1],
-           loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x = int_vision_wrk_x_matrix_val_stat_projectionMatrix_x[2][2];
-    if (!(loc_volume_wrk_x_dbl_val_stat_focalLength_px>0)) {
-        double loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px=fmax(loc_volume_wrk_x_dbl_val_stat_imageWidth_px,loc_volume_wrk_x_dbl_val_stat_imageHeight_px);
-        double loc_volume_wrk_x_dbl_val_stat_regularizer_x =
-            (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                    loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-                loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                    loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-                loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                    loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-                loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                    loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) /
-            (loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px);
-        double loc_volume_wrk_x_dbl_val_stat_squareDifference_x=loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x-loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x,loc_volume_wrk_x_dbl_val_stat_doubleProduct_x=2*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
-        double loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel =
-            (loc_volume_wrk_x_dbl_val_stat_regularizer_x * loc_volume_wrk_x_dbl_val_stat_regularizer_x *
-                    loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px * loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px -
-                loc_volume_wrk_x_dbl_val_stat_squareDifference_x *
-                    (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-                        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
-                        loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
-                        loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) -
-                loc_volume_wrk_x_dbl_val_stat_doubleProduct_x * 2 *
-                    (loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-                        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)) /
-            (loc_volume_wrk_x_dbl_val_stat_regularizer_x * loc_volume_wrk_x_dbl_val_stat_regularizer_x +
-                loc_volume_wrk_x_dbl_val_stat_squareDifference_x * loc_volume_wrk_x_dbl_val_stat_squareDifference_x +
-                loc_volume_wrk_x_dbl_val_stat_doubleProduct_x * loc_volume_wrk_x_dbl_val_stat_doubleProduct_x);
-        loc_volume_wrk_x_dbl_val_stat_focalLength_px=loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel>0?sqrt(loc_volume_wrk_x_dbl_val_stat_squaredFocalLength_squarePixel):loc_volume_wrk_x_dbl_val_stat_priorFocalLength_px;
+static void volume_wrk_calculate_pose(double centerHorizontalCoordinate_mm,
+                                      double centerVerticalCoordinate_mm) {
+    volume_wrk_origin_mm = (vision_point){centerHorizontalCoordinate_mm, centerVerticalCoordinate_mm};
+    volume_wrk_ratio = 0;
+    double imageWidth_px = volume_wrk_own_layout[0], imageHeight_px = volume_wrk_own_layout[1],
+           focalLength_px = volume_wrk_own_layout[2];
+    if (!(imageWidth_px > 0 && imageHeight_px > 0))
+        return;
+    vision_point horizontalAxis = {
+        vision_wrk_projectionMatrix[0][0] - imageWidth_px * .5 * vision_wrk_projectionMatrix[2][0],
+        vision_wrk_projectionMatrix[1][0] - imageHeight_px * .5 * vision_wrk_projectionMatrix[2][0]};
+    vision_point verticalAxis = {
+        vision_wrk_projectionMatrix[0][1] - imageWidth_px * .5 * vision_wrk_projectionMatrix[2][1],
+        vision_wrk_projectionMatrix[1][1] - imageHeight_px * .5 * vision_wrk_projectionMatrix[2][1]};
+    vision_point translation = {
+        vision_wrk_projectionMatrix[0][2] - imageWidth_px * .5 * vision_wrk_projectionMatrix[2][2],
+        vision_wrk_projectionMatrix[1][2] - imageHeight_px * .5 * vision_wrk_projectionMatrix[2][2]};
+    double firstCoefficient = vision_wrk_projectionMatrix[2][0],
+           secondCoefficient = vision_wrk_projectionMatrix[2][1],
+           thirdCoefficient = vision_wrk_projectionMatrix[2][2];
+    if (!(focalLength_px > 0)) {
+        double priorFocalLength_px = fmax(imageWidth_px, imageHeight_px);
+        double regularizer = (horizontalAxis.horizontalCoordinate * horizontalAxis.horizontalCoordinate +
+                              horizontalAxis.verticalCoordinate * horizontalAxis.verticalCoordinate +
+                              verticalAxis.horizontalCoordinate * verticalAxis.horizontalCoordinate +
+                              verticalAxis.verticalCoordinate * verticalAxis.verticalCoordinate) /
+                             (priorFocalLength_px * priorFocalLength_px * priorFocalLength_px);
+        double squareDifference = firstCoefficient * firstCoefficient - secondCoefficient * secondCoefficient,
+               doubleProduct = 2 * firstCoefficient * secondCoefficient;
+        double squaredFocalLength_squarePixel =
+            (regularizer * regularizer * priorFocalLength_px * priorFocalLength_px -
+             squareDifference * (horizontalAxis.horizontalCoordinate * horizontalAxis.horizontalCoordinate +
+                                 horizontalAxis.verticalCoordinate * horizontalAxis.verticalCoordinate -
+                                 verticalAxis.horizontalCoordinate * verticalAxis.horizontalCoordinate -
+                                 verticalAxis.verticalCoordinate * verticalAxis.verticalCoordinate) -
+             doubleProduct * 2 *
+                 (horizontalAxis.horizontalCoordinate * verticalAxis.horizontalCoordinate +
+                  horizontalAxis.verticalCoordinate * verticalAxis.verticalCoordinate)) /
+            (regularizer * regularizer + squareDifference * squareDifference + doubleProduct * doubleProduct);
+        focalLength_px =
+            squaredFocalLength_squarePixel > 0 ? sqrt(squaredFocalLength_squarePixel) : priorFocalLength_px;
     }
-    loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px; loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px; loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x*=loc_volume_wrk_x_dbl_val_stat_focalLength_px;
-    double loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x =
-               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-               loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x,
-           loc_volume_wrk_x_dbl_val_stat_verticalSquare_x =
-               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-               loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x * loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
-    double loc_volume_wrk_x_dbl_val_stat_axisProduct_x =
-        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-        loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-            loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-        loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x;
-    double loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x =
-               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-               loc_volume_wrk_x_point_val_stat_horizontalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-               loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x * loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x,
-           loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x =
-               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-               loc_volume_wrk_x_point_val_stat_verticalAxis_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x *
-                   loc_volume_wrk_x_point_val_stat_translation_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-               loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x * loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x;
-    double loc_volume_wrk_x_dbl_val_stat_determinant_x=loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x*loc_volume_wrk_x_dbl_val_stat_verticalSquare_x-loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_axisProduct_x;
-    if (!(loc_volume_wrk_x_dbl_val_stat_determinant_x>0)) return;
-    int_volume_wrk_x_point_val_stat_camera_mm=(file_vision_any_x_recPoint_val_als_point_x){(loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x-loc_volume_wrk_x_dbl_val_stat_verticalSquare_x*loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x)/loc_volume_wrk_x_dbl_val_stat_determinant_x,(loc_volume_wrk_x_dbl_val_stat_axisProduct_x*loc_volume_wrk_x_dbl_val_stat_horizontalTranslationProduct_x-loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x*loc_volume_wrk_x_dbl_val_stat_verticalTranslationProduct_x)/loc_volume_wrk_x_dbl_val_stat_determinant_x};
-    double loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm=fabs(int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_horizontalAxis_x,loc_volume_wrk_x_point_val_stat_verticalAxis_x)*loc_volume_wrk_x_dbl_val_stat_thirdCoefficient_x+int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_verticalAxis_x,loc_volume_wrk_x_point_val_stat_translation_x)*loc_volume_wrk_x_dbl_val_stat_firstCoefficient_x+int_vision_wrk_calculate_crossProduct_x_x_dbl_x(loc_volume_wrk_x_point_val_stat_translation_x,loc_volume_wrk_x_point_val_stat_horizontalAxis_x)*loc_volume_wrk_x_dbl_val_stat_secondCoefficient_x)/sqrt(loc_volume_wrk_x_dbl_val_stat_determinant_x*(loc_volume_wrk_x_dbl_val_stat_horizontalSquare_x+loc_volume_wrk_x_dbl_val_stat_verticalSquare_x)*.5);
-    if (loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm>10 && isfinite(loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm)) int_volume_wrk_x_dbl_val_stat_ratio_x=10/loc_volume_wrk_x_dbl_val_stat_cameraHeight_mm;
+    firstCoefficient *= focalLength_px;
+    secondCoefficient *= focalLength_px;
+    thirdCoefficient *= focalLength_px;
+    double horizontalSquare = horizontalAxis.horizontalCoordinate * horizontalAxis.horizontalCoordinate +
+                              horizontalAxis.verticalCoordinate * horizontalAxis.verticalCoordinate +
+                              firstCoefficient * firstCoefficient,
+           verticalSquare = verticalAxis.horizontalCoordinate * verticalAxis.horizontalCoordinate +
+                            verticalAxis.verticalCoordinate * verticalAxis.verticalCoordinate +
+                            secondCoefficient * secondCoefficient;
+    double axisProduct = horizontalAxis.horizontalCoordinate * verticalAxis.horizontalCoordinate +
+                         horizontalAxis.verticalCoordinate * verticalAxis.verticalCoordinate +
+                         firstCoefficient * secondCoefficient;
+    double horizontalTranslationProduct =
+               horizontalAxis.horizontalCoordinate * translation.horizontalCoordinate +
+               horizontalAxis.verticalCoordinate * translation.verticalCoordinate +
+               firstCoefficient * thirdCoefficient,
+           verticalTranslationProduct = verticalAxis.horizontalCoordinate * translation.horizontalCoordinate +
+                                        verticalAxis.verticalCoordinate * translation.verticalCoordinate +
+                                        secondCoefficient * thirdCoefficient;
+    double determinant = horizontalSquare * verticalSquare - axisProduct * axisProduct;
+    if (!(determinant > 0))
+        return;
+    volume_wrk_camera_mm = (vision_point){
+        (axisProduct * verticalTranslationProduct - verticalSquare * horizontalTranslationProduct) /
+            determinant,
+        (axisProduct * horizontalTranslationProduct - horizontalSquare * verticalTranslationProduct) /
+            determinant};
+    double cameraHeight_mm =
+        fabs(vision_wrk_calculate_crossProduct(horizontalAxis, verticalAxis) * thirdCoefficient +
+             vision_wrk_calculate_crossProduct(verticalAxis, translation) * firstCoefficient +
+             vision_wrk_calculate_crossProduct(translation, horizontalAxis) * secondCoefficient) /
+        sqrt(determinant * (horizontalSquare + verticalSquare) * .5);
+    if (cameraHeight_mm > 10 && isfinite(cameraHeight_mm))
+        volume_wrk_ratio = 10 / cameraHeight_mm;
 }
 
 /* Extremal projected offsets of the two faces, in reference-plane mm. */
-static void int_volume_wrk_get_extent_x_x_void_x(double prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,double prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm,double *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm,double *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm) {
-    int_volume_wrk_calculate_pose_x_x_void_x(prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm,prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm);
-    if (int_volume_wrk_x_dbl_val_stat_ratio_x>0) {
+static void volume_wrk_get_extent(double centerHorizontalCoordinate_mm, double centerVerticalCoordinate_mm,
+                                  double *bor_regionWidth_mm, double *bor_regionHeight_mm) {
+    volume_wrk_calculate_pose(centerHorizontalCoordinate_mm, centerVerticalCoordinate_mm);
+    if (volume_wrk_ratio > 0) {
         /* Preserve decoding context for a full symbol centred on a face
            boundary. The 14 mm labels on the receiver molds span at most
            14 * sqrt(2) mm even when rotated. Other molds fall back to
            the narrowest opening.
            This padding never participates in the ray test. */
-        double loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm,*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm);
-        if (int_tray_wrk_x_int_val_cnt_faceSlot_elem)
-            loc_volume_wrk_x_dbl_val_stat_span_mm=20.;
-        else for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<103;loc_volume_wrk_x_int_val_idx_layout_elem+=4)
-            if (int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2]>0 && int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]>0)
-                loc_volume_wrk_x_dbl_val_stat_span_mm=fmin(loc_volume_wrk_x_dbl_val_stat_span_mm,fmin(int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+2],int_volume_wrk_own_dbl_arr103_stat_layout_x[loc_volume_wrk_x_int_val_idx_layout_elem+3]));
+        double span_mm = fmin(*bor_regionWidth_mm, *bor_regionHeight_mm);
+        if (tray_wrk_faceSlotCount_elem)
+            span_mm = 20.;
+        else
+            for (int layoutIndex_elem = 3; layoutIndex_elem < 103; layoutIndex_elem += 4)
+                if (volume_wrk_own_layout[layoutIndex_elem + 2] > 0 &&
+                    volume_wrk_own_layout[layoutIndex_elem + 3] > 0)
+                    span_mm = fmin(span_mm, fmin(volume_wrk_own_layout[layoutIndex_elem + 2],
+                                                 volume_wrk_own_layout[layoutIndex_elem + 3]));
         /* At the 8/12/16 pixel-per-mm scales, padding each side by
            whole quarter millimetres keeps every original sample in phase. */
-        double loc_volume_wrk_x_dbl_val_stat_extra_x=(int_volume_wrk_x_dbl_val_stat_ratio_x/(1-int_volume_wrk_x_dbl_val_stat_ratio_x));
-        *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm=1.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)+.5*ceil(2*fmax(0,loc_volume_wrk_x_dbl_val_stat_extra_x*(2*fabs(prm_volume_wrk_x_dbl_val_in_centerHorizontalCoordinate_mm-int_volume_wrk_x_point_val_stat_camera_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x)+*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)+loc_volume_wrk_x_dbl_val_stat_span_mm-.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm)));
-        *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm=1.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)+.5*ceil(2*fmax(0,loc_volume_wrk_x_dbl_val_stat_extra_x*(2*fabs(prm_volume_wrk_x_dbl_val_in_centerVerticalCoordinate_mm-int_volume_wrk_x_point_val_stat_camera_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)+*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)+loc_volume_wrk_x_dbl_val_stat_span_mm-.15*(*prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm)));
+        double extra = (volume_wrk_ratio / (1 - volume_wrk_ratio));
+        *bor_regionWidth_mm =
+            1.15 * (*bor_regionWidth_mm) +
+            .5 * ceil(2 * fmax(0, extra * (2 * fabs(centerHorizontalCoordinate_mm -
+                                                    volume_wrk_camera_mm.horizontalCoordinate) +
+                                           *bor_regionWidth_mm) +
+                                      span_mm - .15 * (*bor_regionWidth_mm)));
+        *bor_regionHeight_mm =
+            1.15 * (*bor_regionHeight_mm) +
+            .5 * ceil(2 * fmax(0, extra * (2 * fabs(centerVerticalCoordinate_mm -
+                                                    volume_wrk_camera_mm.verticalCoordinate) +
+                                           *bor_regionHeight_mm) +
+                                      span_mm - .15 * (*bor_regionHeight_mm)));
     } else {
-        *prm_volume_wrk_bor_dbl_ptr_io_regionWidth_mm*=1.15;
-        *prm_volume_wrk_bor_dbl_ptr_io_regionHeight_mm*=1.15;
+        *bor_regionWidth_mm *= 1.15;
+        *bor_regionHeight_mm *= 1.15;
     }
 }
 
-static int int_volume_wrk_clip_extent_x_x_int_x(double prm_volume_wrk_x_dbl_val_in_offset_x,double prm_volume_wrk_x_dbl_val_in_direction_x,double prm_volume_wrk_x_dbl_val_in_halfExtent_x,double *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x,double *prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x) {
-    if (prm_volume_wrk_x_dbl_val_in_direction_x==0) return fabs(prm_volume_wrk_x_dbl_val_in_offset_x)<prm_volume_wrk_x_dbl_val_in_halfExtent_x;
-    *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x=fmax(*prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x,(-prm_volume_wrk_x_dbl_val_in_halfExtent_x-copysign(1.,prm_volume_wrk_x_dbl_val_in_direction_x)*prm_volume_wrk_x_dbl_val_in_offset_x)/fabs(prm_volume_wrk_x_dbl_val_in_direction_x));
-    *prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x=fmin(*prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x,(prm_volume_wrk_x_dbl_val_in_halfExtent_x-copysign(1.,prm_volume_wrk_x_dbl_val_in_direction_x)*prm_volume_wrk_x_dbl_val_in_offset_x)/fabs(prm_volume_wrk_x_dbl_val_in_direction_x));
-    return *prm_volume_wrk_bor_dbl_ptr_io_lowerRatio_x<*prm_volume_wrk_bor_dbl_ptr_io_upperRatio_x;
+static int volume_wrk_clip_extent(double offset, double direction, double halfExtent, double *bor_lowerRatio,
+                                  double *bor_upperRatio) {
+    if (direction == 0)
+        return fabs(offset) < halfExtent;
+    *bor_lowerRatio =
+        fmax(*bor_lowerRatio, (-halfExtent - copysign(1., direction) * offset) / fabs(direction));
+    *bor_upperRatio =
+        fmin(*bor_upperRatio, (halfExtent - copysign(1., direction) * offset) / fabs(direction));
+    return *bor_lowerRatio < *bor_upperRatio;
 }
-static int int_volume_wrk_is_insideVolume_x_x_int_x(file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_offset_x,
-    double prm_volume_wrk_x_dbl_val_in_halfWidth_x,
-    double prm_volume_wrk_x_dbl_val_in_halfHeight_x,
-    file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_delta_x) {
-    double loc_volume_wrk_x_dbl_val_stat_lowerRatio_x=-int_volume_wrk_x_dbl_val_stat_ratio_x,loc_volume_wrk_x_dbl_val_stat_upperRatio_x=int_volume_wrk_x_dbl_val_stat_ratio_x;
-    return int_volume_wrk_clip_extent_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_volume_wrk_x_point_val_in_delta_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,prm_volume_wrk_x_dbl_val_in_halfWidth_x,&loc_volume_wrk_x_dbl_val_stat_lowerRatio_x,&loc_volume_wrk_x_dbl_val_stat_upperRatio_x) &&
-           int_volume_wrk_clip_extent_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,prm_volume_wrk_x_point_val_in_delta_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x,prm_volume_wrk_x_dbl_val_in_halfHeight_x,&loc_volume_wrk_x_dbl_val_stat_lowerRatio_x,&loc_volume_wrk_x_dbl_val_stat_upperRatio_x);
+static int volume_wrk_is_insideVolume(vision_point offset, double halfWidth, double halfHeight,
+                                      vision_point delta) {
+    double lowerRatio = -volume_wrk_ratio, upperRatio = volume_wrk_ratio;
+    return volume_wrk_clip_extent(offset.horizontalCoordinate, delta.horizontalCoordinate, halfWidth,
+                                  &lowerRatio, &upperRatio) &&
+           volume_wrk_clip_extent(offset.verticalCoordinate, delta.verticalCoordinate, halfHeight,
+                                  &lowerRatio, &upperRatio);
 }
-static int int_volume_wrk_is_uniquePoint_x_x_int_x(file_vision_any_x_recPoint_val_als_point_x prm_volume_wrk_x_point_val_in_offset_x,double prm_volume_wrk_x_dbl_val_in_halfWidth_x,double prm_volume_wrk_x_dbl_val_in_halfHeight_x) {
-    if (int_tray_wrk_x_int_val_flag_isCloseUp_x || !int_volume_wrk_x_dbl_val_stat_ratio_x)
-        return fabs(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x) <
-                   prm_volume_wrk_x_dbl_val_in_halfWidth_x &&
-               fabs(prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x) <
-                   prm_volume_wrk_x_dbl_val_in_halfHeight_x;
-    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_absolute_mm = {
-        int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x +
-            prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x,
-        int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x +
-            prm_volume_wrk_x_point_val_in_offset_x.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x};
-    file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_direction_mm =
-        int_vision_wrk_subtract_point_x_x_point_x(int_volume_wrk_x_point_val_stat_camera_mm, loc_volume_wrk_x_point_val_stat_absolute_mm);
-    if (!int_volume_wrk_is_insideVolume_x_x_int_x(prm_volume_wrk_x_point_val_in_offset_x,prm_volume_wrk_x_dbl_val_in_halfWidth_x,prm_volume_wrk_x_dbl_val_in_halfHeight_x,loc_volume_wrk_x_point_val_stat_direction_mm)) return 0;
-    for (int loc_volume_wrk_x_int_val_idx_layout_elem=3;loc_volume_wrk_x_int_val_idx_layout_elem<103;loc_volume_wrk_x_int_val_idx_layout_elem+=4) {
-        const double *loc_volume_wrk_bor_dbl_ptrC_stat_row_x=int_volume_wrk_own_dbl_arr103_stat_layout_x+loc_volume_wrk_x_int_val_idx_layout_elem;
-        if (loc_volume_wrk_bor_dbl_ptrC_stat_row_x[0] ==
-                int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x &&
-            loc_volume_wrk_bor_dbl_ptrC_stat_row_x[1] ==
-                int_volume_wrk_x_point_val_stat_origin_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x)
+static int volume_wrk_is_uniquePoint(vision_point offset, double halfWidth, double halfHeight) {
+    if (tray_wrk_isCloseUp || !volume_wrk_ratio)
+        return fabs(offset.horizontalCoordinate) < halfWidth && fabs(offset.verticalCoordinate) < halfHeight;
+    vision_point absolute_mm = {volume_wrk_origin_mm.horizontalCoordinate + offset.horizontalCoordinate,
+                                volume_wrk_origin_mm.verticalCoordinate + offset.verticalCoordinate};
+    vision_point direction_mm = vision_wrk_subtract_point(volume_wrk_camera_mm, absolute_mm);
+    if (!volume_wrk_is_insideVolume(offset, halfWidth, halfHeight, direction_mm))
+        return 0;
+    for (int layoutIndex_elem = 3; layoutIndex_elem < 103; layoutIndex_elem += 4) {
+        const double *bor_row = volume_wrk_own_layout + layoutIndex_elem;
+        if (bor_row[0] == volume_wrk_origin_mm.horizontalCoordinate &&
+            bor_row[1] == volume_wrk_origin_mm.verticalCoordinate)
             continue;
-        file_vision_any_x_recPoint_val_als_point_x loc_volume_wrk_x_point_val_stat_other_mm = {
-            loc_volume_wrk_x_point_val_stat_absolute_mm.fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x -
-                loc_volume_wrk_bor_dbl_ptrC_stat_row_x[0],
-            loc_volume_wrk_x_point_val_stat_absolute_mm.fld_vision_wrk_x_dbl_val_stat_verticalCoordinate_x -
-                loc_volume_wrk_bor_dbl_ptrC_stat_row_x[1]};
-        if (int_volume_wrk_is_insideVolume_x_x_int_x(loc_volume_wrk_x_point_val_stat_other_mm,loc_volume_wrk_bor_dbl_ptrC_stat_row_x[2]*.5,loc_volume_wrk_bor_dbl_ptrC_stat_row_x[3]*.5,loc_volume_wrk_x_point_val_stat_direction_mm)) return 0;
+        vision_point other_mm = {absolute_mm.horizontalCoordinate - bor_row[0],
+                                 absolute_mm.verticalCoordinate - bor_row[1]};
+        if (volume_wrk_is_insideVolume(other_mm, bor_row[2] * .5, bor_row[3] * .5, direction_mm))
+            return 0;
     }
     return 1;
 }

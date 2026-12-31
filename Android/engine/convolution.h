@@ -6,37 +6,39 @@
 /* Input-major weights. Each vector owns four independent output channels.
    Keep the bias in registers and preserve the model's accumulation order.
    Use separate mul/add, never relaxed SIMD or a horizontal reduction. */
-static inline __attribute__((always_inline)) void int_convolution_any_project_tile_x_x_void_x(
-    const float *prm_convolution_call_bor_flt_ptrC_in_feature_x, int prm_convolution_call_x_int_val_cnt_inputChannel_elem,
-    float *restrict prm_convolution_call_bor_flt_rPtr_out_feature_x, int prm_convolution_call_x_int_val_cnt_outputChannel_elem,
-    const float *prm_convolution_call_bor_flt_ptrC_in_weight_x, const float *prm_convolution_call_bor_flt_ptrC_in_bias_x,
-    int prm_convolution_call_x_int_val_cnt_vector_elem) {
-    v128_t loc_convolution_call_own_v128T_arr8_stat_accumulator_x[8];
-    for (int loc_convolution_call_x_int_val_idx_vector_elem = 0; loc_convolution_call_x_int_val_idx_vector_elem < prm_convolution_call_x_int_val_cnt_vector_elem; ++loc_convolution_call_x_int_val_idx_vector_elem)
-        loc_convolution_call_own_v128T_arr8_stat_accumulator_x[loc_convolution_call_x_int_val_idx_vector_elem] = wasm_v128_load(prm_convolution_call_bor_flt_ptrC_in_bias_x + 4 * loc_convolution_call_x_int_val_idx_vector_elem);
-    for (int loc_convolution_call_x_int_val_idx_inputChannel_elem = 0; loc_convolution_call_x_int_val_idx_inputChannel_elem < prm_convolution_call_x_int_val_cnt_inputChannel_elem; ++loc_convolution_call_x_int_val_idx_inputChannel_elem) {
-        const v128_t loc_convolution_call_x_v128T_cnst_stat_sample_x = wasm_v128_load32_splat(prm_convolution_call_bor_flt_ptrC_in_feature_x + loc_convolution_call_x_int_val_idx_inputChannel_elem);
-        for (int loc_convolution_call_x_int_val_idx_vector_elem = 0; loc_convolution_call_x_int_val_idx_vector_elem < prm_convolution_call_x_int_val_cnt_vector_elem; ++loc_convolution_call_x_int_val_idx_vector_elem) {
-            const v128_t loc_convolution_call_x_v128T_cnst_stat_coefficient_x = wasm_v128_load(prm_convolution_call_bor_flt_ptrC_in_weight_x + loc_convolution_call_x_int_val_idx_inputChannel_elem * prm_convolution_call_x_int_val_cnt_outputChannel_elem + 4 * loc_convolution_call_x_int_val_idx_vector_elem);
-            loc_convolution_call_own_v128T_arr8_stat_accumulator_x[loc_convolution_call_x_int_val_idx_vector_elem] = wasm_f32x4_add(
-                loc_convolution_call_own_v128T_arr8_stat_accumulator_x[loc_convolution_call_x_int_val_idx_vector_elem],
-                wasm_f32x4_mul(loc_convolution_call_x_v128T_cnst_stat_sample_x, loc_convolution_call_x_v128T_cnst_stat_coefficient_x));
+static inline __attribute__((always_inline)) void
+convolution_project_tile(const float *bor_inputFeature, int inputChannelCount_elem,
+                         float *restrict bor_outputFeature, int outputChannelCount_elem,
+                         const float *bor_weight, const float *bor_bias, int vectorCount_elem) {
+    v128_t own_accumulator[8];
+    for (int vectorIndex_elem = 0; vectorIndex_elem < vectorCount_elem; ++vectorIndex_elem)
+        own_accumulator[vectorIndex_elem] = wasm_v128_load(bor_bias + 4 * vectorIndex_elem);
+    for (int inputChannelIndex_elem = 0; inputChannelIndex_elem < inputChannelCount_elem;
+         ++inputChannelIndex_elem) {
+        const v128_t sample = wasm_v128_load32_splat(bor_inputFeature + inputChannelIndex_elem);
+        for (int vectorIndex_elem = 0; vectorIndex_elem < vectorCount_elem; ++vectorIndex_elem) {
+            const v128_t coefficient = wasm_v128_load(
+                bor_weight + inputChannelIndex_elem * outputChannelCount_elem + 4 * vectorIndex_elem);
+            own_accumulator[vectorIndex_elem] =
+                wasm_f32x4_add(own_accumulator[vectorIndex_elem], wasm_f32x4_mul(sample, coefficient));
         }
     }
-    for (int loc_convolution_call_x_int_val_idx_vector_elem = 0; loc_convolution_call_x_int_val_idx_vector_elem < prm_convolution_call_x_int_val_cnt_vector_elem; ++loc_convolution_call_x_int_val_idx_vector_elem)
-        wasm_v128_store(prm_convolution_call_bor_flt_rPtr_out_feature_x + 4 * loc_convolution_call_x_int_val_idx_vector_elem, loc_convolution_call_own_v128T_arr8_stat_accumulator_x[loc_convolution_call_x_int_val_idx_vector_elem]);
+    for (int vectorIndex_elem = 0; vectorIndex_elem < vectorCount_elem; ++vectorIndex_elem)
+        wasm_v128_store(bor_outputFeature + 4 * vectorIndex_elem, own_accumulator[vectorIndex_elem]);
 }
 
 /* One spatial tap. Both networks have a multiple of four channels. */
-static inline void int_convolution_any_update_depthwiseResponse_inPl_x_void_x(
-    const float *prm_convolution_call_bor_flt_ptrC_in_feature_x, const float *prm_convolution_call_bor_flt_ptrC_in_weight_x,
-    float *restrict prm_convolution_call_bor_flt_rPtr_io_feature_x, int prm_convolution_call_x_int_val_cnt_outputChannel_elem) {
-    for (int loc_convolution_call_x_int_val_idx_outputChannel_elem = 0; loc_convolution_call_x_int_val_idx_outputChannel_elem < prm_convolution_call_x_int_val_cnt_outputChannel_elem; loc_convolution_call_x_int_val_idx_outputChannel_elem += 4) {
-        const v128_t loc_convolution_call_x_v128T_cnst_stat_sample_x = wasm_v128_load(prm_convolution_call_bor_flt_ptrC_in_feature_x + loc_convolution_call_x_int_val_idx_outputChannel_elem);
-        const v128_t loc_convolution_call_x_v128T_cnst_stat_coefficient_x = wasm_v128_load(prm_convolution_call_bor_flt_ptrC_in_weight_x + loc_convolution_call_x_int_val_idx_outputChannel_elem);
-        wasm_v128_store(prm_convolution_call_bor_flt_rPtr_io_feature_x + loc_convolution_call_x_int_val_idx_outputChannel_elem,
-            wasm_f32x4_add(wasm_v128_load(prm_convolution_call_bor_flt_rPtr_io_feature_x + loc_convolution_call_x_int_val_idx_outputChannel_elem),
-                wasm_f32x4_mul(loc_convolution_call_x_v128T_cnst_stat_sample_x, loc_convolution_call_x_v128T_cnst_stat_coefficient_x)));
+static inline void convolution_update_depthwiseResponse_inPl(const float *bor_inputFeature,
+                                                             const float *bor_weight,
+                                                             float *restrict bor_feature,
+                                                             int outputChannelCount_elem) {
+    for (int outputChannelIndex_elem = 0; outputChannelIndex_elem < outputChannelCount_elem;
+         outputChannelIndex_elem += 4) {
+        const v128_t sample = wasm_v128_load(bor_inputFeature + outputChannelIndex_elem);
+        const v128_t coefficient = wasm_v128_load(bor_weight + outputChannelIndex_elem);
+        wasm_v128_store(bor_feature + outputChannelIndex_elem,
+                        wasm_f32x4_add(wasm_v128_load(bor_feature + outputChannelIndex_elem),
+                                       wasm_f32x4_mul(sample, coefficient)));
     }
 }
 #endif

@@ -52,7 +52,7 @@ function checkUnbiased(w,h,src){
     expected[y*w+x]=src[y*w+x]<s/((b-t)*(r-l))?0:255
   }
   for(const u of units.slice(1)){
-    u.e.stage_filter(20,5)
+    u.e.testVector_filter_image(20,5)
     assert.ok(expected.equals(u.get(u.image,w*h)),u.name+' unbiased')
   }
   report.unbiasedChecks=(report.unbiasedChecks||0)+1
@@ -61,46 +61,46 @@ function checkUnbiased(w,h,src){
 function run(width,height,rgba,w,h,tag='') {
   const n=w*h, rows=Math.min(height,128)
   for(const u of units){
-    assert.equal(u.e.push_rows(1),0)
-    const p=u.e.photo(width,height)
+    assert.equal(u.e.vision_wrk_append_photoRow(1),0)
+    const p=u.e.vision_wrk_prepare_photoStripe_bor_px(width,height)
     assert.ok(p)
-    assert.equal(u.e.push_rows(rows+1),0)
+    assert.equal(u.e.vision_wrk_append_photoRow(rows+1),0)
     u.get(p,width*rows*4).set(rgba.subarray(0,width*rows*4))
   }
-  measure(tag+'gray',rows*width,e=>{e.rewind_rows();e.push_rows(rows)},e=>e.stage_gray(),tag?12:0)
+  measure(tag+'gray',rows*width,e=>{e.testVector_reset_rowCount();e.vision_wrk_append_photoRow(rows)},e=>e.testVector_get_grayscaleImage_bor_px(),tag?12:0)
   for(const u of units){
     const e=u.e
-    const stripe=e.photo(width,height)
+    const stripe=e.vision_wrk_prepare_photoStripe_bor_px(width,height)
     for(let y=0;y<height;y+=128){
       let r=Math.min(height-y,128)
       u.get(stripe,r*width*4).set(rgba.subarray(y*width*4,(y+r)*width*4))
-      assert.equal(e.push_rows(r),1)
+      assert.equal(e.vision_wrk_append_photoRow(r),1)
     }
-    u.image=e.stage_prepare(w,h)
+    u.image=e.testVector_prepare_imageBuffer_bor_px(w,h)
     assert.ok(u.image)
-    u.work=e.stage_work()
+    u.work=e.testVector_get_workBuffer_bor_px()
   }
   const target=e=>units.find(u=>u.e===e).image
-  const work=e=>e.stage_work()
-  measure(tag+'gray_full',width*height,()=>{},e=>e.stage_gray())
-  measure(tag+'copy',n,e=>e.stage_extract(0,0,1),target)
-  measure(tag+'extract',n,e=>e.stage_extract(0,0,Math.min(width/w,height/h)*1.0001),target,tag?1:0)
-  const map=m=>{for(const {e} of units)new Float64Array(e.memory.buffer,e.stage_matrix(),9).set(m)}
+  const work=e=>e.testVector_get_workBuffer_bor_px()
+  measure(tag+'gray_full',width*height,()=>{},e=>e.testVector_get_grayscaleImage_bor_px())
+  measure(tag+'copy',n,e=>e.testVector_extract_region(0,0,1),target)
+  measure(tag+'extract',n,e=>e.testVector_extract_region(0,0,Math.min(width/w,height/h)*1.0001),target,tag?1:0)
+  const map=m=>{for(const {e} of units)new Float64Array(e.memory.buffer,e.testVector_get_projectionMatrix_bor(),9).set(m)}
   map([1.13,0.033,2,-0.08,1.06,4,0.000009,0.00004,1])
-  measure(tag+'rectify',n,e=>e.stage_rectify(width*0.5,height*0.5,1.75),target,tag?1:0)
-  measure(tag+'smooth',n,e=>e.stage_smooth(),work,tag?5:0)
+  measure(tag+'rectify',n,e=>e.testVector_rectify_image(width*0.5,height*0.5,1.75),target,tag?1:0)
+  measure(tag+'smooth',n,e=>e.testVector_smooth_image(),work,tag?5:0)
   const modes=tag?[[12,1],[7,4]]:[[0,4],[5,4],[7,4],[8,3],[12,1],[20,1]]
-  for(const [r,k] of modes)measure(tag+(k===4?'sharp':'local')+r,n,e=>e.stage_filter(r,k),target,tag?2:0)
+  for(const [r,k] of modes)measure(tag+(k===4?'sharp':'local')+r,n,e=>e.testVector_filter_image(r,k),target,tag?2:0)
   if(!tag){
     checkUnbiased(w,h,units[0].get(work(units[0].e),n))
     map([1,0,0,0,1,0,0,0,1])
-    measure('boundary',n,e=>e.stage_rectify(w*0.5-1,h*0.5,1),target)
-    measure('top',n,e=>e.stage_rectify(w*0.5-1,h*0.5-1,1),target)
+    measure('boundary',n,e=>e.testVector_rectify_image(w*0.5-1,h*0.5,1),target)
+    measure('top',n,e=>e.testVector_rectify_image(w*0.5-1,h*0.5-1,1),target)
     map([1,0,0,0,1,0,1,0,1-w])
-    measure('zeroZ',n,e=>e.stage_rectify(w*0.5,h*0.5,1),target)
-    measure('nan',n,e=>e.stage_rectify(NaN,h*0.5,1),target)
+    measure('zeroZ',n,e=>e.testVector_rectify_image(w*0.5,h*0.5,1),target)
+    measure('nan',n,e=>e.testVector_rectify_image(NaN,h*0.5,1),target)
   }
-  for(const u of units)u.e.release_photo()
+  for(const u of units)u.e.vision_wrk_release_photo()
 }
 let state=3407
 for(const [w,h] of [[2,2],[17,7],[31,33],[67,49],[4096,31],[49,4096]]){
@@ -111,7 +111,7 @@ for(const [w,h] of [[2,2],[17,7],[31,33],[67,49],[4096,31],[49,4096]]){
 if(names.includes('coverage')){
   const e=units.find(u=>u.name==='coverage').e
   const edges=JSON.parse(fs.readFileSync(out+'edges.json'))
-  const counts=new Uint32Array(e.memory.buffer,e.branches(),edges.length*2)
+  const counts=new Uint32Array(e.memory.buffer,e.testVector_get_branchCount_bor_elem(),edges.length*2)
   report.conditions=edges.map((edge,i)=>[edge,counts[i*2],counts[i*2+1]])
   report.taken=counts.reduce((acc,n)=>acc+(n>0),0); report.total=counts.length
   console.error(report.taken,report.total,report.conditions.filter(row=>!row[1]||!row[2]))

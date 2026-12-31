@@ -149,10 +149,10 @@ static void flood_fill_line(struct quirc *q, int x, int y,
 	right = x;
 
 #if defined(__wasm_simd128__) && QUIRC_MAX_REGIONS >= UINT8_MAX
-	const v128_t local_grid_workerThread_x_v128T_const_input_region_x = wasm_i16x8_splat(from);
-	while (left >= 8 && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + left - 8), local_grid_workerThread_x_v128T_const_input_region_x)))
+	const v128_t regionVector = wasm_i16x8_splat(from);
+	while (left >= 8 && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + left - 8), regionVector)))
 		left -= 8;
-	while (right + 8 < q->w && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + right + 1), local_grid_workerThread_x_v128T_const_input_region_x)))
+	while (right + 8 < q->w && wasm_i16x8_all_true(wasm_i16x8_eq(wasm_v128_load(row + right + 1), regionVector)))
 		right += 8;
 #endif
 	while (left > 0 && row[left - 1] == from)
@@ -310,23 +310,23 @@ static uint8_t otsu(const struct quirc *q)
 
 	/* Split adjacent pixels across independent counters. Large uniform
 	 * regions otherwise serialize every update to the same counter. */
-	size_t histogram[256] = {0}, b[256] = {0}, c[256] = {0}, d[256] = {0};
-	const uint8_t *ptr = q->image;
-	size_t k = 0;
-	for (; num_pixels - k >= 4; k += 4) {
-		histogram[ptr[k]]++;
-		b[ptr[k + 1]]++;
-		c[ptr[k + 2]]++;
-		d[ptr[k + 3]]++;
+	size_t histogram[256] = {0}, secondHistogram[256] = {0}, thirdHistogram[256] = {0}, fourthHistogram[256] = {0};
+	const uint8_t *bor_image_px = q->image;
+	size_t pixelIndex_px = 0;
+	for (; num_pixels - pixelIndex_px >= 4; pixelIndex_px += 4) {
+		histogram[bor_image_px[pixelIndex_px]]++;
+		secondHistogram[bor_image_px[pixelIndex_px + 1]]++;
+		thirdHistogram[bor_image_px[pixelIndex_px + 2]]++;
+		fourthHistogram[bor_image_px[pixelIndex_px + 3]]++;
 	}
-	for (; k < num_pixels; k++)
-		histogram[ptr[k]]++;
+	for (; pixelIndex_px < num_pixels; pixelIndex_px++)
+		histogram[bor_image_px[pixelIndex_px]]++;
 
 	// Calculate weighted sum of histogram values
 	quirc_float_t sum = (quirc_float_t)0;
 	unsigned int i = 0;
 	for (i = 0; i <= UINT8_MAX; ++i) {
-		histogram[i] += b[i] + c[i] + d[i];
+		histogram[i] += secondHistogram[i] + thirdHistogram[i] + fourthHistogram[i];
 		sum += (quirc_float_t)i * histogram[i];
 	}
 
@@ -555,59 +555,59 @@ static void test_capstone(struct quirc *q, unsigned int x, unsigned int y,
 /* Local optimization: a nonzero flood-fill label is still black. Add
  * within each lane after clearing its top bit so no carry can leak to
  * the next pixel. A lane has a top bit after OR iff it was nonzero. */
-static inline int same_color(const quirc_pixel_t *p, int black)
+static inline int grid_matches_color(const quirc_pixel_t *bor_pixel_px, int isBlack)
 {
-	uint64_t word;
-	const uint64_t low = sizeof(*p) == 1 ? UINT64_C(0x7f7f7f7f7f7f7f7f) :
+	uint64_t pixelWord;
+	const uint64_t lowBitMask = sizeof(*bor_pixel_px) == 1 ? UINT64_C(0x7f7f7f7f7f7f7f7f) :
 					       UINT64_C(0x7fff7fff7fff7fff);
-	memcpy(&word, p, sizeof word);
-	if (!black)
-		return word == 0;
-	return ((((word & low) + low) | word) & ~low) == ~low;
+	memcpy(&pixelWord, bor_pixel_px, sizeof pixelWord);
+	if (!isBlack)
+		return pixelWord == 0;
+	return ((((pixelWord & lowBitMask) + lowBitMask) | pixelWord) & ~lowBitMask) == ~lowBitMask;
 }
 
-static inline unsigned run_end(const quirc_pixel_t *row, unsigned x,
-			       unsigned width, int black)
+static inline unsigned grid_find_runEnd_px(const quirc_pixel_t *bor_pixelRow_px, unsigned column_px,
+			       unsigned width_px, int isBlack)
 {
-	const unsigned lanes = sizeof(uint64_t) / sizeof(*row);
-	x++;
-	while (width - x >= lanes && same_color(row + x, black))
-		x += lanes;
-	while (x < width && (row[x] != 0) == black)
-		x++;
-	return x;
+	const unsigned laneCount_px = sizeof(uint64_t) / sizeof(*bor_pixelRow_px);
+	column_px++;
+	while (width_px - column_px >= laneCount_px && grid_matches_color(bor_pixelRow_px + column_px, isBlack))
+		column_px += laneCount_px;
+	while (column_px < width_px && (bor_pixelRow_px[column_px] != 0) == isBlack)
+		column_px++;
+	return column_px;
 }
 
 static void finder_scan(struct quirc *q, unsigned int y)
 {
-	const quirc_pixel_t *row = q->pixels + y * q->w;
-	const unsigned width = q->w;
-	unsigned x = 0, runs = 0, pb[5] = {0};
+	const quirc_pixel_t *bor_pixelRow_px = q->pixels + y * q->w;
+	const unsigned width_px = q->w;
+	unsigned column_px = 0, runCount = 0, runLength_px[5] = {0};
 
-	while (x < width) {
-		unsigned start = x;
-		int black = row[x] != 0;
-		x = run_end(row, x, width, black);
-		if (x == width)
+	while (column_px < width_px) {
+		unsigned begin_px = column_px;
+		int isBlack = bor_pixelRow_px[column_px] != 0;
+		column_px = grid_find_runEnd_px(bor_pixelRow_px, column_px, width_px, isBlack);
+		if (column_px == width_px)
 			break;
 
-		memmove(pb, pb + 1, sizeof(pb[0]) * 4);
-		pb[4] = x - start;
-		runs++;
-		if (black && runs >= 5) {
+		memmove(runLength_px, runLength_px + 1, sizeof(runLength_px[0]) * 4);
+		runLength_px[4] = column_px - begin_px;
+		runCount++;
+		if (isBlack && runCount >= 5) {
 			const int scale = 16;
-			static const unsigned int check[5] = {1, 1, 3, 1, 1};
-			unsigned avg = (pb[0] + pb[1] + pb[3] + pb[4]) * scale / 4;
-			unsigned err = avg * 3 / 4;
-			int ok = 1;
+			static const unsigned int runRatio[5] = {1, 1, 3, 1, 1};
+			unsigned averageRunLength = (runLength_px[0] + runLength_px[1] + runLength_px[3] + runLength_px[4]) * scale / 4;
+			unsigned tolerance = averageRunLength * 3 / 4;
+			int isFinderPattern = 1;
 
-			for (int i = 0; i < 5; i++)
-				if (pb[i] * scale < check[i] * avg - err ||
-				    pb[i] * scale > check[i] * avg + err)
-					ok = 0;
+			for (int runIndex = 0; runIndex < 5; runIndex++)
+				if (runLength_px[runIndex] * scale < runRatio[runIndex] * averageRunLength - tolerance ||
+				    runLength_px[runIndex] * scale > runRatio[runIndex] * averageRunLength + tolerance)
+					isFinderPattern = 0;
 
-			if (ok)
-				test_capstone(q, x, y, pb);
+			if (isFinderPattern)
+				test_capstone(q, column_px, y, runLength_px);
 		}
 	}
 }
@@ -793,84 +793,84 @@ static int fitness_apat(const struct quirc *q, int index, int cx, int cy)
 
 /* Check the outer ring first. Each remaining ring has nonnegative
  * loss, so a losing transform cannot become a strict improvement. */
-static int int_grid_wrk_calculate_finderLoss_x_x_int_x(const struct quirc *prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, int prm_grid_wrk_x_int_val_idx_grid_elem, int prm_grid_wrk_x_int_val_in_horizontal_module, int prm_grid_wrk_x_int_val_in_vertical_module,
-		int prm_grid_wrk_x_int_val_in_budget_x)
+static int grid_calculate_finderLoss(const struct quirc *bor_decoder, int gridIndex_elem, int horizontal_module, int vertical_module,
+		int budget)
 {
-	int loc_grid_wrk_x_int_val_stat_loss_x;
-	prm_grid_wrk_x_int_val_in_horizontal_module += 3;
-	prm_grid_wrk_x_int_val_in_vertical_module += 3;
-	loc_grid_wrk_x_int_val_stat_loss_x = 24 * 9 - fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 3);
-	if (loc_grid_wrk_x_int_val_stat_loss_x >= prm_grid_wrk_x_int_val_in_budget_x)
-		return loc_grid_wrk_x_int_val_stat_loss_x;
-	loc_grid_wrk_x_int_val_stat_loss_x += 16 * 9 + fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 2);
-	if (loc_grid_wrk_x_int_val_stat_loss_x >= prm_grid_wrk_x_int_val_in_budget_x)
-		return loc_grid_wrk_x_int_val_stat_loss_x;
-	return loc_grid_wrk_x_int_val_stat_loss_x + 9 * 9 - fitness_ring(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module, 1) - fitness_cell(prm_grid_wrk_bor_recQuirc_ptrC_in_decoder_x, prm_grid_wrk_x_int_val_idx_grid_elem, prm_grid_wrk_x_int_val_in_horizontal_module, prm_grid_wrk_x_int_val_in_vertical_module);
+	int loss;
+	horizontal_module += 3;
+	vertical_module += 3;
+	loss = 24 * 9 - fitness_ring(bor_decoder, gridIndex_elem, horizontal_module, vertical_module, 3);
+	if (loss >= budget)
+		return loss;
+	loss += 16 * 9 + fitness_ring(bor_decoder, gridIndex_elem, horizontal_module, vertical_module, 2);
+	if (loss >= budget)
+		return loss;
+	return loss + 9 * 9 - fitness_ring(bor_decoder, gridIndex_elem, horizontal_module, vertical_module, 1) - fitness_cell(bor_decoder, gridIndex_elem, horizontal_module, vertical_module);
 }
 
 /* Subtract the original signed fitness from its fixed maximum. Each of
  * the nine samples per cell contributes a loss of 0, 1 (outside), or 2.
  * A partial loss at least as high as the incumbent cannot win a strict
  * improvement, even if every remaining sample is perfect. */
-static int fitness_loss(const struct quirc *q, int index, int best)
+static int grid_calculate_fitnessLoss(const struct quirc *bor_decoder, int gridIndex, int bestLoss)
 {
-	const struct quirc_grid *qr = &q->grids[index];
-	int version = (qr->grid_size - 17) / 4;
-	const struct quirc_version_info *info = &quirc_version_db[version];
-	int loss = 0;
-	int i, j;
-	int ap_count;
+	const struct quirc_grid *bor_grid = &bor_decoder->grids[gridIndex];
+	int version = (bor_grid->grid_size - 17) / 4;
+	const struct quirc_version_info *bor_versionInformation = &quirc_version_db[version];
+	int fitnessLoss = 0;
+	int patternIndex, secondPatternIndex;
+	int alignmentPatternCount;
 
 	/* Check the timing pattern */
-	for (i = qr->grid_size - 15; i >= 0; i--) {
-		int expect = (i & 1) ? 1 : -1;
+	for (patternIndex = bor_grid->grid_size - 15; patternIndex >= 0; patternIndex--) {
+		int expectedPolarity = (patternIndex & 1) ? 1 : -1;
 
-		loss += 18 - expect * (fitness_cell(q, index, i + 7, 6) +
-				      fitness_cell(q, index, 6, i + 7));
-		if (loss >= best)
-			return loss;
+		fitnessLoss += 18 - expectedPolarity * (fitness_cell(bor_decoder, gridIndex, patternIndex + 7, 6) +
+				      fitness_cell(bor_decoder, gridIndex, 6, patternIndex + 7));
+		if (fitnessLoss >= bestLoss)
+			return fitnessLoss;
 	}
 
 	/* Each capstone covers 7 x 7 cells. */
-	int far = qr->grid_size - 7;
-	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, far, 0, best - loss);
-	if (loss >= best)
-		return loss;
-	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, 0, far, best - loss);
-	if (loss >= best)
-		return loss;
-	loss += int_grid_wrk_calculate_finderLoss_x_x_int_x(q, index, 0, 0, best - loss);
-	if (loss >= best)
-		return loss;
+	int farCoordinate_module = bor_grid->grid_size - 7;
+	fitnessLoss += grid_calculate_finderLoss(bor_decoder, gridIndex, farCoordinate_module, 0, bestLoss - fitnessLoss);
+	if (fitnessLoss >= bestLoss)
+		return fitnessLoss;
+	fitnessLoss += grid_calculate_finderLoss(bor_decoder, gridIndex, 0, farCoordinate_module, bestLoss - fitnessLoss);
+	if (fitnessLoss >= bestLoss)
+		return fitnessLoss;
+	fitnessLoss += grid_calculate_finderLoss(bor_decoder, gridIndex, 0, 0, bestLoss - fitnessLoss);
+	if (fitnessLoss >= bestLoss)
+		return fitnessLoss;
 
 	/* Each alignment pattern covers 5 x 5 cells. Grid size was
 	 * validated in setup_qr_perspective before entering the fit. */
-	ap_count = 0;
-	while ((ap_count < QUIRC_MAX_ALIGNMENT) && info->apat[ap_count])
-		ap_count++;
+	alignmentPatternCount = 0;
+	while ((alignmentPatternCount < QUIRC_MAX_ALIGNMENT) && bor_versionInformation->apat[alignmentPatternCount])
+		alignmentPatternCount++;
 
-	for (i = 1; i + 1 < ap_count; i++) {
-		loss += 25 * 9 - fitness_apat(q, index, 6, info->apat[i]);
-		loss += 25 * 9 - fitness_apat(q, index, info->apat[i], 6);
-		if (loss >= best)
-			return loss;
+	for (patternIndex = 1; patternIndex + 1 < alignmentPatternCount; patternIndex++) {
+		fitnessLoss += 25 * 9 - fitness_apat(bor_decoder, gridIndex, 6, bor_versionInformation->apat[patternIndex]);
+		fitnessLoss += 25 * 9 - fitness_apat(bor_decoder, gridIndex, bor_versionInformation->apat[patternIndex], 6);
+		if (fitnessLoss >= bestLoss)
+			return fitnessLoss;
 	}
 
-	for (i = 1; i < ap_count; i++)
-		for (j = 1; j < ap_count; j++) {
-			loss += 25 * 9 - fitness_apat(q, index,
-						    info->apat[i], info->apat[j]);
-			if (loss >= best)
-				return loss;
+	for (patternIndex = 1; patternIndex < alignmentPatternCount; patternIndex++)
+		for (secondPatternIndex = 1; secondPatternIndex < alignmentPatternCount; secondPatternIndex++) {
+			fitnessLoss += 25 * 9 - fitness_apat(bor_decoder, gridIndex,
+						    bor_versionInformation->apat[patternIndex], bor_versionInformation->apat[secondPatternIndex]);
+			if (fitnessLoss >= bestLoss)
+				return fitnessLoss;
 		}
 
-	return loss;
+	return fitnessLoss;
 }
 
 static void jiggle_perspective(struct quirc *q, int index)
 {
 	struct quirc_grid *qr = &q->grids[index];
-	int best = fitness_loss(q, index, INT_MAX);
+	int best = grid_calculate_fitnessLoss(q, index, INT_MAX);
 	int pass;
 	quirc_float_t adjustments[8];
 	int i;
@@ -895,7 +895,7 @@ static void jiggle_perspective(struct quirc *q, int index)
 				new = old - step;
 
 			qr->c[j] = new;
-			test = fitness_loss(q, index, best);
+			test = grid_calculate_fitnessLoss(q, index, best);
 
 			if (test < best)
 				best = test;
@@ -1081,36 +1081,36 @@ struct neighbour_list {
     /* In a tray, adjacent symbols also form convincing squares. Keep all
        short arms and the nearest aligned finder on each axis, even when a
        dense QR puts it beyond the usual span. Close-ups use every pair. */
-static quirc_float_t int_grid_wrk_get_finderArm_x_x_quircFloatT_module(
-    const struct neighbour_list *prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x,
-    unsigned prm_grid_wrk_x_uint_val_span_prior_module)
+static quirc_float_t grid_get_finderArm_module(
+    const struct neighbour_list *bor_candidateList,
+    unsigned prior_module)
 {
-    if (!prm_grid_wrk_x_uint_val_span_prior_module) return INFINITY;
-    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_nearest_module = INFINITY;
-    for (int loc_grid_wrk_x_int_val_idx_neighborIndex_elem=0;
-         loc_grid_wrk_x_int_val_idx_neighborIndex_elem<prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x->count;
-         loc_grid_wrk_x_int_val_idx_neighborIndex_elem++)
-        loc_grid_wrk_x_quircFloatT_val_distance_nearest_module = fmin(
-            loc_grid_wrk_x_quircFloatT_val_distance_nearest_module,
-            prm_grid_wrk_bor_recNeighbourList_ptrC_axis_candidateList_x->n[loc_grid_wrk_x_int_val_idx_neighborIndex_elem].distance);
-    return fmax(loc_grid_wrk_x_quircFloatT_val_distance_nearest_module,prm_grid_wrk_x_uint_val_span_prior_module);
+    if (!prior_module) return INFINITY;
+    quirc_float_t nearest_module = INFINITY;
+    for (int neighborIndex_elem=0;
+         neighborIndex_elem<bor_candidateList->count;
+         neighborIndex_elem++)
+        nearest_module = fmin(
+            nearest_module,
+            bor_candidateList->n[neighborIndex_elem].distance);
+    return fmax(nearest_module,prior_module);
 }
 
 static void test_neighbours(struct quirc *q, int i,
 			    const struct neighbour_list *hlist,
 			    const struct neighbour_list *vlist)
 {
-    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_horizontalDistance_module =
-        int_grid_wrk_get_finderArm_x_x_quircFloatT_module(hlist,q->finder_span);
-    quirc_float_t loc_grid_wrk_x_quircFloatT_val_distance_verticalDistance_module =
-        int_grid_wrk_get_finderArm_x_x_quircFloatT_module(vlist,q->finder_span);
+    quirc_float_t horizontalDistance_module =
+        grid_get_finderArm_module(hlist,q->finderSpan_module);
+    quirc_float_t verticalDistance_module =
+        grid_get_finderArm_module(vlist,q->finderSpan_module);
 	/* Test each possible grouping */
 	for (int j = 0; j < hlist->count; j++) {
 		const struct neighbour *hn = &hlist->n[j];
-		if (hn->distance > loc_grid_wrk_x_quircFloatT_val_distance_horizontalDistance_module) continue;
+		if (hn->distance > horizontalDistance_module) continue;
 		for (int k = 0; k < vlist->count; k++) {
 			const struct neighbour *vn = &vlist->n[k];
-			if (vn->distance > loc_grid_wrk_x_quircFloatT_val_distance_verticalDistance_module) continue;
+			if (vn->distance > verticalDistance_module) continue;
 			quirc_float_t squareness = fabs((quirc_float_t)1.0 - hn->distance / vn->distance);
 			if (squareness < (quirc_float_t)0.2)
 				record_qr_grid(q, hn->index, i, vn->index);
@@ -1193,28 +1193,28 @@ uint8_t *quirc_begin(struct quirc *q, int *w, int *h)
 	return q->image;
 }
 
-static void identify(struct quirc *q, uint8_t threshold)
+static void grid_identify_symbol(struct quirc *bor_decoder, uint8_t threshold)
 {
-	int i;
+	int scanIndex;
 
-	pixels_setup(q, threshold);
+	pixels_setup(bor_decoder, threshold);
 
-	for (i = 0; i < q->h; i++)
-		finder_scan(q, i);
+	for (scanIndex = 0; scanIndex < bor_decoder->h; scanIndex++)
+		finder_scan(bor_decoder, scanIndex);
 
-	for (i = 0; i < q->num_capstones; i++)
-		test_grouping(q, i);
+	for (scanIndex = 0; scanIndex < bor_decoder->num_capstones; scanIndex++)
+		test_grouping(bor_decoder, scanIndex);
 }
 
 void quirc_end(struct quirc *q)
 {
-	identify(q, otsu(q));
+	grid_identify_symbol(q, otsu(q));
 }
 
 /* Local extension: 0 means ink and 255 means paper. */
-void quirc_end_binary(struct quirc *q)
+void grid_identify_binaryImage(struct quirc *bor_decoder)
 {
-	identify(q, 1);
+	grid_identify_symbol(bor_decoder, 1);
 }
 
 void quirc_extract(const struct quirc *q, int index,

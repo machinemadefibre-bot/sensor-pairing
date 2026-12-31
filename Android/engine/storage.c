@@ -3,144 +3,130 @@
 #include <string.h>
 
 /* Host flags are comparisons against the original JS types and identities. */
-int external_storage_callerThread_x_int_function_result_validateLedger_x(
-    int prm_storage_call_x_int_val_flag_hasRecord_x, int prm_storage_call_x_int_val_flag_isQueue_x,
-    int prm_storage_call_x_int_val_flag_isPaused_x, int prm_storage_call_x_int_val_flag_isDraft_x) {
-    return prm_storage_call_x_int_val_flag_hasRecord_x && prm_storage_call_x_int_val_flag_isQueue_x &&
-           prm_storage_call_x_int_val_flag_isPaused_x && prm_storage_call_x_int_val_flag_isDraft_x;
+int storage_validate_ledger(int hasRecord, int isQueue, int isPaused, int isDraft) {
+    return hasRecord && isQueue && isPaused && isDraft;
 }
 
-int external_storage_callerThread_x_int_function_result_validateCabinet_x(
-    int prm_storage_call_x_int_val_flag_isProject_x, int prm_storage_call_x_int_val_flag_isRoom_x,
-    int prm_storage_call_x_int_val_flag_isCabinet_x, int prm_storage_call_x_int_val_flag_isPointList_x,
-    int prm_storage_call_x_int_val_flag_isEventList_x, int prm_storage_call_x_int_val_flag_hasPhoto_x,
-    int prm_storage_call_x_int_val_flag_isMode_x) {
-    return prm_storage_call_x_int_val_flag_isProject_x && prm_storage_call_x_int_val_flag_isRoom_x &&
-           prm_storage_call_x_int_val_flag_isCabinet_x && prm_storage_call_x_int_val_flag_isPointList_x &&
-           prm_storage_call_x_int_val_flag_isEventList_x && prm_storage_call_x_int_val_flag_hasPhoto_x && prm_storage_call_x_int_val_flag_isMode_x;
+int storage_validate_cabinet(int isProject, int isRoom, int isCabinet, int isPointList, int isEventList,
+                             int hasPhoto, int isMode) {
+    return isProject && isRoom && isCabinet && isPointList && isEventList && hasPhoto && isMode;
 }
 
-int external_storage_callerThread_x_int_function_result_validateImage_x(
-    int prm_storage_call_x_int_val_flag_isApplication_x, int prm_storage_call_x_int_val_flag_isSchema_x,
-    int prm_storage_call_x_int_val_flag_isIntegrity_x, int prm_storage_call_x_int_val_flag_isForeignKey_x) {
-    return prm_storage_call_x_int_val_flag_isApplication_x && prm_storage_call_x_int_val_flag_isSchema_x &&
-           prm_storage_call_x_int_val_flag_isIntegrity_x && prm_storage_call_x_int_val_flag_isForeignKey_x;
+int storage_validate_image(int isApplication, int isSchema, int isIntegrity, int isForeignKey) {
+    return isApplication && isSchema && isIntegrity && isForeignKey;
 }
 
 /* -2 abort creation, -1 restore committed bytes, 0 no write, 1 full image, 2 WTP. */
-int external_storage_callerThread_x_int_function_result_selectCommit_x(
-    int prm_storage_call_x_int_val_flag_isFailed_x, int prm_storage_call_x_int_val_flag_isChanged_x,
-    int prm_storage_call_x_int_val_flag_isPreviousImage_x, int prm_storage_call_x_int_val_flag_isPageBridge_x) {
-    if (prm_storage_call_x_int_val_flag_isFailed_x) return prm_storage_call_x_int_val_flag_isPreviousImage_x ? -1 : -2;
-    if (!prm_storage_call_x_int_val_flag_isChanged_x) return 0;
-    return prm_storage_call_x_int_val_flag_isPreviousImage_x && prm_storage_call_x_int_val_flag_isPageBridge_x ? 2 : 1;
+int storage_select_commit(int isFailed, int isChanged, int isPreviousImage, int isPageBridge) {
+    if (isFailed)
+        return isPreviousImage ? -1 : -2;
+    if (!isChanged)
+        return 0;
+    return isPreviousImage && isPageBridge ? 2 : 1;
 }
 
-int external_storage_callerThread_x_int_function_result_validateRecord_x(
-    int prm_storage_call_x_int_val_flag_isLocked_x, int prm_storage_call_x_int_val_flag_isCabinet_x, int prm_storage_call_x_int_val_flag_isDuplicate_x) {
-    if (!prm_storage_call_x_int_val_flag_isLocked_x) return 0;
-    if (!prm_storage_call_x_int_val_flag_isCabinet_x) return 1;
-    return prm_storage_call_x_int_val_flag_isDuplicate_x ? 2 : 0;
+int storage_validate_record(int isLocked, int isCabinet, int isDuplicate) {
+    if (!isLocked)
+        return 0;
+    if (!isCabinet)
+        return 1;
+    return isDuplicate ? 2 : 0;
 }
 
 /* 0 retain, 1 move only, 2 replace, 3 replace and mark installed. */
-int external_storage_callerThread_x_int_function_result_selectCabinet_x(
-    int prm_storage_call_x_int_val_flag_isSameContent_x, int prm_storage_call_x_int_val_flag_isSameRole_x,
-    int prm_storage_call_x_int_val_flag_isSameVoltage_x, int prm_storage_call_x_int_val_flag_isLocked_x,
-    int prm_storage_call_x_int_val_flag_isReordered_x, int prm_storage_call_x_int_val_flag_isInstalled_x) {
-    if (prm_storage_call_x_int_val_flag_isSameContent_x && prm_storage_call_x_int_val_flag_isSameRole_x && prm_storage_call_x_int_val_flag_isSameVoltage_x)
-        return prm_storage_call_x_int_val_flag_isLocked_x && prm_storage_call_x_int_val_flag_isReordered_x;
-    return prm_storage_call_x_int_val_flag_isLocked_x && prm_storage_call_x_int_val_flag_isInstalled_x ? 3 : 2;
+int storage_select_cabinet(int isSameContent, int isSameRole, int isSameVoltage, int isLocked,
+                           int isReordered, int isInstalled) {
+    if (isSameContent && isSameRole && isSameVoltage)
+        return isLocked && isReordered;
+    return isLocked && isInstalled ? 3 : 2;
 }
 
-int external_storage_callerThread_x_int_function_result_acceptReceipt_x(
-    int prm_storage_call_x_int_val_flag_isAccepted_x, int prm_storage_call_x_int_val_flag_isSameEvent_x,
-    int prm_storage_call_x_int_val_flag_isSameCabinet_x, int prm_storage_call_x_int_val_flag_isSameRevision_x) {
-    return prm_storage_call_x_int_val_flag_isAccepted_x && prm_storage_call_x_int_val_flag_isSameEvent_x &&
-           prm_storage_call_x_int_val_flag_isSameCabinet_x && prm_storage_call_x_int_val_flag_isSameRevision_x;
+int storage_accept_receipt(int isAccepted, int isSameEvent, int isSameCabinet, int isSameRevision) {
+    return isAccepted && isSameEvent && isSameCabinet && isSameRevision;
 }
 
-void *external_storage_callerThread_transferred_void_functionPtr_result_allocateBuffer_byte(uint32_t prm_storage_call_x_u32_val_len_length_byte) {
-    return malloc(prm_storage_call_x_u32_val_len_length_byte);
+void *storage_allocate_buffer_give_byte(uint32_t length_byte) {
+    return malloc(length_byte);
 }
 
-void external_storage_callerThread_x_void_function_x_deallocateBuffer_x(void *prm_storage_call_take_void_ptr_in_buffer_byte) {
-    free(prm_storage_call_take_void_ptr_in_buffer_byte);
+void storage_free_buffer(void *take_buffer_byte) {
+    free(take_buffer_byte);
 }
 
-static void int_storage_call_write_integer_x_x_void_x(
-    unsigned char *prm_storage_call_bor_uChr_ptr_out_destination_byte, uint32_t prm_storage_call_x_u32_val_in_number_x) {
-    prm_storage_call_bor_uChr_ptr_out_destination_byte[0] = (unsigned char)(prm_storage_call_x_u32_val_in_number_x >> 24);
-    prm_storage_call_bor_uChr_ptr_out_destination_byte[1] = (unsigned char)(prm_storage_call_x_u32_val_in_number_x >> 16);
-    prm_storage_call_bor_uChr_ptr_out_destination_byte[2] = (unsigned char)(prm_storage_call_x_u32_val_in_number_x >> 8);
-    prm_storage_call_bor_uChr_ptr_out_destination_byte[3] = (unsigned char)prm_storage_call_x_u32_val_in_number_x;
+static void write_integer(unsigned char *bor_destination_byte, uint32_t number) {
+    bor_destination_byte[0] = (unsigned char)(number >> 24);
+    bor_destination_byte[1] = (unsigned char)(number >> 16);
+    bor_destination_byte[2] = (unsigned char)(number >> 8);
+    bor_destination_byte[3] = (unsigned char)number;
 }
 
 /* CRC-32/ISO-HDLC. Both the SQLite images and WTP prefix span whole words.
    Tables belong to this single-threaded Wasm instance. */
-static uint32_t int_storage_call_calculate_checksum_x_x_u32_x(
-    const unsigned char *prm_storage_call_bor_uChr_ptrC_in_source_byte, uint32_t prm_storage_call_x_u32_val_len_length_byte) {
-    static uint32_t loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[4][256];
-    if (!loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[0][1]) {
-        for (uint32_t loc_storage_call_x_u32_val_idx_entry_elem = 0; loc_storage_call_x_u32_val_idx_entry_elem < 256; ++loc_storage_call_x_u32_val_idx_entry_elem) {
-            uint32_t loc_storage_call_x_u32_val_stat_value_x = loc_storage_call_x_u32_val_idx_entry_elem;
-            for (uint32_t loc_storage_call_x_u32_val_idx_slice_elem = 0; loc_storage_call_x_u32_val_idx_slice_elem < 4; ++loc_storage_call_x_u32_val_idx_slice_elem) {
-                for (uint32_t loc_storage_call_x_u32_val_idx_bit_elem = 0; loc_storage_call_x_u32_val_idx_bit_elem < 8; ++loc_storage_call_x_u32_val_idx_bit_elem)
-                    loc_storage_call_x_u32_val_stat_value_x = (loc_storage_call_x_u32_val_stat_value_x >> 1) ^ ((loc_storage_call_x_u32_val_stat_value_x & 1) ? UINT32_C(0xedb88320) : 0);
-                loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[loc_storage_call_x_u32_val_idx_slice_elem][loc_storage_call_x_u32_val_idx_entry_elem] = loc_storage_call_x_u32_val_stat_value_x;
+static uint32_t calculate_checksum(const unsigned char *bor_source_byte, uint32_t length_byte) {
+    static uint32_t own_checksumTable[4][256];
+    if (!own_checksumTable[0][1]) {
+        for (uint32_t entryIndex_elem = 0; entryIndex_elem < 256; ++entryIndex_elem) {
+            uint32_t value = entryIndex_elem;
+            for (uint32_t sliceIndex_elem = 0; sliceIndex_elem < 4; ++sliceIndex_elem) {
+                for (uint32_t bitIndex_elem = 0; bitIndex_elem < 8; ++bitIndex_elem)
+                    value = (value >> 1) ^ ((value & 1) ? UINT32_C(0xedb88320) : 0);
+                own_checksumTable[sliceIndex_elem][entryIndex_elem] = value;
             }
         }
     }
-    uint32_t loc_storage_call_x_u32_val_stat_checksum_x = UINT32_MAX;
-    for (uint32_t loc_storage_call_x_u32_val_off_offset_byte = 0; loc_storage_call_x_u32_val_off_offset_byte < prm_storage_call_x_u32_val_len_length_byte; loc_storage_call_x_u32_val_off_offset_byte += 4) {
-        loc_storage_call_x_u32_val_stat_checksum_x =
-            loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[3][(loc_storage_call_x_u32_val_stat_checksum_x & 255) ^ prm_storage_call_bor_uChr_ptrC_in_source_byte[loc_storage_call_x_u32_val_off_offset_byte]] ^
-            loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[2][((loc_storage_call_x_u32_val_stat_checksum_x >> 8) & 255) ^ prm_storage_call_bor_uChr_ptrC_in_source_byte[loc_storage_call_x_u32_val_off_offset_byte+1]] ^
-            loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[1][((loc_storage_call_x_u32_val_stat_checksum_x >> 16) & 255) ^ prm_storage_call_bor_uChr_ptrC_in_source_byte[loc_storage_call_x_u32_val_off_offset_byte+2]] ^
-            loc_storage_call_own_u32_arr4Arr256_stat_checksum_x[0][(loc_storage_call_x_u32_val_stat_checksum_x >> 24) ^ prm_storage_call_bor_uChr_ptrC_in_source_byte[loc_storage_call_x_u32_val_off_offset_byte+3]];
+    uint32_t checksum = UINT32_MAX;
+    for (uint32_t offset_byte = 0; offset_byte < length_byte; offset_byte += 4) {
+        checksum = own_checksumTable[3][(checksum & 255) ^ bor_source_byte[offset_byte]] ^
+                   own_checksumTable[2][((checksum >> 8) & 255) ^ bor_source_byte[offset_byte + 1]] ^
+                   own_checksumTable[1][((checksum >> 16) & 255) ^ bor_source_byte[offset_byte + 2]] ^
+                   own_checksumTable[0][(checksum >> 24) ^ bor_source_byte[offset_byte + 3]];
     }
-    return ~loc_storage_call_x_u32_val_stat_checksum_x;
+    return ~checksum;
 }
 
-const char *external_storage_callerThread_borrowed_char_functionPtrConst_result_acquireSnapshotField_x(void) {
+const char *storage_get_snapshotField_bor_byte(void) {
     return "t_project_room t_cabinet t_mold_spec t_point_template t_pairing_point t_qr_rule t_operation_log";
 }
 
-uint32_t external_storage_callerThread_x_uint32T_function_offset_acquireImage_byte(uint32_t prm_storage_call_x_u32_val_len_image_byte) {
-    return 28 + 4 * (prm_storage_call_x_u32_val_len_image_byte / 512);
+uint32_t storage_get_imageOffset_byte(uint32_t imageLength_byte) {
+    return 28 + 4 * (imageLength_byte / 512);
 }
 
 /* Caller owns [previous | 28 + 4*floor(size/512) scratch | image].
    The packet replaces scratch and part of image, never previous. For page i,
    the output ends at most 24 + (i+1)*(page+4), before input page i+1.
    Result is packet bytes (zero on malformed sizes, before modifying the buffer). */
-uint32_t external_storage_callerThread_x_uint32T_function_length_encodePageDelta_byte(
-    unsigned char *prm_storage_call_bor_uChr_ptr_io_buffer_byte, uint32_t prm_storage_call_x_u32_val_len_previousImage_byte,
-    uint32_t prm_storage_call_x_u32_val_len_image_byte) {
-    if (prm_storage_call_x_u32_val_len_image_byte < 512 ||
-        (uint64_t)prm_storage_call_x_u32_val_len_previousImage_byte + prm_storage_call_x_u32_val_len_image_byte + external_storage_callerThread_x_uint32T_function_offset_acquireImage_byte(prm_storage_call_x_u32_val_len_image_byte) > UINT32_MAX) return 0;
-    unsigned char *loc_storage_call_bor_uChr_ptr_out_packet_byte = prm_storage_call_bor_uChr_ptr_io_buffer_byte + prm_storage_call_x_u32_val_len_previousImage_byte;
-    const unsigned char *loc_storage_call_bor_uChr_ptrC_in_image_byte = loc_storage_call_bor_uChr_ptr_out_packet_byte + external_storage_callerThread_x_uint32T_function_offset_acquireImage_byte(prm_storage_call_x_u32_val_len_image_byte);
-    uint32_t loc_storage_call_x_u32_val_len_page_byte = (uint32_t)loc_storage_call_bor_uChr_ptrC_in_image_byte[16] * 256 + loc_storage_call_bor_uChr_ptrC_in_image_byte[17];
-    if (loc_storage_call_x_u32_val_len_page_byte == 1) loc_storage_call_x_u32_val_len_page_byte = 65536;
-    if (loc_storage_call_x_u32_val_len_page_byte < 512 || (loc_storage_call_x_u32_val_len_page_byte & (loc_storage_call_x_u32_val_len_page_byte - 1)) ||
-        prm_storage_call_x_u32_val_len_image_byte % loc_storage_call_x_u32_val_len_page_byte || prm_storage_call_x_u32_val_len_previousImage_byte % loc_storage_call_x_u32_val_len_page_byte) return 0;
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte, 0x57545001);
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + 4, prm_storage_call_x_u32_val_len_previousImage_byte);
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + 8, int_storage_call_calculate_checksum_x_x_u32_x(prm_storage_call_bor_uChr_ptr_io_buffer_byte, prm_storage_call_x_u32_val_len_previousImage_byte));
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + 12, prm_storage_call_x_u32_val_len_image_byte);
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + 16, loc_storage_call_x_u32_val_len_page_byte);
-    uint32_t loc_storage_call_x_u32_val_cnt_changedPage_elem = 0;
-    uint32_t loc_storage_call_x_u32_val_off_position_byte = 24;
-    for (uint32_t loc_storage_call_x_u32_val_off_offset_byte = 0; loc_storage_call_x_u32_val_off_offset_byte < prm_storage_call_x_u32_val_len_image_byte; loc_storage_call_x_u32_val_off_offset_byte += loc_storage_call_x_u32_val_len_page_byte) {
-        if (loc_storage_call_x_u32_val_off_offset_byte < prm_storage_call_x_u32_val_len_previousImage_byte &&
-            memcmp(prm_storage_call_bor_uChr_ptr_io_buffer_byte + loc_storage_call_x_u32_val_off_offset_byte, loc_storage_call_bor_uChr_ptrC_in_image_byte + loc_storage_call_x_u32_val_off_offset_byte, loc_storage_call_x_u32_val_len_page_byte) == 0) continue;
-        int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + loc_storage_call_x_u32_val_off_position_byte, loc_storage_call_x_u32_val_off_offset_byte / loc_storage_call_x_u32_val_len_page_byte);
-        memmove(loc_storage_call_bor_uChr_ptr_out_packet_byte + loc_storage_call_x_u32_val_off_position_byte + 4, loc_storage_call_bor_uChr_ptrC_in_image_byte + loc_storage_call_x_u32_val_off_offset_byte, loc_storage_call_x_u32_val_len_page_byte);
-        loc_storage_call_x_u32_val_off_position_byte += loc_storage_call_x_u32_val_len_page_byte + 4;
-        ++loc_storage_call_x_u32_val_cnt_changedPage_elem;
+uint32_t storage_encode_pageDelta_byte(unsigned char *bor_buffer_byte, uint32_t previousImageLength_byte,
+                                       uint32_t imageLength_byte) {
+    if (imageLength_byte < 512 || (uint64_t)previousImageLength_byte + imageLength_byte +
+                                          storage_get_imageOffset_byte(imageLength_byte) >
+                                      UINT32_MAX)
+        return 0;
+    unsigned char *bor_packet_byte = bor_buffer_byte + previousImageLength_byte;
+    const unsigned char *bor_image_byte = bor_packet_byte + storage_get_imageOffset_byte(imageLength_byte);
+    uint32_t pageLength_byte = (uint32_t)bor_image_byte[16] * 256 + bor_image_byte[17];
+    if (pageLength_byte == 1)
+        pageLength_byte = 65536;
+    if (pageLength_byte < 512 || (pageLength_byte & (pageLength_byte - 1)) ||
+        imageLength_byte % pageLength_byte || previousImageLength_byte % pageLength_byte)
+        return 0;
+    write_integer(bor_packet_byte, 0x57545001);
+    write_integer(bor_packet_byte + 4, previousImageLength_byte);
+    write_integer(bor_packet_byte + 8, calculate_checksum(bor_buffer_byte, previousImageLength_byte));
+    write_integer(bor_packet_byte + 12, imageLength_byte);
+    write_integer(bor_packet_byte + 16, pageLength_byte);
+    uint32_t changedPageCount_page = 0;
+    uint32_t position_byte = 24;
+    for (uint32_t offset_byte = 0; offset_byte < imageLength_byte; offset_byte += pageLength_byte) {
+        if (offset_byte < previousImageLength_byte &&
+            memcmp(bor_buffer_byte + offset_byte, bor_image_byte + offset_byte, pageLength_byte) == 0)
+            continue;
+        write_integer(bor_packet_byte + position_byte, offset_byte / pageLength_byte);
+        memmove(bor_packet_byte + position_byte + 4, bor_image_byte + offset_byte, pageLength_byte);
+        position_byte += pageLength_byte + 4;
+        ++changedPageCount_page;
     }
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + 20, loc_storage_call_x_u32_val_cnt_changedPage_elem);
-    int_storage_call_write_integer_x_x_void_x(loc_storage_call_bor_uChr_ptr_out_packet_byte + loc_storage_call_x_u32_val_off_position_byte, int_storage_call_calculate_checksum_x_x_u32_x(loc_storage_call_bor_uChr_ptr_out_packet_byte, loc_storage_call_x_u32_val_off_position_byte));
-    return loc_storage_call_x_u32_val_off_position_byte + 4;
+    write_integer(bor_packet_byte + 20, changedPageCount_page);
+    write_integer(bor_packet_byte + position_byte, calculate_checksum(bor_packet_byte, position_byte));
+    return position_byte + 4;
 }

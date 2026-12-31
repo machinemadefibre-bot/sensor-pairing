@@ -12,6 +12,7 @@ for name in ('定位码','设备码','12B'):
   tray=name=='12B' and ext=='png'
   expected=mold if name=='定位码' else tag if name=='设备码' else mold+tag
   f=base/(name+'.'+ext)
+  if tray and len(sys.argv)>2:f=Path(sys.argv[2]).parent/f.name
   w,h=(430,512) if tray else (210,297)
   if ext=='pdf':
    if name=='12B':f=Path(sys.argv[2]) if len(sys.argv)>2 else base/'12B-贴纸.pdf'
@@ -39,7 +40,7 @@ for name in ('定位码','设备码','12B'):
    x,y=centers[expected.index(i.text)]
    a,b=i.position.top_left,i.position.bottom_right
    assert np.allclose(np.array([a.x+b.x,a.y+b.y])/(2*ppm),(x,y),atol=.20)
-   ink,cut=(18,26) if i.text in mold else (7,10) if forms[i.text]=='卡扣' else (10,14)
+   ink,cut=(18,26) if i.text in mold else (5.56,6.56) if forms[i.text]=='卡扣' else (10,14)
    assert abs((b.x-a.x)/ppm-ink)<.31 and abs((b.y-a.y)/ppm-ink)<.31
    cx,cy=round(x*ppm),round(y*ppm)
    pad=round(cut/2*ppm)-1

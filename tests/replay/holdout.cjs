@@ -54,31 +54,31 @@ function reader(wasm){
         crypto.randomFillSync(new Uint8Array(C.memory.buffer,p,n));return 0
     }}}).exports
     C._initialize()
-    const put=s=>Buffer.from(C.memory.buffer).write(s+'\0',C.input())
-    Object.values(spec.corner_tags_json).forEach(({tag,x,y},i)=>{put(tag);if(!C.set_marker(i,x,y))throw Error('tag')})
+    const put=s=>Buffer.from(C.memory.buffer).write(s+'\0',C.pairing_get_inputBuffer_bor_byte())
+    Object.values(spec.corner_tags_json).forEach(({tag,x,y},i)=>{put(tag);if(!C.tray_wrk_set_marker(i,x,y))throw Error('tag')})
     return async input=>{
         const {data:g,info}=await sharp(input).autoOrient().ensureAlpha().raw().toBuffer({resolveWithObject:true})
-        const w=info.width,h=info.height,p=C.photo(w,h)
+        const w=info.width,h=info.height,p=C.vision_wrk_prepare_photoStripe_bor_px(w,h)
         if(!p||info.channels!==4)throw Error('photo')
         for(let y=0;y<h;y+=128){
             const n=Math.min(h-y,128)
             new Uint8Array(C.memory.buffer,p,4*w*n).set(g.subarray(4*w*y,4*w*(y+n)))
-            if(!C.push_rows(n))throw Error('stripe')
+            if(!C.vision_wrk_append_photoRow(n))throw Error('stripe')
         }
-        const score=C.focus(),rc=C.locate(),mask=C.corner_mask(),issue=C.corner_issue(),wrong=[],missing=[],multi=[]
-        C.begin_pair()
-        for(let i=1;i<=12;i++)C.set_target(i,i<=6?1:i<=9?2:3)
+        const score=C.vision_wrk_calculate_focusScore(),rc=C.vision_wrk_locate_marker(),mask=C.vision_wrk_get_cornerMask_bit(),issue=C.vision_wrk_get_cornerIssue(),wrong=[],missing=[],multi=[]
+        C.pairing_reset_deviceList()
+        for(let i=1;i<=12;i++)C.pairing_set_targetType(i,i<=6?1:i<=9?2:3)
         if(rc===1)Object.values(spec.slot_roi_json).forEach(({x,y,width,height},i)=>{
-            const ptr=C.read_slot(i,x,y,width,height),buf=Buffer.from(C.memory.buffer)
+            const ptr=C.vision_wrk_read_slot_bor_byte(i,x,y,width,height),buf=Buffer.from(C.memory.buffer)
             if(!ptr)throw Error('slot')
-            const raw=buf.toString('utf8',ptr,buf.indexOf(0,ptr)),many=C.multiple()
-            put(raw);C.assign(i,0,-1)
-            if(many){C.mark_multiple(i);multi.push(keys[i])}
+            const raw=buf.toString('utf8',ptr,buf.indexOf(0,ptr)),many=C.vision_wrk_get_ambiguityStatus()
+            put(raw);C.pairing_assign_device(i,0,-1)
+            if(many){C.pairing_mark_multipleCode(i);multi.push(keys[i])}
             if(!raw)missing.push(keys[i])
             if(raw&&raw!==expected[i])wrong.push(keys[i])
         })
-        const lock=rc===1&&C.complete()===12
-        C.release_photo()
+        const lock=rc===1&&C.pairing_get_pairedDeviceCount_elem()===12
+        C.vision_wrk_release_photo()
         return {score,rc,mask,issue,missing,multi,wrong,ready:lock}
     }
 }

@@ -11,9 +11,9 @@ def instrument(root,out):
             def edge(term):
                 index=len(edges)
                 edges.append(f'{unit}:{j+1} {term}')
-                return f'int_testVector_call_record_branch_x_x_int_x({index},({term}))'
+                return f'testVector_record_branch({index},({term}))'
             if unit=='vision.c':
-                if re.search(r'^[^ /#].*?\b(push_rows|int_vision_wrk_sample_pixel_x_x_u8_x|int_vision_wrk_denoise_image_x_x_void_x|int_vision_wrk_filter_localNeighborhood_x_x_void_x|int_vision_wrk_extract_region_x_x_void_x|int_vision_wrk_map_point_x_x_point_px|int_vision_wrk_rectify_image_x_x_void_x)\([^;]*\)\s*\{',line):
+                if re.search(r'^[^ /#].*?\b(vision_wrk_append_photoRow|vision_wrk_sample_pixel|vision_wrk_denoise_image|vision_wrk_filter_localNeighborhood|vision_wrk_extract_region|vision_wrk_map_point_px|vision_wrk_rectify_image)\([^;]*\)\s*\{',line):
                     active=True
                 if line.startswith('}'):
                     active=False
@@ -46,8 +46,8 @@ def instrument(root,out):
             code[j]=line
         path.write_text('\n'.join(code)+'\n',encoding='utf8')
     st=root/'stages.c'
-    st.write_text(f'static unsigned int int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[{len(edges)}][2];\n'+
-                  'static int int_testVector_call_record_branch_x_x_int_x(int prm_testVector_call_x_int_val_idx_branch_elem,int prm_testVector_call_x_int_val_flag_isTaken_x) { int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[prm_testVector_call_x_int_val_idx_branch_elem][!!prm_testVector_call_x_int_val_flag_isTaken_x]++; return !!prm_testVector_call_x_int_val_flag_isTaken_x; }\n'+
-                  'unsigned int *branches(void) { return &int_testVector_call_own_uint_arrBranchCountArr2_cnt_outcome_elem[0][0]; }\n'+
+    st.write_text(f'static unsigned int testVector_own_outcomeCount_elem[{len(edges)}][2];\n'+
+                  'static int testVector_record_branch(int branchIndex_elem,int isTaken) { testVector_own_outcomeCount_elem[branchIndex_elem][!!isTaken]++; return !!isTaken; }\n'+
+                  'unsigned int *testVector_get_branchCount_bor_elem(void) { return &testVector_own_outcomeCount_elem[0][0]; }\n'+
                   st.read_text(encoding='utf8'),encoding='utf8')
     (out/'edges.json').write_text(json.dumps(edges,indent=2),encoding='utf8')

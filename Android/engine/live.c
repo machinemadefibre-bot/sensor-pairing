@@ -11,120 +11,161 @@
    replace), multiplicity with visibility (1 projected, 2 real), xyz
    with displayed point, guide flag and reserved with
    guide endpoints. Only the caller holds the actual payload strings. */
-static double int_liveTray_wrk_own_dbl_arr506_stat_session_x[506];
+static double wrk_own_sessionBuffer[506];
 
-double *external_liveTray_workerThread_borrowed_double_functionPtr_result_acquireSession_x(void) {
-    return int_liveTray_wrk_own_dbl_arr506_stat_session_x;
+double *liveTray_wrk_get_session_bor(void) {
+    return wrk_own_sessionBuffer;
 }
 
 /* Session[0] records a registered tray, [1] a break in visual continuity.
    After a break the caller supplies only re-decoded device matches from
    a successful geometric fit. The tray coordinates survive a lost view. */
-int external_liveTray_workerThread_x_int_function_result_beginFrame_x(int prm_liveTray_wrk_x_int_val_in_localization_x,int prm_liveTray_wrk_x_int_val_flag_isTracked_x,unsigned prm_liveTray_wrk_x_uint_val_mask_scanned_bit,unsigned prm_liveTray_wrk_x_uint_val_mask_matched_bit,int prm_liveTray_wrk_x_int_val_flag_isCabinetMismatch_x) {
-    int loc_liveTray_wrk_x_int_val_flag_isVisible_x=(prm_liveTray_wrk_x_uint_val_mask_scanned_bit&prm_liveTray_wrk_x_uint_val_mask_matched_bit)!=0;
-    if (prm_liveTray_wrk_x_int_val_in_localization_x==-1) {
-        int_liveTray_wrk_own_dbl_arr506_stat_session_x[1]=!loc_liveTray_wrk_x_int_val_flag_isVisible_x;
+int liveTray_wrk_begin_frame(int localization, int isTracked, unsigned scannedMask_bit,
+                             unsigned matchedMask_bit, int isCabinetMismatch) {
+    int isVisible = (scannedMask_bit & matchedMask_bit) != 0;
+    if (localization == -1) {
+        wrk_own_sessionBuffer[1] = !isVisible;
         return 0;
     }
-    if (prm_liveTray_wrk_x_int_val_in_localization_x==1 && !prm_liveTray_wrk_x_int_val_flag_isCabinetMismatch_x) {
-        if (prm_liveTray_wrk_x_int_val_flag_isTracked_x && (!int_liveTray_wrk_own_dbl_arr506_stat_session_x[0] || !loc_liveTray_wrk_x_int_val_flag_isVisible_x)) {
-            int_liveTray_wrk_own_dbl_arr506_stat_session_x[1]=1;
+    if (localization == 1 && !isCabinetMismatch) {
+        if (isTracked && (!wrk_own_sessionBuffer[0] || !isVisible)) {
+            wrk_own_sessionBuffer[1] = 1;
             return -1;
         }
-        int_liveTray_wrk_own_dbl_arr506_stat_session_x[1]=0;
+        wrk_own_sessionBuffer[1] = 0;
         return 1;
     }
-    memset(int_liveTray_wrk_own_dbl_arr506_stat_session_x,0,3*sizeof(double));
-    memset(int_liveTray_wrk_own_dbl_arr506_stat_session_x+4,0,145*sizeof(double));
-    if (prm_liveTray_wrk_x_int_val_in_localization_x==1) return -2;
-    return prm_liveTray_wrk_x_int_val_flag_isTracked_x?-1:1;
+    memset(wrk_own_sessionBuffer, 0, 3 * sizeof(double));
+    memset(wrk_own_sessionBuffer + 4, 0, 145 * sizeof(double));
+    if (localization == 1)
+        return -2;
+    return isTracked ? -1 : 1;
 }
 
-static int int_liveTray_wrk_project_point_x_x_int_x(const double *prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x,double prm_liveTray_wrk_x_dbl_val_in_horizontal_x,double prm_liveTray_wrk_x_dbl_val_in_vertical_x,double prm_liveTray_wrk_x_dbl_val_in_radius_x,double *prm_liveTray_wrk_bor_dbl_ptr_out_position_x) {
-    double loc_liveTray_wrk_x_dbl_val_stat_depth_x=prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[6]*prm_liveTray_wrk_x_dbl_val_in_horizontal_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[7]*prm_liveTray_wrk_x_dbl_val_in_vertical_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[8];
-    double loc_liveTray_wrk_x_dbl_val_stat_horizontal_x=(prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[0]*prm_liveTray_wrk_x_dbl_val_in_horizontal_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[1]*prm_liveTray_wrk_x_dbl_val_in_vertical_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[2])/loc_liveTray_wrk_x_dbl_val_stat_depth_x;
-    double loc_liveTray_wrk_x_dbl_val_stat_vertical_x=(prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[3]*prm_liveTray_wrk_x_dbl_val_in_horizontal_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[4]*prm_liveTray_wrk_x_dbl_val_in_vertical_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[5])/loc_liveTray_wrk_x_dbl_val_stat_depth_x;
-    double loc_liveTray_wrk_x_dbl_val_stat_radius_x=fabs(prm_liveTray_wrk_x_dbl_val_in_radius_x/(loc_liveTray_wrk_x_dbl_val_stat_depth_x+prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[6]*prm_liveTray_wrk_x_dbl_val_in_radius_x))*hypot(prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[0]-loc_liveTray_wrk_x_dbl_val_stat_horizontal_x*prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[6],prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[3]-loc_liveTray_wrk_x_dbl_val_stat_vertical_x*prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[6]);
-    if (!isfinite(loc_liveTray_wrk_x_dbl_val_stat_horizontal_x+loc_liveTray_wrk_x_dbl_val_stat_vertical_x+loc_liveTray_wrk_x_dbl_val_stat_radius_x) || !(loc_liveTray_wrk_x_dbl_val_stat_radius_x>0)) return 0;
-    prm_liveTray_wrk_bor_dbl_ptr_out_position_x[0]=loc_liveTray_wrk_x_dbl_val_stat_horizontal_x;prm_liveTray_wrk_bor_dbl_ptr_out_position_x[1]=loc_liveTray_wrk_x_dbl_val_stat_vertical_x;prm_liveTray_wrk_bor_dbl_ptr_out_position_x[2]=loc_liveTray_wrk_x_dbl_val_stat_radius_x;
+static int wrk_project_point(const double *bor_matrix, double sourceHorizontal, double sourceVertical,
+                             double sourceRadius, double *bor_position) {
+    double depth = bor_matrix[6] * sourceHorizontal + bor_matrix[7] * sourceVertical + bor_matrix[8];
+    double projectedHorizontal =
+        (bor_matrix[0] * sourceHorizontal + bor_matrix[1] * sourceVertical + bor_matrix[2]) / depth;
+    double projectedVertical =
+        (bor_matrix[3] * sourceHorizontal + bor_matrix[4] * sourceVertical + bor_matrix[5]) / depth;
+    double projectedRadius = fabs(sourceRadius / (depth + bor_matrix[6] * sourceRadius)) *
+                             hypot(bor_matrix[0] - projectedHorizontal * bor_matrix[6],
+                                   bor_matrix[3] - projectedVertical * bor_matrix[6]);
+    if (!isfinite(projectedHorizontal + projectedVertical + projectedRadius) || !(projectedRadius > 0))
+        return 0;
+    bor_position[0] = projectedHorizontal;
+    bor_position[1] = projectedVertical;
+    bor_position[2] = projectedRadius;
     return 1;
 }
 
-static void int_liveTray_wrk_invert_matrix_x_x_void_x(const double *prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x,double *prm_liveTray_wrk_bor_dbl_ptr_out_inverse_x) {
-    for (int loc_liveTray_wrk_x_int_val_idx_position_elem=0;loc_liveTray_wrk_x_int_val_idx_position_elem<3;loc_liveTray_wrk_x_int_val_idx_position_elem++) for (int loc_liveTray_wrk_x_int_val_idx_column_elem=0;loc_liveTray_wrk_x_int_val_idx_column_elem<3;loc_liveTray_wrk_x_int_val_idx_column_elem++) {
-        int loc_liveTray_wrk_x_int_val_idx_firstRow_elem=3*((loc_liveTray_wrk_x_int_val_idx_column_elem+1)%3),loc_liveTray_wrk_x_int_val_idx_secondRow_elem=3*((loc_liveTray_wrk_x_int_val_idx_column_elem+2)%3),loc_liveTray_wrk_x_int_val_idx_firstColumn_elem=(loc_liveTray_wrk_x_int_val_idx_position_elem+1)%3,loc_liveTray_wrk_x_int_val_idx_secondColumn_elem=(loc_liveTray_wrk_x_int_val_idx_position_elem+2)%3;
-        prm_liveTray_wrk_bor_dbl_ptr_out_inverse_x[3*loc_liveTray_wrk_x_int_val_idx_position_elem+loc_liveTray_wrk_x_int_val_idx_column_elem]=prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[loc_liveTray_wrk_x_int_val_idx_firstRow_elem+loc_liveTray_wrk_x_int_val_idx_firstColumn_elem]*prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[loc_liveTray_wrk_x_int_val_idx_secondRow_elem+loc_liveTray_wrk_x_int_val_idx_secondColumn_elem]-prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[loc_liveTray_wrk_x_int_val_idx_firstRow_elem+loc_liveTray_wrk_x_int_val_idx_secondColumn_elem]*prm_liveTray_wrk_bor_dbl_ptrC_in_matrix_x[loc_liveTray_wrk_x_int_val_idx_secondRow_elem+loc_liveTray_wrk_x_int_val_idx_firstColumn_elem];
-    }
+static void wrk_invert_matrix(const double *bor_matrix, double *bor_inverse) {
+    for (int positionIndex_elem = 0; positionIndex_elem < 3; positionIndex_elem++)
+        for (int columnIndex_elem = 0; columnIndex_elem < 3; columnIndex_elem++) {
+            int firstRowIndex_elem = 3 * ((columnIndex_elem + 1) % 3),
+                secondRowIndex_elem = 3 * ((columnIndex_elem + 2) % 3),
+                firstColumnIndex_elem = (positionIndex_elem + 1) % 3,
+                secondColumnIndex_elem = (positionIndex_elem + 2) % 3;
+            bor_inverse[3 * positionIndex_elem + columnIndex_elem] =
+                bor_matrix[firstRowIndex_elem + firstColumnIndex_elem] *
+                    bor_matrix[secondRowIndex_elem + secondColumnIndex_elem] -
+                bor_matrix[firstRowIndex_elem + secondColumnIndex_elem] *
+                    bor_matrix[secondRowIndex_elem + firstColumnIndex_elem];
+        }
 }
 
 /* The only irreversible state within a tray is multiple==1 (conflict).
    A measured replacement beats a guess. Tracked readings never move
    a previously established world coordinate. */
-static int int_liveTray_wrk_merge_observation_x_x_int_x(double *prm_liveTray_wrk_bor_dbl_ptr_io_slot_x,const double *prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x,int prm_liveTray_wrk_x_int_val_flag_isMeasured_x,int prm_liveTray_wrk_x_int_val_flag_isTracked_x) {
-    if (prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[1]==1) return 0;
-    if (prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x[1]==1 || (prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[0]==1 && prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x[0]==1 && prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x[7])) {
-        prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[0]=2;prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[1]=1;
+static int wrk_merge_observation(double *bor_slot, const double *bor_observation, int isMeasured,
+                                 int isTracked) {
+    if (bor_slot[1] == 1)
+        return 0;
+    if (bor_observation[1] == 1 || (bor_slot[0] == 1 && bor_observation[0] == 1 && bor_observation[7])) {
+        bor_slot[0] = 2;
+        bor_slot[1] = 1;
         return -1;
     }
-    if (prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[0]==1 && (!prm_liveTray_wrk_x_int_val_flag_isMeasured_x || prm_liveTray_wrk_x_int_val_flag_isTracked_x)) return 0;
-    prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[0]=prm_liveTray_wrk_x_int_val_flag_isMeasured_x?1:2;
-    prm_liveTray_wrk_bor_dbl_ptr_io_slot_x[1]=prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x[1];
-    if (prm_liveTray_wrk_x_int_val_flag_isMeasured_x) memcpy(prm_liveTray_wrk_bor_dbl_ptr_io_slot_x+2,prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x+8,3*sizeof(double));
-    return prm_liveTray_wrk_bor_dbl_ptrC_in_observation_x[0]==1?1:-1;
+    if (bor_slot[0] == 1 && (!isMeasured || isTracked))
+        return 0;
+    bor_slot[0] = isMeasured ? 1 : 2;
+    bor_slot[1] = bor_observation[1];
+    if (isMeasured)
+        memcpy(bor_slot + 2, bor_observation + 8, 3 * sizeof(double));
+    return bor_observation[0] == 1 ? 1 : -1;
 }
 
 /* Kind 1 is a decoded symbol, 2 a multiple, 3 a temporary crop,
    4 a measured corner. Resolve a tray change before merging any row.
    Result 1 prompts a swap, 2 enables review, 3 completes the frame. */
-unsigned external_liveTray_workerThread_x_unsignedInt_function_result_projectFrame_x(void) {
-    double *loc_liveTray_wrk_bor_dbl_ptr_in_projection_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+149,loc_liveTray_wrk_own_dbl_arr9_stat_inverse_x[9];
-    int_liveTray_wrk_invert_matrix_x_x_void_x(loc_liveTray_wrk_bor_dbl_ptr_in_projection_x,loc_liveTray_wrk_own_dbl_arr9_stat_inverse_x);
-    unsigned loc_liveTray_wrk_x_uint_val_mask_candidate_bit=0;
-    for (int loc_liveTray_wrk_x_int_val_idx_position_elem=0;loc_liveTray_wrk_x_int_val_idx_position_elem<29;loc_liveTray_wrk_x_int_val_idx_position_elem++) {
-        double *loc_liveTray_wrk_bor_dbl_ptr_io_observation_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+158+12*loc_liveTray_wrk_x_int_val_idx_position_elem;
-        double *loc_liveTray_wrk_bor_dbl_ptr_in_slot_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+4+5*loc_liveTray_wrk_x_int_val_idx_position_elem;
-        if (loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==1 || loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==4) {
-            if (!int_liveTray_wrk_project_point_x_x_int_x(loc_liveTray_wrk_own_dbl_arr9_stat_inverse_x,loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[2],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[3],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[4],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x+8)) loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]=0;
-            else if (loc_liveTray_wrk_x_int_val_idx_position_elem<25) loc_liveTray_wrk_x_uint_val_mask_candidate_bit|=1u<<loc_liveTray_wrk_x_int_val_idx_position_elem;
-        } else if (loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==3 && int_liveTray_wrk_own_dbl_arr506_stat_session_x[3] && !loc_liveTray_wrk_bor_dbl_ptr_in_slot_x[0]) {
-            double loc_liveTray_wrk_own_dbl_arr3_res_edge_mm[3];
-            if (int_liveTray_wrk_project_point_x_x_int_x(loc_liveTray_wrk_own_dbl_arr9_stat_inverse_x,loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[2],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[3],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[4],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x+8) &&
-                int_liveTray_wrk_project_point_x_x_int_x(loc_liveTray_wrk_own_dbl_arr9_stat_inverse_x,loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[2]+loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[4],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[3],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[4],loc_liveTray_wrk_own_dbl_arr3_res_edge_mm)) {
-                loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[10]=loc_liveTray_wrk_own_dbl_arr3_res_edge_mm[0];loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[11]=loc_liveTray_wrk_own_dbl_arr3_res_edge_mm[1];loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[5]=1;
+unsigned liveTray_wrk_project_frame_bit(void) {
+    double *bor_projection = wrk_own_sessionBuffer + 149, own_inverse[9];
+    wrk_invert_matrix(bor_projection, own_inverse);
+    unsigned candidateMask_bit = 0;
+    for (int positionIndex_elem = 0; positionIndex_elem < 29; positionIndex_elem++) {
+        double *bor_observation = wrk_own_sessionBuffer + 158 + 12 * positionIndex_elem;
+        double *bor_slot = wrk_own_sessionBuffer + 4 + 5 * positionIndex_elem;
+        if (bor_observation[0] == 1 || bor_observation[0] == 4) {
+            if (!wrk_project_point(own_inverse, bor_observation[2], bor_observation[3], bor_observation[4],
+                                   bor_observation + 8))
+                bor_observation[0] = 0;
+            else if (positionIndex_elem < 25)
+                candidateMask_bit |= 1u << positionIndex_elem;
+        } else if (bor_observation[0] == 3 && wrk_own_sessionBuffer[3] && !bor_slot[0]) {
+            double own_edge_mm[3];
+            if (wrk_project_point(own_inverse, bor_observation[2], bor_observation[3], bor_observation[4],
+                                  bor_observation + 8) &&
+                wrk_project_point(own_inverse, bor_observation[2] + bor_observation[4], bor_observation[3],
+                                  bor_observation[4], own_edge_mm)) {
+                bor_observation[10] = own_edge_mm[0];
+                bor_observation[11] = own_edge_mm[1];
+                bor_observation[5] = 1;
             }
         }
     }
-    return loc_liveTray_wrk_x_uint_val_mask_candidate_bit;
+    return candidateMask_bit;
 }
 
-int external_liveTray_workerThread_x_int_function_result_mergeFrame_x(unsigned prm_liveTray_wrk_x_uint_val_mask_target_bit,unsigned prm_liveTray_wrk_x_uint_val_mask_optional_bit,unsigned prm_liveTray_wrk_x_uint_val_mask_accepted_bit,unsigned prm_liveTray_wrk_x_uint_val_mask_replacement_bit,int prm_liveTray_wrk_x_int_val_flag_isTracked_x,int prm_liveTray_wrk_x_int_val_in_width_px,int prm_liveTray_wrk_x_int_val_in_height_px) {
-    double *loc_liveTray_wrk_bor_dbl_ptr_in_projection_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+149;
-    int loc_liveTray_wrk_x_int_val_flag_isTrayChanged_x=(prm_liveTray_wrk_x_uint_val_mask_accepted_bit&prm_liveTray_wrk_x_uint_val_mask_replacement_bit)!=0;
-    if (!int_liveTray_wrk_own_dbl_arr506_stat_session_x[3] && loc_liveTray_wrk_x_int_val_flag_isTrayChanged_x) {
-        memset(int_liveTray_wrk_own_dbl_arr506_stat_session_x+4,0,125*sizeof(double));
-        int_liveTray_wrk_own_dbl_arr506_stat_session_x[3]=1;
-    } else loc_liveTray_wrk_x_int_val_flag_isTrayChanged_x=0;
-    int loc_liveTray_wrk_x_int_val_flag_isComplete_x=1;
-    unsigned loc_liveTray_wrk_x_uint_val_mask_accepted_bit=0;
-    for (int loc_liveTray_wrk_x_int_val_idx_position_elem=0;loc_liveTray_wrk_x_int_val_idx_position_elem<29;loc_liveTray_wrk_x_int_val_idx_position_elem++) {
-        unsigned loc_liveTray_wrk_x_uint_val_mask_slot_bit=1u<<loc_liveTray_wrk_x_int_val_idx_position_elem;
-        if (!(prm_liveTray_wrk_x_uint_val_mask_target_bit&loc_liveTray_wrk_x_uint_val_mask_slot_bit)) continue;
-        double *loc_liveTray_wrk_bor_dbl_ptr_io_observation_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+158+12*loc_liveTray_wrk_x_int_val_idx_position_elem,*loc_liveTray_wrk_bor_dbl_ptr_io_slot_x=int_liveTray_wrk_own_dbl_arr506_stat_session_x+4+5*loc_liveTray_wrk_x_int_val_idx_position_elem;
-        int loc_liveTray_wrk_x_int_val_flag_isMeasured_x=loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==4 || (loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==1 && (prm_liveTray_wrk_x_uint_val_mask_accepted_bit&loc_liveTray_wrk_x_uint_val_mask_slot_bit));
-        int loc_liveTray_wrk_x_int_val_res_payloadChange_x=loc_liveTray_wrk_x_int_val_flag_isTrayChanged_x && loc_liveTray_wrk_x_int_val_idx_position_elem<25?-1:0;
-        if (loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==1 || loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==2 || loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==4)
-            loc_liveTray_wrk_x_int_val_res_payloadChange_x=int_liveTray_wrk_merge_observation_x_x_int_x(loc_liveTray_wrk_bor_dbl_ptr_io_slot_x,loc_liveTray_wrk_bor_dbl_ptr_io_observation_x,loc_liveTray_wrk_x_int_val_flag_isMeasured_x,prm_liveTray_wrk_x_int_val_flag_isTracked_x && loc_liveTray_wrk_x_int_val_idx_position_elem<25);
-        loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[5]=loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]==3 && loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[5];
-        loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[0]=loc_liveTray_wrk_x_int_val_res_payloadChange_x;
-        loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[1]=0;
-        if (loc_liveTray_wrk_bor_dbl_ptr_io_slot_x[0]==1) {
-            loc_liveTray_wrk_x_uint_val_mask_accepted_bit|=loc_liveTray_wrk_x_uint_val_mask_slot_bit;
-            if (loc_liveTray_wrk_x_int_val_flag_isMeasured_x) loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[1]=2;
-            else if (int_liveTray_wrk_project_point_x_x_int_x(loc_liveTray_wrk_bor_dbl_ptr_in_projection_x,loc_liveTray_wrk_bor_dbl_ptr_io_slot_x[2],loc_liveTray_wrk_bor_dbl_ptr_io_slot_x[3],loc_liveTray_wrk_bor_dbl_ptr_io_slot_x[4],loc_liveTray_wrk_bor_dbl_ptr_io_observation_x+2) &&
-                loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[2]>=0 && loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[3]>=0 && loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[2]<prm_liveTray_wrk_x_int_val_in_width_px && loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[3]<prm_liveTray_wrk_x_int_val_in_height_px) loc_liveTray_wrk_bor_dbl_ptr_io_observation_x[1]=1;
-        } else if (loc_liveTray_wrk_x_int_val_idx_position_elem<25 && (!(prm_liveTray_wrk_x_uint_val_mask_optional_bit&loc_liveTray_wrk_x_uint_val_mask_slot_bit) || loc_liveTray_wrk_bor_dbl_ptr_io_slot_x[0])) loc_liveTray_wrk_x_int_val_flag_isComplete_x=0;
+int liveTray_wrk_merge_frame(unsigned targetMask_bit, unsigned optionalMask_bit, unsigned acceptedMask_bit,
+                             unsigned replacementMask_bit, int isTracked, int width_px, int height_px) {
+    double *bor_projection = wrk_own_sessionBuffer + 149;
+    int isTrayChanged = (acceptedMask_bit & replacementMask_bit) != 0;
+    if (!wrk_own_sessionBuffer[3] && isTrayChanged) {
+        memset(wrk_own_sessionBuffer + 4, 0, 125 * sizeof(double));
+        wrk_own_sessionBuffer[3] = 1;
+    } else
+        isTrayChanged = 0;
+    int isComplete = 1;
+    unsigned mergedMask_bit = 0;
+    for (int positionIndex_elem = 0; positionIndex_elem < 29; positionIndex_elem++) {
+        unsigned slotMask_bit = 1u << positionIndex_elem;
+        if (!(targetMask_bit & slotMask_bit))
+            continue;
+        double *bor_observation = wrk_own_sessionBuffer + 158 + 12 * positionIndex_elem,
+               *bor_slot = wrk_own_sessionBuffer + 4 + 5 * positionIndex_elem;
+        int isMeasured =
+            bor_observation[0] == 4 || (bor_observation[0] == 1 && (acceptedMask_bit & slotMask_bit));
+        int payloadChange = isTrayChanged && positionIndex_elem < 25 ? -1 : 0;
+        if (bor_observation[0] == 1 || bor_observation[0] == 2 || bor_observation[0] == 4)
+            payloadChange = wrk_merge_observation(bor_slot, bor_observation, isMeasured,
+                                                  isTracked && positionIndex_elem < 25);
+        bor_observation[5] = bor_observation[0] == 3 && bor_observation[5];
+        bor_observation[0] = payloadChange;
+        bor_observation[1] = 0;
+        if (bor_slot[0] == 1) {
+            mergedMask_bit |= slotMask_bit;
+            if (isMeasured)
+                bor_observation[1] = 2;
+            else if (wrk_project_point(bor_projection, bor_slot[2], bor_slot[3], bor_slot[4],
+                                       bor_observation + 2) &&
+                     bor_observation[2] >= 0 && bor_observation[3] >= 0 && bor_observation[2] < width_px &&
+                     bor_observation[3] < height_px)
+                bor_observation[1] = 1;
+        } else if (positionIndex_elem < 25 && (!(optionalMask_bit & slotMask_bit) || bor_slot[0]))
+            isComplete = 0;
     }
-    int_liveTray_wrk_own_dbl_arr506_stat_session_x[0]=1;
-    int_liveTray_wrk_own_dbl_arr506_stat_session_x[2]=loc_liveTray_wrk_x_uint_val_mask_accepted_bit;
-    return !int_liveTray_wrk_own_dbl_arr506_stat_session_x[3]?1:loc_liveTray_wrk_x_int_val_flag_isComplete_x?3:2;
+    wrk_own_sessionBuffer[0] = 1;
+    wrk_own_sessionBuffer[2] = mergedMask_bit;
+    return !wrk_own_sessionBuffer[3] ? 1 : isComplete ? 3 : 2;
 }

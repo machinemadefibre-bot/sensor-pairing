@@ -23,133 +23,133 @@ facade = r'''
 @FILTERS@;
 @POINT@
 @REJECTED@
-static unsigned int_proofScan_call_generate_choice_x_x_uint_x(void){unsigned loc_proofScan_call_x_uint_val_res_choice_x; __CPROVER_havoc_object(&loc_proofScan_call_x_uint_val_res_choice_x); return loc_proofScan_call_x_uint_val_res_choice_x;}
-static int int_vision_wrk_x_int_val_err_fatalError_x,int_vision_wrk_x_int_val_flag_isCalibrated_x,int_vision_wrk_x_int_val_stat_issue_x,int_vision_wrk_x_int_val_flag_isAmbiguous_x;
-static int int_proofScan_call_x_int_val_cnt_step_elem,int_proofScan_call_x_int_val_dim_side_px,int_proofScan_call_x_int_val_idx_tile_elem,int_proofScan_call_x_int_val_cnt_pass_elem,int_proofScan_call_x_int_val_cnt_sharpenPass_elem,int_proofScan_call_x_int_val_cnt_frame_frm;
-static int int_proofScan_call_x_int_val_flag_isCalibrated_x,int_proofScan_call_x_int_val_flag_isCloseUp_x,int_proofScan_call_x_int_val_idx_lastScale_elem,int_proofScan_call_x_int_val_flag_hasFailed_x;
-static unsigned int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px=400,int_vision_wrk_x_uint_val_cnt_loadedRow_row=400,int_vision_wrk_x_uint_val_mask_cornerPresence_bit;
-static unsigned int_proofScan_call_x_uint_val_idx_fullScale_elem;
-static char int_vision_wrk_own_char_arr8897_stat_payload_byte[QUIRC_MAX_PAYLOAD+1];
-static uint8_t int_proofScan_call_x_u8_val_stat_sourcePixel_px,*int_vision_wrk_own_u8_ptr_stat_grayscaleImage_px=&int_proofScan_call_x_u8_val_stat_sourcePixel_px,*int_vision_wrk_own_u8_ptr_stat_work_px=&int_proofScan_call_x_u8_val_stat_sourcePixel_px;
-static struct quirc int_proofScan_call_x_recQuirc_val_stat_decoder_x,*int_vision_wrk_own_recQuirc_ptr_stat_decoder_x=&int_proofScan_call_x_recQuirc_val_stat_decoder_x;
-static int int_tray_wrk_x_int_val_version_protocol_x,int_tray_wrk_x_int_val_flag_isCloseUp_x;
-static char int_tray_wrk_own_char_arr8897_identity_door_byte[QUIRC_MAX_PAYLOAD+1];
-static double int_motion_wrk_own_dbl_arr90_stat_projection_x[90];
-static int int_tray_wrk_x_int_val_cnt_faceSlot_elem;
-uint8_t *quirc_begin(struct quirc *prm_proofScan_call_bor_recQuirc_ptr_io_decoder_x,int *prm_proofScan_call_bor_int_ptr_out_width_px,int *prm_proofScan_call_bor_int_ptr_out_height_px){return &int_proofScan_call_x_u8_val_stat_sourcePixel_px;}
-static void int_vision_wrk_extract_region_x_x_void_x(uint8_t *prm_proofScan_call_bor_u8_ptr_io_buffer_px,unsigned prm_proofScan_call_x_uint_val_off_horizontalCoordinate_px,unsigned prm_proofScan_call_x_uint_val_off_verticalCoordinate_px,double prm_proofScan_call_x_dbl_val_ratio_scale_x){int_proofScan_call_x_int_val_cnt_frame_frm++;}
-static void int_vision_wrk_denoise_image_x_x_void_x(uint8_t *prm_proofScan_call_bor_u8_ptr_io_buffer_px){}
-static void int_candidate_wrk_clear_state_x_x_void_x(void){}
-static void int_assist_wrk_clear_state_x_x_void_x(void){}
-static void int_candidate_wrk_scan_polarity_x_x_void_x(void){}
-static void int_motion_wrk_search_region_x_x_void_x(void){}
-static void int_tray_wrk_search_neighbor_x_x_void_x(void){}
-static void int_candidate_wrk_detect_code_x_x_void_x(int prm_proofScan_call_x_int_val_in_mode_x){}
-static void int_candidate_wrk_restore_region_x_x_void_x(double prm_proofScan_call_x_dbl_val_dim_halfWidth_mm,double prm_proofScan_call_x_dbl_val_dim_halfHeight_mm){}
-static void int_hybrid_wrk_invert_image_x_x_void_x(void){}
-static void int_assist_wrk_begin_pass_x_x_void_x(int prm_proofScan_call_x_int_val_idx_slot_elem,double prm_proofScan_call_x_dbl_val_in_horizontalCenter_mm,double prm_proofScan_call_x_dbl_val_in_verticalCenter_mm,double prm_proofScan_call_x_dbl_val_dim_halfWidth_mm,double prm_proofScan_call_x_dbl_val_dim_halfHeight_mm){}
-static int int_tray_wrk_calibrate_tray_x_x_int_x(void){return int_vision_wrk_x_uint_val_mask_cornerPresence_bit==15 ? int_proofScan_call_x_int_val_flag_isCalibrated_x : -1;}
-static uint8_t *int_vision_wrk_prepare_imageBuffer_x_bor_u8Ptr_px(int prm_proofScan_call_x_int_val_dim_width_px,int prm_proofScan_call_x_int_val_dim_height_px,int prm_proofScan_call_x_int_val_in_mode_x) {
-    int_proofScan_call_x_int_val_flag_hasFailed_x=int_proofScan_call_generate_choice_x_x_uint_x()==0;
-    return int_proofScan_call_x_int_val_flag_hasFailed_x?NULL:&int_proofScan_call_x_u8_val_stat_sourcePixel_px;
+static unsigned proofScan_generate_choice(void){unsigned choice; __CPROVER_havoc_object(&choice); return choice;}
+static int vision_wrk_fatalError,vision_wrk_isCalibrated,vision_wrk_cornerIssue,vision_wrk_ambiguityStatus;
+static int proofScan_stepCount_elem,proofScan_side_px,proofScan_tileIndex_elem,proofScan_passCount_elem,proofScan_sharpenPassCount_elem,proofScan_frameCount_frm;
+static int proofScan_isCalibrated,proofScan_isCloseUp,proofScan_lastScaleIndex_elem,proofScan_hasFailed;
+static unsigned vision_wrk_width_px,vision_wrk_height_px=400,vision_wrk_loadedRowCount_row=400,vision_wrk_cornerPresenceMask_bit;
+static unsigned proofScan_fullScaleIndex_elem;
+static char vision_wrk_own_payload_byte[QUIRC_MAX_PAYLOAD+1];
+static uint8_t proofScan_sourcePixel_px,*vision_wrk_own_grayscaleImage_px=&proofScan_sourcePixel_px,*vision_wrk_own_workBuffer_px=&proofScan_sourcePixel_px;
+static struct quirc proofScan_decoder,*vision_wrk_own_decoder=&proofScan_decoder;
+static int tray_wrk_protocolVersion,tray_wrk_isCloseUp;
+static char tray_wrk_own_doorIdentifier_byte[QUIRC_MAX_PAYLOAD+1];
+static double motion_wrk_own_projection[90];
+static int tray_wrk_faceSlotCount_elem;
+uint8_t *quirc_begin(struct quirc *bor_decoder,int *bor_width_px,int *bor_height_px){return &proofScan_sourcePixel_px;}
+static void vision_wrk_extract_region(uint8_t *bor_buffer_px,unsigned horizontalCoordinate_px,unsigned verticalCoordinate_px,double scale){proofScan_frameCount_frm++;}
+static void vision_wrk_denoise_image(uint8_t *bor_buffer_px){}
+static void candidate_wrk_clear_state(void){}
+static void assist_wrk_clear_state(void){}
+static void candidate_wrk_scan_polarity(void){}
+static void motion_wrk_search_region(void){}
+static void tray_wrk_search_neighbor(void){}
+static void candidate_wrk_detect_code(int mode){}
+static void candidate_wrk_restore_region(double halfWidth_mm,double halfHeight_mm){}
+static void hybrid_wrk_invert_image(void){}
+static void assist_wrk_start_pass(int slotIndex_elem,double horizontalCenter_mm,double verticalCenter_mm,double halfWidth_mm,double halfHeight_mm){}
+static int tray_wrk_calibrate_tray(void){return vision_wrk_cornerPresenceMask_bit==15 ? proofScan_isCalibrated : -1;}
+static uint8_t *vision_wrk_prepare_imageBuffer_bor_px(int width_px,int height_px,int mode) {
+    proofScan_hasFailed=proofScan_generate_choice()==0;
+    return proofScan_hasFailed?NULL:&proofScan_sourcePixel_px;
 }
-static void int_vision_wrk_scan_marker_x_x_void_x(uint8_t *prm_proofScan_call_bor_u8_ptr_io_buffer_px,enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_proofScan_call_x_enumFilter_val_in_filter_x,unsigned prm_proofScan_call_x_uint_val_off_horizontalCoordinate_px,unsigned prm_proofScan_call_x_uint_val_off_verticalCoordinate_px,double prm_proofScan_call_x_dbl_val_ratio_scale_x) {
-    static const int loc_proofScan_call_own_int_arr18C_in_side_px[]={4096,4096,4096,4096,1750,2160,2160,1920,960,1280,1536,1536,2560,2560,1800,1800,1800,1800};
-    static const int loc_proofScan_call_own_int_arr18C_in_filter_x[]={file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_unbiased_x,
-        file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_unbiased_x,file_pixel_any_x_int_val_cnst_filtered_x,file_pixel_any_x_int_val_cnst_lowContrast_x,file_pixel_any_x_int_val_cnst_filtered_x,file_pixel_any_x_int_val_cnst_filtered_x,file_pixel_any_x_int_val_cnst_filtered_x,file_pixel_any_x_int_val_cnst_filtered_x};
+static void vision_wrk_scan_marker(uint8_t *bor_buffer_px,enum pixel_filter filter,unsigned horizontalCoordinate_px,unsigned verticalCoordinate_px,double scale) {
+    static const int own_side_px[]={4096,4096,4096,4096,1750,2160,2160,1920,960,1280,1536,1536,2560,2560,1800,1800,1800,1800};
+    static const int own_filter[]={pixel_original,pixel_original,pixel_original,pixel_original,pixel_original,pixel_localThreshold,pixel_unbiased,
+        pixel_original,pixel_original,pixel_original,pixel_localThreshold,pixel_unbiased,pixel_filtered,pixel_lowContrast,pixel_filtered,pixel_filtered,pixel_filtered,pixel_filtered};
     /* Repeated native-resolution searches can be skipped.
        Too few markers can trigger double-resolution retries. */
-    static const int loc_proofScan_call_own_int_arr9C_in_reducedPass_elem[]={4,5,6,12,13,14,15,16,17};
-    assert(!int_vision_wrk_x_int_val_err_fatalError_x);
-    if (int_vision_wrk_x_uint_val_dim_width_px==300 && int_proofScan_call_x_int_val_cnt_step_elem==9) {
-        assert(prm_proofScan_call_x_enumFilter_val_in_filter_x==file_pixel_any_x_int_val_cnst_local_x && prm_proofScan_call_x_dbl_val_ratio_scale_x==0.5 && __builtin_popcount(int_vision_wrk_x_uint_val_mask_cornerPresence_bit)<3);
+    static const int own_reducedPass_elem[]={4,5,6,12,13,14,15,16,17};
+    assert(!vision_wrk_fatalError);
+    if (vision_wrk_width_px==300 && proofScan_stepCount_elem==9) {
+        assert(filter==pixel_localThreshold && scale==0.5 && __builtin_popcount(vision_wrk_cornerPresenceMask_bit)<3);
     } else {
-        assert(int_proofScan_call_x_int_val_cnt_step_elem>=0 && int_proofScan_call_x_int_val_cnt_step_elem<(int_vision_wrk_x_uint_val_dim_width_px==300?9:18));
-        int loc_proofScan_call_x_int_val_idx_pass_elem=int_vision_wrk_x_uint_val_dim_width_px==300?loc_proofScan_call_own_int_arr9C_in_reducedPass_elem[int_proofScan_call_x_int_val_cnt_step_elem]:int_proofScan_call_x_int_val_cnt_step_elem;
-        assert(int_proofScan_call_x_int_val_dim_side_px==loc_proofScan_call_own_int_arr18C_in_side_px[loc_proofScan_call_x_int_val_idx_pass_elem] && prm_proofScan_call_x_enumFilter_val_in_filter_x==loc_proofScan_call_own_int_arr18C_in_filter_x[loc_proofScan_call_x_int_val_idx_pass_elem]);
-        assert(int_proofScan_call_x_int_val_idx_tile_elem==(loc_proofScan_call_x_int_val_idx_pass_elem<4?loc_proofScan_call_x_int_val_idx_pass_elem:loc_proofScan_call_x_int_val_idx_pass_elem<14?-1:loc_proofScan_call_x_int_val_idx_pass_elem-14));
+        assert(proofScan_stepCount_elem>=0 && proofScan_stepCount_elem<(vision_wrk_width_px==300?9:18));
+        int passIndex_elem=vision_wrk_width_px==300?own_reducedPass_elem[proofScan_stepCount_elem]:proofScan_stepCount_elem;
+        assert(proofScan_side_px==own_side_px[passIndex_elem] && filter==own_filter[passIndex_elem]);
+        assert(proofScan_tileIndex_elem==(passIndex_elem<4?passIndex_elem:passIndex_elem<14?-1:passIndex_elem-14));
     }
-    int_vision_wrk_x_uint_val_mask_cornerPresence_bit|=int_proofScan_call_generate_choice_x_x_uint_x()&15;
-    if(int_proofScan_call_generate_choice_x_x_uint_x()==1) int_vision_wrk_x_int_val_err_fatalError_x=-2;
-    int_proofScan_call_x_int_val_cnt_step_elem++;
+    vision_wrk_cornerPresenceMask_bit|=proofScan_generate_choice()&15;
+    if(proofScan_generate_choice()==1) vision_wrk_fatalError=-2;
+    proofScan_stepCount_elem++;
 }
-static void int_vision_wrk_find_marker_x_x_void_x(enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_vision_wrk_x_enumFilter_val_in_attempt_x,int prm_vision_wrk_x_int_val_dim_maximumSide_px,int prm_vision_wrk_x_int_val_in_split_x) {
-    int_proofScan_call_x_int_val_dim_side_px=prm_vision_wrk_x_int_val_dim_maximumSide_px; int_proofScan_call_x_int_val_idx_tile_elem=prm_vision_wrk_x_int_val_in_split_x;
-    unsigned loc_vision_wrk_x_uint_val_stat_horizontalOrigin_px=0,loc_vision_wrk_x_uint_val_stat_verticalOrigin_px=0; double loc_vision_wrk_x_dbl_val_stat_scale_x=1;
-    uint8_t *loc_vision_wrk_bor_u8_ptr_stat_buffer_px=int_proofScan_call_generate_choice_x_x_uint_x()?&int_proofScan_call_x_u8_val_stat_sourcePixel_px:NULL;
+static void vision_wrk_find_marker(enum pixel_filter attempt,int maximumSide_px,int split) {
+    proofScan_side_px=maximumSide_px; proofScan_tileIndex_elem=split;
+    unsigned horizontalOrigin_px=0,verticalOrigin_px=0; double scale=1;
+    uint8_t *bor_buffer_px=proofScan_generate_choice()?&proofScan_sourcePixel_px:NULL;
 @FIND@
 }
 @LOCATE@
-static void int_vision_wrk_read_area_x_x_void_x(file_recovery_any_x_recRejectedGridList_val_als_rejectedGridList_x *prm_proofScan_call_bor_rejectedGridList_ptr_io_failureList_x, uint8_t *prm_proofScan_call_bor_u8_ptr_io_buffer_px,enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_proofScan_call_x_enumFilter_val_in_filter_x,double prm_proofScan_call_x_dbl_val_ratio_scale_x,double prm_proofScan_call_x_dbl_val_dim_halfWidth_mm,double prm_proofScan_call_x_dbl_val_dim_halfHeight_mm,double prm_proofScan_call_x_dbl_val_off_phase_px,const void *prm_proofScan_call_bor_void_ptrC_in_origin_px){
-    static const int loc_proofScan_call_own_int_arr30C_in_slotFilter_x[]={file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_unbiased_x,file_pixel_any_x_int_val_cnst_local_x,file_hybrid_any_x_int_val_cnst_hybrid_x,file_pixel_any_x_int_val_cnst_original_x,file_hybrid_any_x_int_val_cnst_hybrid_x,
-        file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_unbiased_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_unbiased_x,file_pixel_any_x_int_val_cnst_local_x,
-        file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,
-        file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_local_x,file_pixel_any_x_int_val_cnst_original_x,file_pixel_any_x_int_val_cnst_original_x};
-    assert(!int_vision_wrk_x_int_val_flag_isAmbiguous_x);
-    if (int_proofScan_call_x_int_val_flag_isCloseUp_x) {
-        int loc_proofScan_call_x_int_val_idx_localPass_elem=2*int_proofScan_call_x_int_val_idx_lastScale_elem+1;
-        assert(int_proofScan_call_x_int_val_cnt_pass_elem<loc_proofScan_call_x_int_val_idx_localPass_elem+5);
-        assert(prm_proofScan_call_x_enumFilter_val_in_filter_x==(int_proofScan_call_x_int_val_cnt_pass_elem==loc_proofScan_call_x_int_val_idx_localPass_elem?file_pixel_any_x_int_val_cnst_local_x:int_proofScan_call_x_int_val_cnt_pass_elem==loc_proofScan_call_x_int_val_idx_localPass_elem+2||int_proofScan_call_x_int_val_cnt_pass_elem==loc_proofScan_call_x_int_val_idx_localPass_elem+4?file_hybrid_any_x_int_val_cnst_hybrid_x:
-               int_proofScan_call_x_int_val_cnt_pass_elem==loc_proofScan_call_x_int_val_idx_localPass_elem+3||(int_proofScan_call_x_int_val_cnt_pass_elem<loc_proofScan_call_x_int_val_idx_localPass_elem && !(int_proofScan_call_x_int_val_cnt_pass_elem%2))?file_pixel_any_x_int_val_cnst_original_x:file_pixel_any_x_int_val_cnst_unbiased_x));
-    } else assert(int_proofScan_call_x_int_val_cnt_pass_elem<30 && prm_proofScan_call_x_enumFilter_val_in_filter_x==loc_proofScan_call_own_int_arr30C_in_slotFilter_x[int_proofScan_call_x_int_val_cnt_pass_elem]);
-    if(int_proofScan_call_generate_choice_x_x_uint_x()==2) int_vision_wrk_x_int_val_flag_isAmbiguous_x=1;
-    int_proofScan_call_x_int_val_cnt_pass_elem++;
+static void vision_wrk_read_area(recovery_rejectedGridList *bor_failureList, uint8_t *bor_buffer_px,enum pixel_filter filter,double scale,double halfWidth_mm,double halfHeight_mm,double phaseOffset_px,const void *bor_origin_px){
+    static const int own_slotFilter[]={pixel_original,pixel_unbiased,pixel_localThreshold,pixel_hybridThreshold,pixel_original,pixel_hybridThreshold,
+        pixel_original,pixel_unbiased,pixel_localThreshold,pixel_original,pixel_unbiased,pixel_localThreshold,
+        pixel_original,pixel_localThreshold,pixel_original,pixel_localThreshold,pixel_original,pixel_localThreshold,
+        pixel_original,pixel_localThreshold,pixel_original,pixel_original,pixel_original,pixel_localThreshold,pixel_original,pixel_original,pixel_original,pixel_localThreshold,pixel_original,pixel_original};
+    assert(!vision_wrk_ambiguityStatus);
+    if (proofScan_isCloseUp) {
+        int localPassIndex_elem=2*proofScan_lastScaleIndex_elem+1;
+        assert(proofScan_passCount_elem<localPassIndex_elem+5);
+        assert(filter==(proofScan_passCount_elem==localPassIndex_elem?pixel_localThreshold:proofScan_passCount_elem==localPassIndex_elem+2||proofScan_passCount_elem==localPassIndex_elem+4?pixel_hybridThreshold:
+               proofScan_passCount_elem==localPassIndex_elem+3||(proofScan_passCount_elem<localPassIndex_elem && !(proofScan_passCount_elem%2))?pixel_original:pixel_unbiased));
+    } else assert(proofScan_passCount_elem<30 && filter==own_slotFilter[proofScan_passCount_elem]);
+    if(proofScan_generate_choice()==2) vision_wrk_ambiguityStatus=1;
+    proofScan_passCount_elem++;
 }
-static void int_vision_wrk_filter_localNeighborhood_x_x_void_x(uint8_t *prm_proofScan_call_bor_u8_ptr_io_buffer_px,int prm_proofScan_call_x_int_val_dim_radius_px,enum tag_pixel_any_x_enumFilter_val_type_filter_x prm_proofScan_call_x_enumFilter_val_in_filter_x){
-    assert(!int_vision_wrk_x_int_val_flag_isAmbiguous_x && int_proofScan_call_x_int_val_cnt_pass_elem==20+4*(int_proofScan_call_x_int_val_cnt_sharpenPass_elem/2)+int_proofScan_call_x_int_val_cnt_sharpenPass_elem%2 && prm_proofScan_call_x_int_val_dim_radius_px==(int_proofScan_call_x_int_val_cnt_sharpenPass_elem%2?7:5) && prm_proofScan_call_x_enumFilter_val_in_filter_x==file_pixel_any_x_int_val_cnst_sharpen_x);
-    int_proofScan_call_x_int_val_cnt_sharpenPass_elem++;
+static void vision_wrk_filter_localNeighborhood(uint8_t *bor_buffer_px,int radius_px,enum pixel_filter filter){
+    assert(!vision_wrk_ambiguityStatus && proofScan_passCount_elem==20+4*(proofScan_sharpenPassCount_elem/2)+proofScan_sharpenPassCount_elem%2 && radius_px==(proofScan_sharpenPassCount_elem%2?7:5) && filter==pixel_sharpen);
+    proofScan_sharpenPassCount_elem++;
 }
-static void int_proofScan_call_validate_slotSchedule_x_x_void_x(void){
+static void proofScan_validate_slotSchedule(void){
 @SLOT1@
-            assert(loc_vision_wrk_x_size_val_idx_pitchIndex_elem<3 && int_proofScan_call_x_int_val_cnt_pass_elem==(loc_vision_wrk_x_size_val_idx_pitchIndex_elem?loc_vision_wrk_x_size_val_idx_pitchIndex_elem==1?12:18:0));
-            assert(int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[loc_vision_wrk_x_size_val_idx_pitchIndex_elem]==(loc_vision_wrk_x_size_val_idx_pitchIndex_elem==0?8.:loc_vision_wrk_x_size_val_idx_pitchIndex_elem==1?16.:12.));
-            double loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm=int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[loc_vision_wrk_x_size_val_idx_pitchIndex_elem];
-            double loc_vision_wrk_x_dbl_val_stat_halfWidth_mm=1,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm=1;
-            uint8_t *loc_vision_wrk_bor_u8_ptr_out_destination_px=&int_proofScan_call_x_u8_val_stat_sourcePixel_px;
-            for (int loc_regionOfInterest_wrk_x_int_val_mode_detail_x=0; loc_regionOfInterest_wrk_x_int_val_mode_detail_x<3 && !int_vision_wrk_x_int_val_flag_isAmbiguous_x; loc_regionOfInterest_wrk_x_int_val_mode_detail_x++) {
-                double loc_regionOfInterest_wrk_x_dbl_val_off_phase_px=loc_regionOfInterest_wrk_x_int_val_mode_detail_x==2 ? .5 : 0;
+            assert(pitchIndex_elem<3 && proofScan_passCount_elem==(pitchIndex_elem?pitchIndex_elem==1?12:18:0));
+            assert(vision_wrk_own_samplingPitch_pxPerMm[pitchIndex_elem]==(pitchIndex_elem==0?8.:pitchIndex_elem==1?16.:12.));
+            double samplingDensity_pxPerMm=vision_wrk_own_samplingPitch_pxPerMm[pitchIndex_elem];
+            double halfWidth_mm=1,halfHeight_mm=1;
+            uint8_t *bor_destination_px=&proofScan_sourcePixel_px;
+            for (int detail=0; detail<3 && !vision_wrk_ambiguityStatus; detail++) {
+                double phaseOffset_px=detail==2 ? .5 : 0;
 @SLOT2@
 }
-static void int_vision_wrk_start_area_x_x_void_x(void){int_vision_wrk_x_int_val_flag_isAmbiguous_x=0;}
+static void vision_wrk_start_area(void){vision_wrk_ambiguityStatus=0;}
 @SINGLE@
-static void int_proofScan_call_validate_singleSchedule_x_x_void_x(unsigned prm_proofScan_call_x_uint_val_idx_fullScale_elem) {
-    int_proofScan_call_x_uint_val_idx_fullScale_elem=prm_proofScan_call_x_uint_val_idx_fullScale_elem;
-    int_proofScan_call_x_int_val_flag_isCloseUp_x=1; int_proofScan_call_x_int_val_cnt_pass_elem=int_vision_wrk_x_int_val_flag_isAmbiguous_x=0;
-    int_proofScan_call_x_int_val_idx_lastScale_elem=prm_proofScan_call_x_uint_val_idx_fullScale_elem<3?prm_proofScan_call_x_uint_val_idx_fullScale_elem:2;
-    const char *loc_proofScan_call_bor_char_ptrC_res_payload_byte=single();
-    assert(loc_proofScan_call_bor_char_ptrC_res_payload_byte==(int_proofScan_call_x_int_val_flag_hasFailed_x?NULL:int_vision_wrk_own_char_arr8897_stat_payload_byte));
-    if(loc_proofScan_call_bor_char_ptrC_res_payload_byte&&!int_vision_wrk_x_int_val_flag_isAmbiguous_x)assert(int_proofScan_call_x_int_val_cnt_pass_elem==2*int_proofScan_call_x_int_val_idx_lastScale_elem+6);
+static void proofScan_validate_singleSchedule(unsigned fullScaleIndex_elem) {
+    proofScan_fullScaleIndex_elem=fullScaleIndex_elem;
+    proofScan_isCloseUp=1; proofScan_passCount_elem=vision_wrk_ambiguityStatus=0;
+    proofScan_lastScaleIndex_elem=fullScaleIndex_elem<3?fullScaleIndex_elem:2;
+    const char *bor_payload_byte=vision_wrk_read_singleCode_bor_byte();
+    assert(bor_payload_byte==(proofScan_hasFailed?NULL:vision_wrk_own_payload_byte));
+    if(bor_payload_byte&&!vision_wrk_ambiguityStatus)assert(proofScan_passCount_elem==2*proofScan_lastScaleIndex_elem+6);
 }
-void ext_proofScan_call_validate_schedule_x_x_void_x(_Bool prm_proofScan_call_x_bool_val_flag_isLarge_x,_Bool prm_proofScan_call_x_bool_val_flag_isValid_x,_Bool prm_proofScan_call_x_bool_val_flag_isReady_x,unsigned prm_proofScan_call_x_uint_val_idx_fullScale_elem) {
-    __CPROVER_assume(prm_proofScan_call_x_uint_val_idx_fullScale_elem<=3);
-    int_vision_wrk_x_uint_val_dim_width_px=prm_proofScan_call_x_bool_val_flag_isLarge_x?3000:300;
-    int_proofScan_call_x_int_val_flag_isCalibrated_x=prm_proofScan_call_x_bool_val_flag_isValid_x;
-    if(!prm_proofScan_call_x_bool_val_flag_isReady_x)int_vision_wrk_x_uint_val_cnt_loadedRow_row=0;
-    int loc_proofScan_call_x_int_val_stat_location_x=locate();
-    if(!prm_proofScan_call_x_bool_val_flag_isReady_x){assert(loc_proofScan_call_x_int_val_stat_location_x==-3);assert(!int_proofScan_call_x_int_val_cnt_step_elem);assert(single()==NULL);return;}
-    assert(int_vision_wrk_own_recQuirc_ptr_stat_decoder_x->finder_span==0);
-    if(!int_vision_wrk_x_int_val_err_fatalError_x && !int_proofScan_call_x_int_val_flag_hasFailed_x) {
-        assert(prm_proofScan_call_x_bool_val_flag_isLarge_x?int_proofScan_call_x_int_val_cnt_step_elem==18:int_proofScan_call_x_int_val_cnt_step_elem==9||int_proofScan_call_x_int_val_cnt_step_elem==10);
-        assert(int_proofScan_call_x_int_val_cnt_frame_frm==int_proofScan_call_x_int_val_cnt_step_elem-(prm_proofScan_call_x_bool_val_flag_isLarge_x?3:2));
+void proofScan_validate_schedule(_Bool isLarge,_Bool isValid,_Bool isReady,unsigned fullScaleIndex_elem) {
+    __CPROVER_assume(fullScaleIndex_elem<=3);
+    vision_wrk_width_px=isLarge?3000:300;
+    proofScan_isCalibrated=isValid;
+    if(!isReady)vision_wrk_loadedRowCount_row=0;
+    int location=vision_wrk_locate_marker();
+    if(!isReady){assert(location==-3);assert(!proofScan_stepCount_elem);assert(vision_wrk_read_singleCode_bor_byte()==NULL);return;}
+    assert(vision_wrk_own_decoder->finderSpan_module==0);
+    if(!vision_wrk_fatalError && !proofScan_hasFailed) {
+        assert(isLarge?proofScan_stepCount_elem==18:proofScan_stepCount_elem==9||proofScan_stepCount_elem==10);
+        assert(proofScan_frameCount_frm==proofScan_stepCount_elem-(isLarge?3:2));
     }
-    if(int_vision_wrk_x_int_val_err_fatalError_x)assert(loc_proofScan_call_x_int_val_stat_location_x==int_vision_wrk_x_int_val_err_fatalError_x);
-    if(!int_vision_wrk_x_int_val_err_fatalError_x && !int_proofScan_call_x_int_val_flag_hasFailed_x && int_vision_wrk_x_uint_val_mask_cornerPresence_bit<15)assert(loc_proofScan_call_x_int_val_stat_location_x==-1);
-    if(int_proofScan_call_x_int_val_flag_hasFailed_x)assert(loc_proofScan_call_x_int_val_stat_location_x==-3);
-    assert((loc_proofScan_call_x_int_val_stat_location_x==1)==(!int_vision_wrk_x_int_val_err_fatalError_x && !int_proofScan_call_x_int_val_flag_hasFailed_x && int_vision_wrk_x_uint_val_mask_cornerPresence_bit==15 && int_proofScan_call_x_int_val_flag_isCalibrated_x));
-    int_proofScan_call_validate_slotSchedule_x_x_void_x();
-    if(!int_vision_wrk_x_int_val_flag_isAmbiguous_x)assert(int_proofScan_call_x_int_val_cnt_pass_elem==30 && int_proofScan_call_x_int_val_cnt_sharpenPass_elem==6);
-    int_proofScan_call_validate_singleSchedule_x_x_void_x(prm_proofScan_call_x_uint_val_idx_fullScale_elem);
+    if(vision_wrk_fatalError)assert(location==vision_wrk_fatalError);
+    if(!vision_wrk_fatalError && !proofScan_hasFailed && vision_wrk_cornerPresenceMask_bit<15)assert(location==-1);
+    if(proofScan_hasFailed)assert(location==-3);
+    assert((location==1)==(!vision_wrk_fatalError && !proofScan_hasFailed && vision_wrk_cornerPresenceMask_bit==15 && proofScan_isCalibrated));
+    proofScan_validate_slotSchedule();
+    if(!vision_wrk_ambiguityStatus)assert(proofScan_passCount_elem==30 && proofScan_sharpenPassCount_elem==6);
+    proofScan_validate_singleSchedule(fullScaleIndex_elem);
 }
 '''
 pieces = dict(
-    POINT=part('typedef struct { double fld_vision_wrk_x_dbl_val_stat_horizontalCoordinate_x', '\n'),
-    REJECTED=part('typedef struct {\n    unsigned fld_recovery_wrk_x_uint_val_cnt_rejectedGrid_elem;', '\n\n', (home/'engine/recover.h').read_text(encoding='utf8')),
-    FILTERS=part('enum tag_pixel_any_x_enumFilter_val_type_filter_x {',';',(home/'engine/pixels.h').read_text(encoding='utf8')),
-    FIND=part('    if (!loc_vision_wrk_bor_u8_ptr_stat_buffer_px) {int_vision_wrk_x_int_val_err_fatalError_x=-3;return;}'),
-    LOCATE=part('int locate_step(')+'\n}\n'+part('int locate(void)')+'\n}',
-    SINGLE=part('int single_step(','int multiple(void)').replace('fmax(1,fmax(int_vision_wrk_x_uint_val_dim_width_px,int_vision_wrk_x_uint_val_dim_height_px)/loc_vision_wrk_own_int_arr3C_stat_sideList_x[prm_vision_wrk_x_uint_val_idx_passIndex_elem])','(prm_vision_wrk_x_uint_val_idx_passIndex_elem==int_proofScan_call_x_uint_val_idx_fullScale_elem?1:2)'),
-    SLOT1=part('const double int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm[]=',';')+';\n'+part('    for (size_t loc_vision_wrk_x_size_val_idx_pitchIndex_elem=0;loc_vision_wrk_x_size_val_idx_pitchIndex_elem<sizeof int_vision_wrk_own_dbl_arr3C_rate_samplingPitch_pxPerMm','        double loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm=fmin'),
-    SLOT2=part('                if (!loc_regionOfInterest_wrk_x_int_val_mode_detail_x || !*int_vision_wrk_own_char_arr8897_stat_payload_byte)', '\n    }\n    int_candidate_wrk_restore_region_x_x_void_x(loc_vision_wrk_x_dbl_val_stat_halfWidth_mm,loc_vision_wrk_x_dbl_val_stat_halfHeight_mm);').replace('lround(loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm*loc_vision_wrk_x_int_val_idx_secondIndex_elem/5)','(loc_vision_wrk_x_dbl_val_rate_samplingDensity_pxPerMm*loc_vision_wrk_x_int_val_idx_secondIndex_elem/5+0.5)'))
+    POINT=part('typedef struct { double horizontalCoordinate', '\n'),
+    REJECTED=part('typedef struct {\n    unsigned rejectedGridCount_elem;', '\n\n', (home/'engine/recover.h').read_text(encoding='utf8')),
+    FILTERS=part('enum pixel_filter {',';',(home/'engine/pixels.h').read_text(encoding='utf8')),
+    FIND=part('    if (!bor_buffer_px) {vision_wrk_fatalError=-3;return;}'),
+    LOCATE=part('int vision_wrk_process_markerPass(')+'\n}\n'+part('int vision_wrk_locate_marker(void)')+'\n}',
+    SINGLE=part('int vision_wrk_process_singleCodePass(','int vision_wrk_get_ambiguityStatus(void)').replace('fmax(1,fmax(vision_wrk_width_px,vision_wrk_height_px)/own_sideList[passIndex_elem])','(passIndex_elem==proofScan_fullScaleIndex_elem?1:2)'),
+    SLOT1=part('const double vision_wrk_own_samplingPitch_pxPerMm[] =',';')+';\n'+part('    for (size_t pitchIndex_elem=0;pitchIndex_elem<sizeof vision_wrk_own_samplingPitch_pxPerMm','        double samplingDensity_pxPerMm=fmin'),
+    SLOT2=part('                if (!detail || !*vision_wrk_own_payload_byte)', '\n    }\n    candidate_wrk_restore_region(halfWidth_mm,halfHeight_mm);').replace('lround(samplingDensity_pxPerMm*secondIndex_elem/5)','(samplingDensity_pxPerMm*secondIndex_elem/5+0.5)'))
 for key,value in pieces.items():
     facade=facade.replace('@'+key+'@',value)
 (out/'scan.c').write_text(facade,encoding='utf8')
@@ -162,7 +162,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # Reachability runs only after the assertions and loop bounds have been
     # proved. Avoid duplicating those assertions as path constraints.
     for name,opts in [('proof','--unwinding-assertions --bounds-check --pointer-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check --trace'),('reach','--cover location --slice-formula --cover-failed-assertions')]:
-        cmd='cbmc --32 scan.c --function '+'ext_proofScan_call_validate_schedule_x_x_void_x'+' --unwind 19 --drop-unused-functions '+opts
+        cmd='cbmc --32 scan.c --function '+'proofScan_validate_schedule'+' --unwind 19 --drop-unused-functions '+opts
         (work/'verify.cmd').write_text('@echo off\ncall "'+vc+'" >nul\n'+cmd+'\n',encoding='ascii')
         log=out/('scan-'+name+'.txt')
         with log.open('wb') as output:

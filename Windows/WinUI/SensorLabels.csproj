@@ -21,7 +21,7 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
-    <Version>2.1.5</Version>
+    <Version>2.1.6</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>KevinHo</Authors>
     <Company>KevinHo</Company>

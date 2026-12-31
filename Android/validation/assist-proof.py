@@ -6,16 +6,16 @@ src=Path(sys.argv[1])/'engine'
 out=Path(sys.argv[2]).resolve()
 out.mkdir(exist_ok=True)
 names = {
-    "interpolation":"idx_interpolation_px", "luminance":"in_luminance_x", "extent":"len_extent_px",
-    "column":"idx_column_px", "block":"idx_block_blk", "tap":"idx_tap_px", "start":"off_start_px",
-    "base":"off_base_px", "span":"len_span_px", "scale":"ratio_scale_x", "sample":"idx_sample_px",
-    "request":"idx_requestedSlot_elem", "openSlot":"idx_openSlot_elem", "samePass":"flag_isSamePass_x",
-    "sameCode":"flag_isSameCode_x", "samePosition":"flag_isSamePosition_x", "prior":"flag_hasPrior_x",
-    "disagree":"flag_hasConflict_x", "actual":"res_admission_x", "position":"idx_position_blk",
-    "pitch":"cnt_blockColumn_blk", "outSize":"len_output_px"
+    "interpolation":"interpolation_px", "luminance":"luminance", "extent":"extent_px",
+    "column":"column_px", "block":"blockIndex_blk", "tap":"tap_px", "start":"startOffset_px",
+    "base":"baseOffset_px", "span":"span_px", "scale":"scale", "sample":"sample_px",
+    "request":"requestedSlotIndex_elem", "openSlot":"openSlotIndex_elem", "samePass":"isSamePass",
+    "sameCode":"isSameCode", "samePosition":"isSamePosition", "prior":"hasPrior",
+    "disagree":"hasConflict", "actual":"admission", "position":"positionIndex_blk",
+    "pitch":"blockColumnCount_blk", "outSize":"output_px"
 }
 def rename(data):
- return re.sub(r'\$(\w+)',lambda m:'loc_proofAssist_call_x_int_val_'+names[m[1]], data)
+ return re.sub(r'\$(\w+)',lambda m:names[m[1]], data)
 def anyint(name):
  return 'int $'+name+'; __CPROVER_havoc_object(&$'+name+');'
 def assertion(condition,label):
@@ -23,19 +23,19 @@ def assertion(condition,label):
 def assume(condition):
  return '__CPROVER_assume('+condition+');'
 hybrid=(src/'hybrid.h').read_text('utf8')
-for fragment in ['(int_vision_wrk_x_int_val_dim_decoderWidth_px+7)/8','*8+8>int_vision_wrk_x_int_val_dim_decoderWidth_px?int_vision_wrk_x_int_val_dim_decoderWidth_px-8:', '>=loc_hybrid_wrk_x_int_val_cnt_column_elem?loc_hybrid_wrk_x_int_val_cnt_column_elem-5:', '<=24']:
+for fragment in ['(vision_wrk_decoderWidth_px+7)/8','*8+8>vision_wrk_decoderWidth_px?vision_wrk_decoderWidth_px-8:', '>=columnCount_elem?columnCount_elem-5:', '<=24']:
  assert fragment in hybrid
 assist=(src/'assist.h').read_text('utf8')
-assert 'if (int_assist_wrk_x_int_val_idx_slot_elem==-2 || prm_assist_wrk_x_int_val_idx_slot_elem!=int_assist_wrk_x_int_val_idx_slot_elem) return NULL;' in assist
+assert 'if (assist_wrk_slotIndex_elem==-2 || slotIndex_elem!=assist_wrk_slotIndex_elem) return NULL;' in assist
 binding=(src/'binding.c').read_text('utf8')
-distinct=binding[binding.index('int ext_binding_call_is_distinctObservation_x_x_int_x('):binding.index('unsigned ext_binding_call_get_cornerBit_x_x_uint_bit(')]
-gate=assist[assist.index('static int '):assist.index('static file_vision_any_x_recPoint_val_als_point_x ')]
-gate+=assist[assist.index('static void '):assist.index('static void int_assist_wrk_begin_pass_x_x_void_x')]
-gate+='static int int_proofAssist_call_validate_admission_x_x_int_x(int prm_assist_wrk_x_int_val_idx_slot_elem) {\n'
-start=assist.index('    if (int_assist_wrk_x_int_val_idx_slot_elem==-2',assist.index('const char *retry_region('))
-end=assist.index('    const char *loc_assist_wrk_bor_char_ptrC_res_payload_byte=',start)
+distinct=binding[binding.index('int binding_is_distinctObservation('):binding.index('unsigned binding_get_cornerBit_bit(')]
+gate=assist[assist.index('static int '):assist.index('static vision_point ')]
+gate+=assist[assist.index('static void '):assist.index('static void assist_wrk_start_pass')]
+gate+='static int proofAssist_validate_admission(int slotIndex_elem) {\n'
+start=assist.index('    if (assist_wrk_slotIndex_elem==-2',assist.index('const char *assist_wrk_retry_region_bor_byte('))
+end=assist.index('    const char *bor_payload_byte=',start)
 entry=assist[start:end]
-if 'return NULL;' not in entry or 'int_assist_wrk_clear_state_x_x_void_x();' not in entry:
+if 'return NULL;' not in entry or 'assist_wrk_clear_state();' not in entry:
  raise ValueError('retry entry extraction is incomplete')
 gate+=entry.replace('return NULL;', 'return 0;')
 gate+='    return 1;\n}\n'
@@ -63,12 +63,12 @@ for mag in range(1,9):
  main+=assertion(f'$scale!={mag} || ($interpolation/{mag}+1<$span && $base+$interpolation/{mag}+1<$base+$span)',f'assist interpolation pair at integer magnification {mag}')+'\n'
 
 main+=assume('$openSlot>=-2 && $openSlot<=12')+'\n'
-main+='int_assist_wrk_x_int_val_idx_slot_elem=$openSlot;\n'
-main+='int $actual=int_proofAssist_call_validate_admission_x_x_int_x($request);\n'
+main+='assist_wrk_slotIndex_elem=$openSlot;\n'
+main+='int $actual=proofAssist_validate_admission($request);\n'
 main+=assertion('$actual==($openSlot!=-2 && $request==$openSlot)','only matching pending slot enters')+'\n'
-main+=assertion('int_assist_wrk_x_int_val_idx_slot_elem==($actual?-2:$openSlot)','consume only on authorized entry')+'\n'
-main+=assertion('!int_proofAssist_call_validate_admission_x_x_int_x($request)','same request cannot enter twice')+'\n'
-main+='int $disagree=ext_binding_call_is_distinctObservation_x_x_int_x($prior,$samePass,$sameCode,$samePosition);\n'
+main+=assertion('assist_wrk_slotIndex_elem==($actual?-2:$openSlot)','consume only on authorized entry')+'\n'
+main+=assertion('!proofAssist_validate_admission($request)','same request cannot enter twice')+'\n'
+main+='int $disagree=binding_is_distinctObservation($prior,$samePass,$sameCode,$samePosition);\n'
 main+=assertion('!$prior || ($sameCode && $samePosition && !$samePass) || $disagree','second physical code must conflict')+'\n'
 main+=assertion('!$disagree || $prior','no conflict with empty history')+'\n'
 main+='return 0;\n}\n'

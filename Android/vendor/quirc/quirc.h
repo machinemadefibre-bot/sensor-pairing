@@ -72,7 +72,7 @@ typedef enum {
 	QUIRC_ERROR_UNKNOWN_DATA_TYPE,
 	QUIRC_ERROR_DATA_OVERFLOW,
 	QUIRC_ERROR_DATA_UNDERFLOW,
-	QUIRC_ERROR_INVALID_DATA
+	quickResponseCode_invalidData
 } quirc_decode_error_t;
 
 /* Return a string error message for an error code. */

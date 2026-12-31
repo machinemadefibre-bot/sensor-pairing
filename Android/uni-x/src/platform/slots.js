@@ -26,10 +26,10 @@ async function startLane(module,workers){
 }
 
 function crop(C,[left,first,right,end]){
-  const width=right-left,stride=C.slot_width()
+  const width=right-left,stride=C.slot_wrk_get_width_px()
   const rows=new Uint8Array(width*(end-first))
   const bytes=new Uint8Array(C.memory.buffer)
-  let pos=C.slot_source()+stride*first+left
+  let pos=C.slot_wrk_get_source_bor_px()+stride*first+left
   for(let i=0;i<rows.length;i+=width,pos+=stride)
     rows.set(bytes.subarray(pos,pos+width),i)
   return {width,left,first,rows}
@@ -53,12 +53,12 @@ export function createSlotPool(module,targets){
   async function forkSlots(module,C,mold,targets,readSlots,verify,report){
     const available=(await Promise.all(lanes)).filter(Boolean)
     if(!available.length)return null
-    const volume=new Float64Array(C.memory.buffer,C.slot_volume(),volumeLength).slice()
-    const matrix=new Float64Array(C.memory.buffer,C.slot_matrix(),9).slice()
+    const volume=new Float64Array(C.memory.buffer,C.volume_wrk_get_slotLayout_bor(),volumeLength).slice()
+    const matrix=new Float64Array(C.memory.buffer,C.slot_wrk_get_projectionMatrix_bor(),9).slice()
     const batch=new Array(targets.length),pending=[],local=[]
     targets.forEach((target,index)=>{
       const r=mold.roi[target.j]
-      const p=C.slot_band(r.x,r.y,r.width,r.height)
+      const p=C.slot_wrk_get_band_bor_px(r.x,r.y,r.width,r.height)
       if(!p){local.push({target,index});return}
       const box=new Uint32Array(C.memory.buffer,p,4).slice()
       pending.push({target,index,box,cost:r.width*r.height})

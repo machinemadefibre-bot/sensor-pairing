@@ -18,5 +18,9 @@ for obj in sorted(d.glob("*.gcno")):
     a+=int(edge['count']>0)
   print(obj.stem,f['file'],a,b)
   total+=b;hit+=a
+# No branch direction is excluded as unreachable. Both metrics use the raw denominator.
 print(hit,total,round(100*hit/total,2))
+print("Observed:",hit,"Proved unreachable: 0 Unknown:",total-hit)
+if '--check' in sys.argv and (not total or 10*hit < 9*total):
+ raise SystemExit("Branch coverage below 90%")
 (d/'directions.json').write_text(json.dumps(results,indent=1),'utf-8')

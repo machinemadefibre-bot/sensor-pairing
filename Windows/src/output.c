@@ -4,231 +4,150 @@
 #include <string.h>
 #include <io.h>
 #include <fcntl.h>
-extern unsigned char *ext_rasterImage_call_compress_pixelBuffer_x_give_uChrPtr_byte(
-    const file_graphics_call_x_recPage_val_als_page_x *, bool, unsigned long *);
-extern bool ext_rasterImage_call_write_rasterImage_x_x_bool_x(FILE *,const file_job_call_x_recJob_val_als_job_x *,size_t);
+extern unsigned char *rasterImage_compress_pixelBuffer_give_byte(const graphics_page *, bool,
+                                                                 unsigned long *);
+extern bool graphics_write_rasterImage(FILE *, const job_printJob *, size_t);
 
-static void int_output_call_write_documentObject_x_x_void_x(FILE *prm_output_call_bor_file_ptr_hdl_outputFile_x,
-    int64_t *prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-    size_t prm_output_call_x_size_val_idx_objectIndex_elem) {
-    prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte[prm_output_call_x_size_val_idx_objectIndex_elem] =
-        _ftelli64(prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,"%zu 0 obj\n",prm_output_call_x_size_val_idx_objectIndex_elem);
+static void write_documentObject(FILE *bor_outputFile, int64_t *bor_objectOffsetTable_byte,
+                                 size_t objectIndex) {
+    bor_objectOffsetTable_byte[objectIndex] = _ftelli64(bor_outputFile);
+    fprintf(bor_outputFile, "%zu 0 obj\n", objectIndex);
 }
-static bool int_output_call_write_documentPage_x_x_bool_x(FILE *prm_output_call_bor_file_ptr_hdl_outputFile_x,
-    int64_t *prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-    const file_job_call_x_recJob_val_als_job_x *prm_output_call_bor_job_ptrC_in_job_x,
-    size_t prm_output_call_x_size_val_idx_pageIndex_page) {
-    file_graphics_call_x_recPage_val_als_page_x loc_output_call_x_page_val_res_page_x;
+static bool write_documentPage(FILE *bor_outputFile, int64_t *bor_objectOffsetTable_byte,
+                               const job_printJob *bor_job, size_t pageIndex_page) {
+    graphics_page page;
     /* The backdrop and annotations are rasterized. All QR modules remain vectors. */
-    if(!ext_graphics_call_draw_page_x_x_bool_x(&loc_output_call_x_page_val_res_page_x,
-           prm_output_call_bor_job_ptrC_in_job_x,
-           prm_output_call_x_size_val_idx_pageIndex_page,
-           8,
-           true))
+    if (!graphics_render_page(&page, bor_job, pageIndex_page, 8, true))
         return false;
-    unsigned long loc_output_call_x_ul_val_len_length_byte;
-    unsigned char *loc_output_call_own_uChr_ptr_res_compressedData_byte = ext_rasterImage_call_compress_pixelBuffer_x_give_uChrPtr_byte(
-        &loc_output_call_x_page_val_res_page_x, false, &loc_output_call_x_ul_val_len_length_byte);
-    if(!loc_output_call_own_uChr_ptr_res_compressedData_byte) {
-        ext_graphics_call_release_page_x_x_void_x(&loc_output_call_x_page_val_res_page_x);
+    unsigned long compressedLength_byte;
+    unsigned char *own_compressedData_byte =
+        rasterImage_compress_pixelBuffer_give_byte(&page, false, &compressedLength_byte);
+    if (!own_compressedData_byte) {
+        graphics_release_page(&page);
         return false;
     }
-    double loc_output_call_x_dbl_val_size_width_mm =
-               loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_int_val_size_width_px /
-               loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_dbl_val_ratio_scale_pxPerMm,
-           loc_output_call_x_dbl_val_size_height_mm =
-               loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_int_val_size_height_px /
-               loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_dbl_val_ratio_scale_pxPerMm,
-           loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm = 72 / 25.4;
-    size_t loc_output_call_x_size_val_idx_firstObjectIndex_elem=4+4*prm_output_call_x_size_val_idx_pageIndex_page;
-    int_output_call_write_documentObject_x_x_void_x(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.6f %.6f] "
-        "/Resources << /XObject << /Bg %zu 0 R >> >> /Contents %zu 0 R >>\nendobj\n",
-        loc_output_call_x_dbl_val_size_width_mm * loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        loc_output_call_x_dbl_val_size_height_mm * loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 1,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 2);
-    int_output_call_write_documentObject_x_x_void_x(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 1);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB "
-        "/BitsPerComponent 8 /Filter /FlateDecode /Length %lu >>\nstream\n",
-        loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_int_val_size_width_px,
-        loc_output_call_x_page_val_res_page_x.fld_graphics_call_x_int_val_size_height_px,
-        loc_output_call_x_ul_val_len_length_byte);
-    fwrite(loc_output_call_own_uChr_ptr_res_compressedData_byte,
-        1,
-        loc_output_call_x_ul_val_len_length_byte,
-        prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    free(loc_output_call_own_uChr_ptr_res_compressedData_byte);
-    fputs("\nendstream\nendobj\n",prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int_output_call_write_documentObject_x_x_void_x(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 2);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "<< /Length %zu 0 R >>\nstream\n",
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 3);
-    int64_t loc_output_call_x_i64_val_off_startOffset_byte=_ftelli64(prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "q %.6f 0 0 %.6f 0 0 cm /Bg Do Q\n"
-        "q %.9f 0 0 %.9f 0 %.6f cm 0 g\n",
-        loc_output_call_x_dbl_val_size_width_mm * loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        loc_output_call_x_dbl_val_size_height_mm * loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        -loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm,
-        loc_output_call_x_dbl_val_size_height_mm * loc_output_call_x_dbl_val_ratio_conversionRatio_pointPerMm);
-    ext_graphics_call_draw_vectorOverlay_x_x_void_x(&loc_output_call_x_page_val_res_page_x,
-        prm_output_call_bor_job_ptrC_in_job_x,
-        prm_output_call_x_size_val_idx_pageIndex_page,
-        prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    ext_graphics_call_release_page_x_x_void_x(&loc_output_call_x_page_val_res_page_x);
-    fputs("Q\n",prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int64_t loc_output_call_x_i64_val_len_length_byte =
-        _ftelli64(prm_output_call_bor_file_ptr_hdl_outputFile_x) - loc_output_call_x_i64_val_off_startOffset_byte;
-    fputs("\nendstream\nendobj\n",prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int_output_call_write_documentObject_x_x_void_x(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        prm_output_call_bor_i64_ptr_io_objectOffsetTable_byte,
-        loc_output_call_x_size_val_idx_firstObjectIndex_elem + 3);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,"%lld\nendobj\n",(long long)loc_output_call_x_i64_val_len_length_byte);
-    return !ferror(prm_output_call_bor_file_ptr_hdl_outputFile_x);
+    double width_mm = page.width_px / page.scale_pxPerMm, height_mm = page.height_px / page.scale_pxPerMm,
+           conversionRatio_pointPerMm = 72 / 25.4;
+    size_t firstObjectIndex = 4 + 4 * pageIndex_page;
+    write_documentObject(bor_outputFile, bor_objectOffsetTable_byte, firstObjectIndex);
+    fprintf(bor_outputFile,
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.6f %.6f] "
+            "/Resources << /XObject << /Bg %zu 0 R >> >> /Contents %zu 0 R >>\nendobj\n",
+            width_mm * conversionRatio_pointPerMm, height_mm * conversionRatio_pointPerMm,
+            firstObjectIndex + 1, firstObjectIndex + 2);
+    write_documentObject(bor_outputFile, bor_objectOffsetTable_byte, firstObjectIndex + 1);
+    fprintf(bor_outputFile,
+            "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB "
+            "/BitsPerComponent 8 /Filter /FlateDecode /Length %lu >>\nstream\n",
+            page.width_px, page.height_px, compressedLength_byte);
+    fwrite(own_compressedData_byte, 1, compressedLength_byte, bor_outputFile);
+    free(own_compressedData_byte);
+    fputs("\nendstream\nendobj\n", bor_outputFile);
+    write_documentObject(bor_outputFile, bor_objectOffsetTable_byte, firstObjectIndex + 2);
+    fprintf(bor_outputFile, "<< /Length %zu 0 R >>\nstream\n", firstObjectIndex + 3);
+    int64_t startOffset_byte = _ftelli64(bor_outputFile);
+    fprintf(bor_outputFile,
+            "q %.6f 0 0 %.6f 0 0 cm /Bg Do Q\n"
+            "q %.9f 0 0 %.9f 0 %.6f cm 0 g\n",
+            width_mm * conversionRatio_pointPerMm, height_mm * conversionRatio_pointPerMm,
+            conversionRatio_pointPerMm, -conversionRatio_pointPerMm, height_mm * conversionRatio_pointPerMm);
+    graphics_render_vectorOverlay(&page, bor_job, pageIndex_page, bor_outputFile);
+    graphics_release_page(&page);
+    fputs("Q\n", bor_outputFile);
+    int64_t streamLength_byte = _ftelli64(bor_outputFile) - startOffset_byte;
+    fputs("\nendstream\nendobj\n", bor_outputFile);
+    write_documentObject(bor_outputFile, bor_objectOffsetTable_byte, firstObjectIndex + 3);
+    fprintf(bor_outputFile, "%lld\nendobj\n", (long long)streamLength_byte);
+    return !ferror(bor_outputFile);
 }
 
-static bool int_output_call_write_portableDocument_x_x_bool_x(FILE *prm_output_call_bor_file_ptr_hdl_outputFile_x,
-    const file_job_call_x_recJob_val_als_job_x *prm_output_call_bor_job_ptrC_in_job_x) {
-    size_t loc_output_call_x_size_val_cnt_pageCount_page =
-               ext_graphics_call_calculate_pageCount_x_x_size_page(prm_output_call_bor_job_ptrC_in_job_x),
-           loc_output_call_x_size_val_cnt_objectCount_elem = 4 + 4 * loc_output_call_x_size_val_cnt_pageCount_page;
-    int64_t *loc_output_call_own_i64_ptr_res_objectOffsetTable_byte =
-        calloc(loc_output_call_x_size_val_cnt_objectCount_elem, sizeof(*loc_output_call_own_i64_ptr_res_objectOffsetTable_byte));
-    if(!loc_output_call_own_i64_ptr_res_objectOffsetTable_byte)return false;
-    fputs("%PDF-1.5\n%\xe2\xe3\xcf\xd3\n",prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int_output_call_write_documentObject_x_x_void_x(
-        prm_output_call_bor_file_ptr_hdl_outputFile_x, loc_output_call_own_i64_ptr_res_objectOffsetTable_byte, 1);
+static bool write_portableDocument(FILE *bor_outputFile, const job_printJob *bor_job) {
+    size_t pageCount_page = graphics_calculate_pageCount_page(bor_job), objectCount = 4 + 4 * pageCount_page;
+    int64_t *own_objectOffsetTable_byte = calloc(objectCount, sizeof(*own_objectOffsetTable_byte));
+    if (!own_objectOffsetTable_byte)
+        return false;
+    fputs("%PDF-1.5\n%\xe2\xe3\xcf\xd3\n", bor_outputFile);
+    write_documentObject(bor_outputFile, own_objectOffsetTable_byte, 1);
     fputs("<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>\nendobj\n",
-        prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int_output_call_write_documentObject_x_x_void_x(
-        prm_output_call_bor_file_ptr_hdl_outputFile_x, loc_output_call_own_i64_ptr_res_objectOffsetTable_byte, 2);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "<< /Type /Pages /Count %zu /Kids [",
-        loc_output_call_x_size_val_cnt_pageCount_page);
-    for(size_t loc_output_call_x_size_val_idx_pageIndex_page = 0;
-        loc_output_call_x_size_val_idx_pageIndex_page < loc_output_call_x_size_val_cnt_pageCount_page;
-        loc_output_call_x_size_val_idx_pageIndex_page++)
-        fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x, "%zu 0 R ", 4 + 4 * loc_output_call_x_size_val_idx_pageIndex_page);
-    fputs("] >>\nendobj\n",prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    int_output_call_write_documentObject_x_x_void_x(
-        prm_output_call_bor_file_ptr_hdl_outputFile_x, loc_output_call_own_i64_ptr_res_objectOffsetTable_byte, 3);
-    fputs("<< /Author (KevinHo) >>\nendobj\n", prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    for(size_t loc_output_call_x_size_val_idx_pageIndex_page = 0;
-        loc_output_call_x_size_val_idx_pageIndex_page < loc_output_call_x_size_val_cnt_pageCount_page;
-        loc_output_call_x_size_val_idx_pageIndex_page++)
-        if(!int_output_call_write_documentPage_x_x_bool_x(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-               loc_output_call_own_i64_ptr_res_objectOffsetTable_byte,
-               prm_output_call_bor_job_ptrC_in_job_x,
-               loc_output_call_x_size_val_idx_pageIndex_page)) {
-            free(loc_output_call_own_i64_ptr_res_objectOffsetTable_byte);
+          bor_outputFile);
+    write_documentObject(bor_outputFile, own_objectOffsetTable_byte, 2);
+    fprintf(bor_outputFile, "<< /Type /Pages /Count %zu /Kids [", pageCount_page);
+    for (size_t pageIndex_page = 0; pageIndex_page < pageCount_page; pageIndex_page++)
+        fprintf(bor_outputFile, "%zu 0 R ", 4 + 4 * pageIndex_page);
+    fputs("] >>\nendobj\n", bor_outputFile);
+    write_documentObject(bor_outputFile, own_objectOffsetTable_byte, 3);
+    fputs("<< /Author (KevinHo) >>\nendobj\n", bor_outputFile);
+    for (size_t pageIndex_page = 0; pageIndex_page < pageCount_page; pageIndex_page++)
+        if (!write_documentPage(bor_outputFile, own_objectOffsetTable_byte, bor_job, pageIndex_page)) {
+            free(own_objectOffsetTable_byte);
             return false;
         }
-    int64_t loc_output_call_x_i64_val_off_crossReferenceOffset_byte=_ftelli64(prm_output_call_bor_file_ptr_hdl_outputFile_x);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "xref\n0 %zu\n0000000000 65535 f \n",
-        loc_output_call_x_size_val_cnt_objectCount_elem);
-    for(size_t loc_output_call_x_size_val_idx_objectIndex_elem = 1;
-        loc_output_call_x_size_val_idx_objectIndex_elem < loc_output_call_x_size_val_cnt_objectCount_elem;
-        loc_output_call_x_size_val_idx_objectIndex_elem++)
-        fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-            "%010lld 00000 n \n",
-            (long long)loc_output_call_own_i64_ptr_res_objectOffsetTable_byte[loc_output_call_x_size_val_idx_objectIndex_elem]);
-    free(loc_output_call_own_i64_ptr_res_objectOffsetTable_byte);
-    fprintf(prm_output_call_bor_file_ptr_hdl_outputFile_x,
-        "trailer\n<< /Root 1 0 R /Info 3 0 R /Size %zu >>\nstartxref\n%lld\n%%%%EOF\n",
-        loc_output_call_x_size_val_cnt_objectCount_elem,
-        (long long)loc_output_call_x_i64_val_off_crossReferenceOffset_byte);
-    return !ferror(prm_output_call_bor_file_ptr_hdl_outputFile_x);
+    int64_t crossReferenceOffset_byte = _ftelli64(bor_outputFile);
+    fprintf(bor_outputFile, "xref\n0 %zu\n0000000000 65535 f \n", objectCount);
+    for (size_t objectIndex = 1; objectIndex < objectCount; objectIndex++)
+        fprintf(bor_outputFile, "%010lld 00000 n \n", (long long)own_objectOffsetTable_byte[objectIndex]);
+    free(own_objectOffsetTable_byte);
+    fprintf(bor_outputFile, "trailer\n<< /Root 1 0 R /Info 3 0 R /Size %zu >>\nstartxref\n%lld\n%%%%EOF\n",
+            objectCount, (long long)crossReferenceOffset_byte);
+    return !ferror(bor_outputFile);
 }
 
-extern bool ext_vectorImage_call_write_vectorImage_x_x_bool_x(FILE *,const file_job_call_x_recJob_val_als_job_x *,size_t);
-int ext_output_call_get_fileFormat_x_x_int_x(const wchar_t *prm_output_call_bor_wChr_ptrC_in_fileExtension_elem){
-    if(prm_output_call_bor_wChr_ptrC_in_fileExtension_elem){
-        if(!_wcsicmp(prm_output_call_bor_wChr_ptrC_in_fileExtension_elem, L".pdf"))
-            return file_graphics_call_x_int_val_cnst_portableDocumentFormat_x;
-        if(!_wcsicmp(prm_output_call_bor_wChr_ptrC_in_fileExtension_elem, L".png"))
-            return file_graphics_call_x_int_val_cnst_portableNetworkGraphic_x;
-        if(!_wcsicmp(prm_output_call_bor_wChr_ptrC_in_fileExtension_elem, L".svg"))
-            return file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x;
+extern bool graphics_write_vectorImage(FILE *, const job_printJob *, size_t);
+int output_get_fileFormat(const wchar_t *bor_fileExtension_elem) {
+    if (bor_fileExtension_elem) {
+        if (!_wcsicmp(bor_fileExtension_elem, L".pdf"))
+            return graphics_portableDocumentFormat;
+        if (!_wcsicmp(bor_fileExtension_elem, L".png"))
+            return graphics_portableNetworkGraphic;
+        if (!_wcsicmp(bor_fileExtension_elem, L".svg"))
+            return graphics_scalableVectorGraphic;
     }
     return -1;
 }
-static bool int_output_call_write_output_x_x_bool_x(const file_job_call_x_recJob_val_als_job_x *prm_output_call_bor_job_ptrC_in_job_x,
-    const wchar_t *prm_output_call_bor_wChr_ptrC_in_filePath_elem,
-    int prm_output_call_x_int_val_in_imageFormat_x,
-    size_t prm_output_call_x_size_val_idx_outputIndex_elem,
-    const char *prm_output_call_bor_char_ptrC_in_manifestText_byte) {
-    size_t loc_output_call_x_size_val_cap_pathCapacity_elem=wcslen(prm_output_call_bor_wChr_ptrC_in_filePath_elem)+50;
-    wchar_t *loc_output_call_own_wChr_ptr_res_temporaryPath_elem =
-        calloc(loc_output_call_x_size_val_cap_pathCapacity_elem, sizeof(*loc_output_call_own_wChr_ptr_res_temporaryPath_elem));
-    if(!loc_output_call_own_wChr_ptr_res_temporaryPath_elem)return false;
-    swprintf(loc_output_call_own_wChr_ptr_res_temporaryPath_elem,
-        loc_output_call_x_size_val_cap_pathCapacity_elem,
-        L"%ls.%lu.%llu.part",
-        prm_output_call_bor_wChr_ptrC_in_filePath_elem,
-        GetCurrentProcessId(),
-        GetTickCount64());
-    HANDLE loc_output_call_own_handle_val_hdl_fileHandle_x = CreateFileW(
-        loc_output_call_own_wChr_ptr_res_temporaryPath_elem, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
-    if(loc_output_call_own_handle_val_hdl_fileHandle_x == INVALID_HANDLE_VALUE) {
-        free(loc_output_call_own_wChr_ptr_res_temporaryPath_elem);
+static bool write_output(const job_printJob *bor_job, const wchar_t *bor_filePath_elem, int imageFormat,
+                         size_t outputIndex, const char *bor_manifestText_byte) {
+    size_t pathCapacity_elem = wcslen(bor_filePath_elem) + 50;
+    wchar_t *own_temporaryPath_elem = calloc(pathCapacity_elem, sizeof(*own_temporaryPath_elem));
+    if (!own_temporaryPath_elem)
+        return false;
+    swprintf(own_temporaryPath_elem, pathCapacity_elem, L"%ls.%lu.%llu.part", bor_filePath_elem,
+             GetCurrentProcessId(), GetTickCount64());
+    HANDLE own_fileHandle =
+        CreateFileW(own_temporaryPath_elem, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (own_fileHandle == INVALID_HANDLE_VALUE) {
+        free(own_temporaryPath_elem);
         return false;
     }
-    int loc_output_call_x_int_val_res_fileDescriptor_x =
-        _open_osfhandle((intptr_t)loc_output_call_own_handle_val_hdl_fileHandle_x, _O_WRONLY | _O_BINARY);
-    FILE *loc_output_call_own_file_ptr_hdl_outputFile_x =
-        loc_output_call_x_int_val_res_fileDescriptor_x >= 0 ? _fdopen(loc_output_call_x_int_val_res_fileDescriptor_x, "wb") : NULL;
-    bool loc_output_call_x_bool_val_flag_isSuccessful_x=false;
-    if(loc_output_call_own_file_ptr_hdl_outputFile_x){
-        loc_output_call_x_bool_val_flag_isSuccessful_x =
-            prm_output_call_bor_char_ptrC_in_manifestText_byte
-                ? fputs(prm_output_call_bor_char_ptrC_in_manifestText_byte, loc_output_call_own_file_ptr_hdl_outputFile_x) >= 0
-            : prm_output_call_x_int_val_in_imageFormat_x == file_graphics_call_x_int_val_cnst_portableDocumentFormat_x
-                ? int_output_call_write_portableDocument_x_x_bool_x(
-                      loc_output_call_own_file_ptr_hdl_outputFile_x, prm_output_call_bor_job_ptrC_in_job_x)
-            : prm_output_call_x_int_val_in_imageFormat_x == file_graphics_call_x_int_val_cnst_scalableVectorGraphic_x
-                ? ext_vectorImage_call_write_vectorImage_x_x_bool_x(loc_output_call_own_file_ptr_hdl_outputFile_x,
-                      prm_output_call_bor_job_ptrC_in_job_x,
-                      prm_output_call_x_size_val_idx_outputIndex_elem)
-                : ext_rasterImage_call_write_rasterImage_x_x_bool_x(loc_output_call_own_file_ptr_hdl_outputFile_x,
-                      prm_output_call_bor_job_ptrC_in_job_x,
-                      prm_output_call_x_size_val_idx_outputIndex_elem);
-        if(fclose(loc_output_call_own_file_ptr_hdl_outputFile_x))loc_output_call_x_bool_val_flag_isSuccessful_x=false;
-        if(loc_output_call_x_bool_val_flag_isSuccessful_x)
-            loc_output_call_x_bool_val_flag_isSuccessful_x = MoveFileExW(loc_output_call_own_wChr_ptr_res_temporaryPath_elem,
-                                                                 prm_output_call_bor_wChr_ptrC_in_filePath_elem,
-                                                                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-    }else if(loc_output_call_x_int_val_res_fileDescriptor_x>=0)_close(loc_output_call_x_int_val_res_fileDescriptor_x);
-    else CloseHandle(loc_output_call_own_handle_val_hdl_fileHandle_x);
-    if(!loc_output_call_x_bool_val_flag_isSuccessful_x)DeleteFileW(loc_output_call_own_wChr_ptr_res_temporaryPath_elem);
-    free(loc_output_call_own_wChr_ptr_res_temporaryPath_elem);
-    return loc_output_call_x_bool_val_flag_isSuccessful_x;
+    int fileDescriptor = _open_osfhandle((intptr_t)own_fileHandle, _O_WRONLY | _O_BINARY);
+    FILE *own_outputFile = fileDescriptor >= 0 ? _fdopen(fileDescriptor, "wb") : NULL;
+    bool isSuccessful = false;
+    if (own_outputFile) {
+        isSuccessful = bor_manifestText_byte ? fputs(bor_manifestText_byte, own_outputFile) >= 0
+                       : imageFormat == graphics_portableDocumentFormat
+                           ? write_portableDocument(own_outputFile, bor_job)
+                       : imageFormat == graphics_scalableVectorGraphic
+                           ? graphics_write_vectorImage(own_outputFile, bor_job, outputIndex)
+                           : graphics_write_rasterImage(own_outputFile, bor_job, outputIndex);
+        if (fclose(own_outputFile))
+            isSuccessful = false;
+        if (isSuccessful)
+            isSuccessful = MoveFileExW(own_temporaryPath_elem, bor_filePath_elem,
+                                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    } else if (fileDescriptor >= 0)
+        _close(fileDescriptor);
+    else
+        CloseHandle(own_fileHandle);
+    if (!isSuccessful)
+        DeleteFileW(own_temporaryPath_elem);
+    free(own_temporaryPath_elem);
+    return isSuccessful;
 }
 
-bool ext_output_call_write_image_x_x_bool_x(const file_job_call_x_recJob_val_als_job_x *prm_output_call_bor_job_ptrC_in_job_x,
-    const wchar_t *prm_output_call_bor_wChr_ptrC_in_filePath_elem,
-    int prm_output_call_x_int_val_in_imageFormat_x,
-    size_t prm_output_call_x_size_val_idx_outputIndex_elem) {
-    return int_output_call_write_output_x_x_bool_x(prm_output_call_bor_job_ptrC_in_job_x,
-        prm_output_call_bor_wChr_ptrC_in_filePath_elem,
-        prm_output_call_x_int_val_in_imageFormat_x,
-        prm_output_call_x_size_val_idx_outputIndex_elem,
-        NULL);
+bool output_write_image(const job_printJob *bor_job, const wchar_t *bor_filePath_elem, int imageFormat,
+                        size_t outputIndex) {
+    return write_output(bor_job, bor_filePath_elem, imageFormat, outputIndex, NULL);
 }
-int label_save_list(
-    const wchar_t *prm_output_call_bor_wChr_ptrC_in_filePath_elem, const char *prm_output_call_bor_char_ptrC_in_manifestText_byte) {
-    return prm_output_call_bor_wChr_ptrC_in_filePath_elem && prm_output_call_bor_char_ptrC_in_manifestText_byte &&
-           int_output_call_write_output_x_x_bool_x(
-               NULL, prm_output_call_bor_wChr_ptrC_in_filePath_elem, 0, 0, prm_output_call_bor_char_ptrC_in_manifestText_byte);
+int label_write_manifest(const wchar_t *bor_filePath_elem, const char *bor_manifestText_byte) {
+    return bor_filePath_elem && bor_manifestText_byte &&
+           write_output(NULL, bor_filePath_elem, 0, 0, bor_manifestText_byte);
 }

@@ -2,36 +2,24 @@
    stencil. The nine bytes and the two arguments to sharpen are unrestricted. */
 #include <assert.h>
 #include "../engine/vision.c"
-void ext_proofFilter_call_validate_filter_x_x_void_x(
-    uint8_t prm_proofFilter_call_x_u8_val_in_pixelIntensity_x, uint8_t prm_proofFilter_call_x_u8_val_in_averageIntensity_x) {
-    uint8_t loc_proofFilter_call_own_u8_arr9_in_source_px[9],loc_proofFilter_call_own_u8_arr9_out_destination_px[9];
-    __CPROVER_havoc_object(&loc_proofFilter_call_own_u8_arr9_in_source_px);
-    int_vision_wrk_own_u8_ptr_stat_work_px=loc_proofFilter_call_own_u8_arr9_out_destination_px;
-    int_vision_wrk_x_int_val_dim_decoderWidth_px=int_vision_wrk_x_int_val_dim_decoderHeight_px=3;
-    int_vision_wrk_denoise_image_x_x_void_x(loc_proofFilter_call_own_u8_arr9_in_source_px);
-    int loc_proofFilter_call_x_int_val_res_weightedSum_x =
-        (loc_proofFilter_call_own_u8_arr9_in_source_px[0] + 2 * loc_proofFilter_call_own_u8_arr9_in_source_px[1] +
-            loc_proofFilter_call_own_u8_arr9_in_source_px[2]) +
-        2 * (loc_proofFilter_call_own_u8_arr9_in_source_px[3] + 2 * loc_proofFilter_call_own_u8_arr9_in_source_px[4] +
-                loc_proofFilter_call_own_u8_arr9_in_source_px[5]) +
-        (loc_proofFilter_call_own_u8_arr9_in_source_px[6] + 2 * loc_proofFilter_call_own_u8_arr9_in_source_px[7] +
-            loc_proofFilter_call_own_u8_arr9_in_source_px[8]);
-    assert(loc_proofFilter_call_x_int_val_res_weightedSum_x>=0 && loc_proofFilter_call_x_int_val_res_weightedSum_x<=4080);
-    assert(loc_proofFilter_call_own_u8_arr9_out_destination_px[4]==(loc_proofFilter_call_x_int_val_res_weightedSum_x+8)/16);
-    assert(loc_proofFilter_call_own_u8_arr9_out_destination_px[0] == loc_proofFilter_call_own_u8_arr9_in_source_px[0] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[1] == loc_proofFilter_call_own_u8_arr9_in_source_px[1] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[2] == loc_proofFilter_call_own_u8_arr9_in_source_px[2] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[3] == loc_proofFilter_call_own_u8_arr9_in_source_px[3]);
-    assert(loc_proofFilter_call_own_u8_arr9_out_destination_px[5] == loc_proofFilter_call_own_u8_arr9_in_source_px[5] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[6] == loc_proofFilter_call_own_u8_arr9_in_source_px[6] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[7] == loc_proofFilter_call_own_u8_arr9_in_source_px[7] &&
-           loc_proofFilter_call_own_u8_arr9_out_destination_px[8] == loc_proofFilter_call_own_u8_arr9_in_source_px[8]);
-    int loc_proofFilter_call_x_int_val_res_expectedIntensity_x =
-        3 * prm_proofFilter_call_x_u8_val_in_pixelIntensity_x - 2 * prm_proofFilter_call_x_u8_val_in_averageIntensity_x;
-    assert(
-        int_pixel_wrk_sharpen_pixel_x_x_u8_x(
-            prm_proofFilter_call_x_u8_val_in_pixelIntensity_x, prm_proofFilter_call_x_u8_val_in_averageIntensity_x) ==
-        (loc_proofFilter_call_x_int_val_res_expectedIntensity_x < 0        ? 0
-            : loc_proofFilter_call_x_int_val_res_expectedIntensity_x > 255 ? 255
-                                                                           : loc_proofFilter_call_x_int_val_res_expectedIntensity_x));
+void proofFilter_validate_filter(uint8_t pixelIntensity, uint8_t averageIntensity) {
+    uint8_t own_source_px[9], own_destination_px[9];
+    __CPROVER_havoc_object(&own_source_px);
+    vision_wrk_own_workBuffer_px = own_destination_px;
+    vision_wrk_decoderWidth_px = vision_wrk_decoderHeight_px = 3;
+    vision_wrk_denoise_image(own_source_px);
+    int weightedSum = (own_source_px[0] + 2 * own_source_px[1] + own_source_px[2]) +
+                      2 * (own_source_px[3] + 2 * own_source_px[4] + own_source_px[5]) +
+                      (own_source_px[6] + 2 * own_source_px[7] + own_source_px[8]);
+    assert(weightedSum >= 0 && weightedSum <= 4080);
+    assert(own_destination_px[4] == (weightedSum + 8) / 16);
+    assert(own_destination_px[0] == own_source_px[0] && own_destination_px[1] == own_source_px[1] &&
+           own_destination_px[2] == own_source_px[2] && own_destination_px[3] == own_source_px[3]);
+    assert(own_destination_px[5] == own_source_px[5] && own_destination_px[6] == own_source_px[6] &&
+           own_destination_px[7] == own_source_px[7] && own_destination_px[8] == own_source_px[8]);
+    int expectedIntensity = 3 * pixelIntensity - 2 * averageIntensity;
+    assert(pixel_sharpen_pixel(pixelIntensity, averageIntensity) == (expectedIntensity < 0 ? 0
+                                                                     : expectedIntensity > 255
+                                                                         ? 255
+                                                                         : expectedIntensity));
 }

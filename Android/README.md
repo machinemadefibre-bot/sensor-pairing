@@ -15,7 +15,7 @@ Android 2.1.5（74），包名 `net.chint.testsensorpairing`，最低 API 26，�
 | 台账 | [storage/index.js](uni-x/src/storage/index.js) 管理 SQL 事务与恢复。`engine/storage.c` 判断提交和回执，编码差量页与 CRC。详见[存储格式](数据存储.md)。 |
 | 导出 | [export.js](uni-x/src/platform/export.js) 整理字段并序列化 JSON。`engine/workbook.c` 输出文件名、CSV 和 OOXML 工作表。 |
 
-[wasm.py](wasm.py) 编译 `engine/*.c` 与 `vendor/quirc/*.c`，合并脚本中的导出项和 `engine/*.exports`，生成 `assets/pair.wasm` 与 `assets/pair-simd.wasm`。微信加载入口 [createWechatReader](uni-x/src/platform/wechat.js) 默认优先加载 SIMD 版，加载、编译或实例化失败时回退到标量版。路径配置与宿主服务注入见[扫码接入](扫码接入.md)。
+[wasm.py](wasm.py) 编译 `engine/*.c` 与 `vendor/quirc/*.c`，根据 `engine/*.exports` 汇总导出项，生成 `assets/pair.wasm` 与 `assets/pair-simd.wasm`。微信加载入口 [createWechatReader](uni-x/src/platform/wechat.js) 默认优先加载 SIMD 版，加载、编译或实例化失败时回退到标量版。路径配置与宿主服务注入见[扫码接入](扫码接入.md)。
 
 ## 构建与回放
 
@@ -39,6 +39,6 @@ CBMC 入口为[角标定位](validation/tray/prove.py)、[跨帧状态转换](va
 
 ```powershell
 python validation/tray/prove.py
-cbmc validation/tray/live-proof.c --function ext_proofLiveTray_call_validate_transition_x_x_void_x --bounds-check --pointer-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check --unwinding-assertions
+cbmc validation/tray/live-proof.c --function proofLiveTray_validate_transition --bounds-check --pointer-check --signed-overflow-check --unsigned-overflow-check --undefined-shift-check --unwinding-assertions
 python validation/data-proof.py
 ```

@@ -35,7 +35,7 @@ public sealed partial class MainWindow
 
     private void InitializeCustomRows()
     {
-        for (int i = 0; i <= Core.label_slots(8); i++)
+        for (int i = 0; i <= Core.label_get_slotCount_elem(8); i++)
         {
             string slot = i == 0 ? "GW" : $"{(char)('A' + (i - 1) % 3)}{1 + (i - 1) / 3}";
             var grid = new Grid { Name = "Row" + slot, ColumnSpacing = 5 };
@@ -74,12 +74,22 @@ public sealed partial class MainWindow
 
     private static string EncodeCell(string value) => value.Replace("%", "%25").Replace("\t", "%09");
     private static string DecodeCell(string value) => value.Replace("%09", "\t").Replace("%25", "%");
-    private string CustomText()
+    private string CustomText(string[]? ids = null)
     {
         var lines = new List<string> { CustomHeader };
+        int index = 0;
         foreach (var row in rows)
-            lines.Add(row.Location == null && !IncludeGateway ? "-\t\t" :
-                $"{row.Name}\t{EncodeCell(row.Id.Text)}\t{EncodeCell(row.Location?.Text ?? "")}");
+        {
+            if (row.Location == null && !IncludeGateway)
+            {
+                lines.Add("-\t\t");
+                continue;
+            }
+            string id = ids == null ? row.Id.Text : index < ids.Length ? ids[index] : "";
+            string location = ids == null ? row.Location?.Text ?? "" : "";
+            lines.Add($"{row.Name}\t{EncodeCell(id)}\t{EncodeCell(location)}");
+            index++;
+        }
         return string.Join("\r\n", lines);
     }
 
@@ -93,32 +103,22 @@ public sealed partial class MainWindow
         Rebuild();
     }
 
-    private bool LoadCustom(string text, bool saved)
+    private bool LoadCustom(string text)
     {
         var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
-        int start = IncludeGateway ? 0 : 1;
-        if (saved)
+        var cells = lines.Skip(1).Select(line => line.Split('\t')).ToArray();
+        if (cells.Length != rows.Count || cells.Any(cell => cell.Length != 3)) return false;
+        bool gateway = cells[0][0] == "GW";
+        if (cells[0][2] != "" || (!gateway && lines[1] != "-\t\t")) return false;
+        for (int i = 1; i < rows.Count; i++)
+            if (cells[i][0] != rows[i].Name) return false;
+        Modes.SelectedItem = Modes.Items[(int)Mode.Plate];
+        PointCounts.SelectedIndex = Array.FindIndex(plans, plan => plan.Choices[0].Pattern == 8);
+        Gateway.IsChecked = gateway;
+        for (int i = 0; i < rows.Count; i++)
         {
-            var cells = lines.Skip(1).Select(line => line.Split('\t')).ToArray();
-            if (cells.Length != rows.Count || cells.Any(cell => cell.Length != 3)) return false;
-            bool gateway = cells[0][0] == "GW";
-            if (cells[0][2] != "" || (!gateway && lines[1] != "-\t\t")) return false;
-            for (int i = 1; i < rows.Count; i++)
-                if (cells[i][0] != rows[i].Name) return false;
-            Modes.SelectedItem = Modes.Items[(int)Mode.Plate];
-            PointCounts.SelectedIndex = Array.FindIndex(plans, plan => plan.Choices[0].Pattern == 8);
-            Gateway.IsChecked = gateway;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                rows[i].Id.Text = DecodeCell(cells[i][1]);
-                if (i > 0) rows[i].Location!.Text = DecodeCell(cells[i][2]);
-            }
-        }
-        else
-        {
-            if (lines.Length > rows.Count - start) return false;
-            ResetCustom();
-            for (int i = 0; i < lines.Length; i++) rows[start+i].Id.Text = lines[i];
+            rows[i].Id.Text = DecodeCell(cells[i][1]);
+            if (i > 0) rows[i].Location!.Text = DecodeCell(cells[i][2]);
         }
         return true;
     }
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
         }
         if (value.StartsWith(CustomHeader + "\n", StringComparison.Ordinal))
         {
-            if (!LoadCustom(value, true)) await Warning("请核对槽位顺序和清单列数");
+            if (!LoadCustom(value)) await Warning("请核对槽位顺序和清单列数");
             return;
         }
         var lines = value.TrimEnd('\n').Split('\n').Select(line => line.Split('\t')).ToArray();
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
         if (file == null) return;
         if (!file.Path.EndsWith(".tsv", StringComparison.OrdinalIgnoreCase))
             await Warning("请使用 .tsv 文件名");
-        else if (Core.label_save_list(file.Path, CustomText()) != 1)
+        else if (Core.label_write_manifest(file.Path, CustomText()) != 1)
             await Warning("未能保存清单");
     }
 }

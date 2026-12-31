@@ -48,7 +48,7 @@ export function frame(state, previous, reading = false) {
     const sig = stringify(data(r))
     const role = locked ? "paired" : section === "queue" ? "queued" : section
     let cabinet = cabinets.get(nativeKey)
-    const error = pairingCore().external_storage_callerThread_x_int_function_result_validateRecord_x(
+    const error = pairingCore().storage_validate_record(
       locked,!!r.cabinet,!!cabinet?.locked)
     if (error) throw Error(error === 1 ? "台账缺少柜号" : "台账重复")
     if (r.cabinet) {
@@ -171,7 +171,7 @@ export function applyFrame(run, next, before, current, catalog, syncRoom) {
   }
   for (const e of next.cabinets.values()) {
     const r = e.row, old = before?.cabinets.get(e.key)
-    const action = pairingCore().external_storage_callerThread_x_int_function_result_selectCabinet_x(
+    const action = pairingCore().storage_select_cabinet(
       old?.sig === e.sig,old?.role === e.role,old?.room.voltage === e.room.voltage,
       e.locked,old?.position !== e.position,r.installed === r.points?.length-1)
     if (action < 2) {
