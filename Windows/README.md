@@ -1,44 +1,38 @@
-# Windows 制码工具 2.1.6
+# Windows 制码工具
 
-Windows x64 下载单文件 `制码工具.exe` 即可运行。首次启动会在用户临时目录解包运行库。设备清单由用户提供，示例见[双面托盘](../交付/项目制码数据/双面托盘)。
+## 入口与数据流
 
-## 按收发器分盘
+[App.xaml.cs](WinUI/App.xaml.cs) 无参数启动 [MainWindow](WinUI/MainWindow.xaml.cs)，有参数调用 [cli.c](src/cli.c) 的 `label_process_command`。两条路径共用 `LabelCore.dll`。
 
-选择「整盘 → 双面盘」，选当前盘面并导入同名 TSV。Windows 按已有槽序制码，手机导入点表。提手朝下，收发器留在盘外，每次只装一面，清空后再翻面。
+- 窗口通过 [Core.cs](WinUI/Core.cs) 绑定 [label.h](src/label.h)，由 [label.c](src/label.c) 管理当前任务和预览。修改导出签名或枚举值时同步 C# 声明。
+- 两端都由 [job.c](src/job.c) 解析清单、创建任务，[draw.c](src/draw.c) 排版，[output.c](src/output.c) 写文件。CLI 的 `print` 通过 [factory.c](src/factory.c) 提交打印并写回执。
 
-| 盘面 | 示例 | 槽序 |
-| --- | --- | --- |
-| 正面 FRONT16 | 1201，8 点 | A1、B1、C1、N1 至 A4、B4、C4、N4。N/环境 白底深字，N1 至 N4 配白色条 |
-| 背面 BACK24 | 1202，7 点 | 竖放柔性标签，不分相。按柜号在柔性记录中首次出现的顺序分组，同柜按点表行序，从 F01 到 F24 |
+## 会话与失败恢复
 
-导入时会先校验整份文件。空文件、缺少设备号的外形行、未知外形或错误规格不会替换现有作业。要生成空盘图，在清单中写入 `-`。自定义模板保存的前三列为槽位、设备ID、安装位置。含贴纸信息时追加外形和规格两列，重新导入可恢复贴纸尺寸。
+- 单线程运行独立命令，或在 `label_initialize_session` 与 `label_deinitialize_session` 之间维护一个会话。
+- `label_create_payloadJob_bor_elem` 就地解析以 NUL 结尾的可写 UTF-8 清单，不保留输入指针。成功返回 NULL，失败返回静态错误文本，不可释放。
+- 创建任务前会释放旧任务和预览。打开和拖放都走 `ImportManifest`，先试建，成功后更新界面。试建或自定义清单加载失败时，`Rebuild()` 从原界面重建任务。
+- `label_read_manifest_give_byte` 返回的缓冲区用 `label_free_text` 释放。码文和 BGRA 预览由库持有，重建任务或关闭会话后失效。下次请求预览也会替换上次的 BGRA。
 
-无标题 UTF-8 TSV 每槽一行，空槽写 `-`。依次用制表符分隔设备原码、外形和可选规格。正面使用螺帽、垫片、L型垫片、卡扣、套环或绝缘塞。前三种可填 M8、M10、M12、M14、M16、M18、M20。外形和规格不改变二维码原文。卡扣侧放，长侧面居中贴 6.56 mm 方贴（码区 5.56 mm，四边各留白 0.50 mm，按模型估算，量产前用实物试贴试扫），其他 14 mm。
+## 双面盘
 
-`plate` 输出设备贴纸 PDF 或摆盘 PNG。`marks` 只印当前面四角。按左上、右上、右下、左下依次为正面 MFTL、MFTR、MFBR、MFBL，背面 MBTL、MBTR、MBBR、MBBL。角标为 QR V1 H，21 × 21 格，码区 18 mm，四边各留白 4 mm。整套相别、槽号和角标见托盘 04 PDF，按实际大小 100% 打印，避免重复贴角标。
+[示例 TSV](../交付/项目制码数据/双面托盘)按槽序逐行输入，空槽写 `-`。外形和规格不入码。`plate` 输出设备贴纸 PDF 或摆盘 PNG，`marks` 单独输出角标。参数和回执见[制码说明](../交付/制码工具/使用说明.txt)与[工厂接口](../交付/制码工具/工厂接口/工厂接口说明.txt)。
 
-## 程序与构建
+改模板时同步 [job.h](src/job.h) 枚举、job.c 槽数、CLI 名称表和窗口的 Pattern 索引（FRONT16 为 9，BACK24 为 10）。盘面坐标按 [layout.json](../交付/托盘/layout.json) 核对，draw.c 和 Android 的 [receiverMold](../Android/uni-x/src/domain/pairing.js) 各自定义坐标。
 
-- [App.xaml.cs](WinUI/App.xaml.cs) 无参数时启动 [MainWindow](WinUI/MainWindow.xaml.cs)，有参数时调用 [cli.c](src/cli.c) 的 `marks`、`device`、`plate` 或 `print`。
-- 界面和命令行共用 `LabelCore.dll`。[job.c](src/job.c) 解析清单，[draw.c](src/draw.c) 排版，[factory.c](src/factory.c) 提交打印任务。盘面尺寸与[托盘布局](../交付/托盘/layout.json)对应。
-- [native.ps1](native.ps1) 将 [encoder.c](src/encoder.c) 和 qrcodegen 编译为 `labels.wasm`，嵌入 DLL，由 WASM3 执行。自定义位置文字参与摆盘图绘制，二维码保留设备原文。
+## 构建与验证
 
-在 Windows x64 本目录使用 PowerShell 7、.NET 10 SDK、Windows SDK 26100、Zig 0.13.0 和 MSYS2 UCRT64。将 GCC、ar、windres 加入 PATH，安装静态 zlib。
+Windows x64、PowerShell 7、.NET 10 SDK、Windows SDK 26100、Zig 0.13.0、MSYS2 UCRT64。安装静态 zlib，将 gcc、ar、windres 加入 PATH。在本目录构建单文件程序并生成示例摆盘图。
 
 ```powershell
 pwsh -File ./build.ps1 -Zig zig
-$bin = './build/制码工具.exe'
-$data = '../交付/项目制码数据/双面托盘'
-& $bin plate FRONT16 "$data/1201-FRONT16.tsv" ./build/1201.pdf | Out-Null
-& $bin plate BACK24 "$data/1202-BACK24.tsv" ./build/1202.png | Out-Null
-& $bin marks FRONT16 ./build/FRONT16.pdf | Out-Null
-& $bin marks BACK24 ./build/BACK24.pdf | Out-Null
+& ./build/制码工具.exe plate FRONT16 ../交付/项目制码数据/双面托盘/1201-FRONT16.tsv ./build/1201.png | Out-Null
 ```
 
-[verification/check.ps1](verification/check.ps1) 运行 GCC 覆盖率检查、CBMC 验证和图码回读。用 `-Samples` 指定包含打印 PDF 和摆盘 PNG 的制码样张目录。单独制码、打印与其它模板参数见[制码说明](../交付/制码工具/使用说明.txt)和[工厂接口](../交付/制码工具/工厂接口/工厂接口说明.txt)。
+[native.ps1](native.ps1) 将 [encoder.c](src/encoder.c) 和 qrcodegen 编成 `build/labels.wasm`，经 [app.rc](src/app.rc) 嵌入 DLL，[engine.c](src/engine.c) 用 WASM3 加载。改编码器或导出接口后完整重建，`-UseBuiltModule` 只复制本地 `module/labels.wasm`，该文件未入库。
 
-### 代码入口与验证范围
+构建后执行 `pwsh -File ./verification/check.ps1`。用 `-Samples` 指向交付套件中含 PDF、PNG 和清单的完整样张目录。验证需 gcov、VS 2022 Build Tools、CBMC 和 Python（Pillow、pypdfium2、NumPy、zxing-cpp）。
 
-命令行从 `label_process_command` 进入。窗口通过 [Core.cs](WinUI/Core.cs) 调用 [label.h](src/label.h)，由 `label_create_payloadJob_bor_elem` 创建任务。返回的错误文本由库保留，读取文件所得缓冲区由调用方通过 `label_free_text` 释放。更改 WebAssembly 接口后，用 Zig 重建模块和主程序，再运行验证。
-
-验证分成原生编码与清单、Windows 桌面程序两组。桌面组先运行命令行，再用内存设备上下文模拟打印队列，最后对同一个清单对象文件回放组件故障。测试只写本地回执，不向实体打印机提交。每组按 gcov 分支方向去重，未命中且未经证明的方向均计入分母。CBMC 分别验证二维码模块索引和版面计算，模型位置覆盖率单独报告。
+- 编码与排版改动检查 CBMC 的模块索引和布局断言，以及 PDF、PNG 回读结果。
+- 清单和打印改动检查原生核心、桌面 C 两组 gcov 分支方向覆盖率，未命中的方向仍计入分母。打印用模拟队列。
+- 窗口改动另测打开、拖放及导入失败后能否导出原任务。
